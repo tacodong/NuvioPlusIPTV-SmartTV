@@ -1,6 +1,8 @@
-// Live TV (Nuvio + IPTV): browse the channels of your IPTV playlist by group,
-// see what's on now and next, and watch. Playlists (Xtream logins or M3U
-// links) are added on the TV itself under "Playlists".
+// Live TV (Nuvio + IPTV): a TV guide in the style of TiviMate. Channels of
+// your IPTV playlist run down the left, their programmes across a timeline,
+// and the focused programme is described above. Left opens the channel
+// groups; OK watches. Playlists (Xtream logins or M3U links) are added on
+// the TV itself under "Playlists".
 
 import { Router } from "../../navigation/routerState.js";
 import { ScreenUtils } from "../../navigation/screen.js";
@@ -25,12 +27,25 @@ import { renderLoadingIndicator } from "../../components/loadingIndicator.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
+import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
 
 const ROUTE = "liveTv";
-const VISIBLE_GROUPS = 11;
-const VISIBLE_CHANNELS = 10;
-const EPG_DELAY_MS = 350;
+const VISIBLE_PANEL_ROWS = 12;
+// Guide geometry on the 1920 x 1080 canvas, after TiviMate's proportions.
+const GUIDE_ROWS = 8;
+const GRID_WIDTH = 1380;
+const CHANNEL_WIDTH = 540;
+const PX_PER_MIN = 320 / 30;
+const CELL_GAP = 6;
+const MINUTE = 60000;
+const HALF_HOUR = 30 * MINUTE;
+const WINDOW_MS = Math.floor(GRID_WIDTH / PX_PER_MIN) * MINUTE;
+const CLOCK_MS = 30000;
+const HINT_MS = 9000;
+const GUIDE_REDRAW_MS = 120;
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const KEY = {
   ENTER: 13,
   LEFT: 37,
@@ -71,25 +86,68 @@ const FORMS = {
         placeholder: "http://example.com/playlist.m3u",
         type: "url"
       },
+      {
+        key: "epgUrl",
+        label: "Guide link (optional)",
+        placeholder: "Only needed if the playlist doesn't name its own guide",
+        type: "url"
+      },
       { key: "name", label: "Name (optional)", placeholder: "My IPTV", type: "text" }
     ]
   }
 };
 
 // Where you were, kept across trips to the player.
-const memory = { sourceId: "", groupIndex: 0, channelIndex: 0, zone: "channels" };
+const memory = { sourceId: "", groupIndex: 0, channelIndex: 0, zone: "grid" };
+
+const USE_12_HOUR = (() => {
+  try {
+    return /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
+  } catch (_) {
+    return false;
+  }
+})();
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+function pad2(value) {
+  return value < 10 ? `0${value}` : String(value);
 }
 
 function windowStart(index, total, visible) {
   return clamp(index - Math.floor(visible / 2), 0, Math.max(0, total - visible));
 }
 
-function formatClock(ms) {
+function formatTime(ms, { padHour = true } = {}) {
   const date = new Date(ms);
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  const minutes = pad2(date.getMinutes());
+  let hours = date.getHours();
+  if (!USE_12_HOUR) return `${pad2(hours)}:${minutes}`;
+  const suffix = hours < 12 ? "AM" : "PM";
+  hours = hours % 12 || 12;
+  return `${padHour ? pad2(hours) : hours}:${minutes} ${suffix}`;
+}
+
+function formatDateTime(ms) {
+  const date = new Date(ms);
+  return `${DAYS[date.getDay()]}, ${MONTHS[date.getMonth()]} ${date.getDate()}, ${formatTime(ms, { padHour: false })}`;
+}
+
+function floorHalfHour(ms) {
+  const date = new Date(ms);
+  date.setMinutes(date.getMinutes() < 30 ? 0 : 30, 0, 0);
+  return date.getTime();
+}
+
+function minutesBetween(from, to) {
+  return Math.max(0, Math.round((to - from) / MINUTE));
+}
+
+function logoHtml(channel, className) {
+  if (!channel?.logo) return `<span class="${className} is-empty"></span>`;
+  return `<span class="${className}"><img src="${escapeAttribute(channel.logo)}" alt="" onerror="this.style.visibility='hidden'" /></span>`;
 }
 
 export const LiveTvScreen = {
@@ -110,22 +168,28 @@ export const LiveTvScreen = {
     this.formIndex = 0;
     this.formValues = {};
     this.formStatus = null;
-    this.epg = null;
     this.loadError = "";
+    this.panelIndex = 0;
+    this.rowTop = 0;
+    this.focusTime = Date.now();
+    this.windowStart = floorHalfHour(Date.now());
+    this.showHint = true;
     this.source = LiveTvSources.getActive();
     this.data = this.source ? LiveTvRepository.getLoaded(this.source.id) : null;
     this.mode = this.source ? "browse" : "playlists";
     if (this.source && memory.sourceId === this.source.id) {
       this.groupIndex = memory.groupIndex;
       this.channelIndex = memory.channelIndex;
-      this.zone = memory.zone === "groups" ? "groups" : "channels";
+      this.zone = memory.zone === "groups" ? "groups" : "grid";
     } else {
       this.groupIndex = 0;
       this.channelIndex = 0;
-      this.zone = this.mode === "browse" ? "channels" : "list";
+      this.zone = this.mode === "browse" ? "grid" : "list";
     }
+    if (this.zone === "groups") this.panelIndex = this.groupIndex + 1;
     this.lastMainZone = this.zone;
     this.refreshGroupChannels();
+    this.keepRowInView();
 
     this.sidebarProfile = null;
     getSidebarProfileState({ cacheOnly: true })
@@ -142,18 +206,26 @@ export const LiveTvScreen = {
       this.container.addEventListener("click", this.clickBound);
       this.container.addEventListener("input", this.inputBound);
     }
+    this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
+    this.clockTimer = setInterval(() => this.onClockTick(), CLOCK_MS);
+    this.hintTimer = setTimeout(() => {
+      this.showHint = false;
+      this.container?.querySelector(".livetv-hint")?.classList.add("is-hidden");
+    }, HINT_MS);
+    if (this.data) LiveTvGuide.attach(this.source, this.data);
     this.render();
-    if (this.source && !this.data) {
-      void this.loadChannels();
-    } else if (this.data) {
-      this.scheduleEpg();
-    }
+    if (this.source && !this.data) void this.loadChannels();
   },
 
   cleanup() {
     this.destroyed = true;
     resetDpadRepeat(this);
-    clearTimeout(this.epgTimer);
+    clearTimeout(this.redrawTimer);
+    this.redrawTimer = null;
+    clearTimeout(this.hintTimer);
+    clearInterval(this.clockTimer);
+    this.guideUnsubscribe?.();
+    this.guideUnsubscribe = null;
     this.rememberPosition();
     if (this.container && this.clickBound) {
       this.container.removeEventListener("click", this.clickBound);
@@ -171,7 +243,7 @@ export const LiveTvScreen = {
     memory.sourceId = this.source.id;
     memory.groupIndex = this.groupIndex;
     memory.channelIndex = this.channelIndex;
-    memory.zone = this.zone === "groups" ? "groups" : "channels";
+    memory.zone = this.zone === "groups" ? "groups" : "grid";
   },
 
   // ---- data -------------------------------------------------------------
@@ -181,6 +253,7 @@ export const LiveTvScreen = {
     if (!source) return;
     this.loading = true;
     this.loadError = "";
+    if (force) this.data = null;
     if (this.mode === "browse") this.render();
     try {
       const data = await LiveTvRepository.load(source, { force });
@@ -189,6 +262,8 @@ export const LiveTvScreen = {
       this.groupIndex = clamp(this.groupIndex, 0, Math.max(0, data.groups.length - 1));
       this.refreshGroupChannels();
       this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
+      this.keepRowInView();
+      LiveTvGuide.attach(source, data, { force });
     } catch (error) {
       if (this.destroyed || this.source?.id !== source.id) return;
       this.data = null;
@@ -197,9 +272,8 @@ export const LiveTvScreen = {
       if (!this.destroyed && this.source?.id === source.id) {
         this.loading = false;
         if (this.mode === "browse") {
-          if (!this.data) this.zone = "header";
+          this.zone = this.data ? (this.zone === "groups" ? "groups" : "grid") : "header";
           this.render();
-          this.scheduleEpg();
         }
       }
     }
@@ -214,38 +288,60 @@ export const LiveTvScreen = {
     return this.groupChannels?.[this.channelIndex] || null;
   },
 
-  scheduleEpg() {
-    clearTimeout(this.epgTimer);
-    const channel = this.currentChannel();
-    if (!channel || this.source?.type !== "xtream") return;
-    if (this.epg?.channelId === channel.id) return;
-    this.epg = { channelId: channel.id, loading: true };
-    this.epgTimer = setTimeout(() => {
-      const source = this.source;
-      LiveTvRepository.nowNext(source, channel)
-        .then((value) => {
-          if (this.destroyed || this.epg?.channelId !== channel.id) return;
-          this.epg = { channelId: channel.id, value };
-          this.updateDetails();
-        })
-        .catch(() => {
-          if (this.destroyed || this.epg?.channelId !== channel.id) return;
-          this.epg = { channelId: channel.id, error: true };
-          this.updateDetails();
-        });
-    }, EPG_DELAY_MS);
+  // Keeps the focused row on screen, one row in from the edges.
+  keepRowInView() {
+    const total = this.groupChannels?.length || 0;
+    const maxTop = Math.max(0, total - GUIDE_ROWS);
+    if (this.channelIndex < this.rowTop + 1) this.rowTop = this.channelIndex - 1;
+    if (this.channelIndex > this.rowTop + GUIDE_ROWS - 2) {
+      this.rowTop = this.channelIndex - GUIDE_ROWS + 2;
+    }
+    this.rowTop = clamp(this.rowTop, 0, maxTop);
+  },
+
+  visibleChannels() {
+    return (this.groupChannels || []).slice(this.rowTop, this.rowTop + GUIDE_ROWS);
+  },
+
+  // Programmes of a channel (all of them, sorted), or null while loading.
+  programmesOf(channel) {
+    return LiveTvGuide.programmesFor(channel);
+  },
+
+  // The programme the focus sits on in the focused row.
+  focusedProgramme() {
+    const list = this.programmesOf(this.currentChannel());
+    const index = this.focusedProgrammeIndex(list, Math.max(this.focusTime, Date.now()));
+    return index >= 0 ? list[index] : null;
+  },
+
+  focusedProgrammeIndex(list, time) {
+    if (!list || !list.length) return -1;
+    for (let index = 0; index < list.length; index += 1) {
+      if (list[index].start <= time && list[index].end > time) return index;
+    }
+    for (let index = 0; index < list.length; index += 1) {
+      if (list[index].start > time && list[index].start < this.windowStart + WINDOW_MS) {
+        return index;
+      }
+    }
+    return -1;
   },
 
   // ---- rendering --------------------------------------------------------
+
+  isGuideView() {
+    return this.mode === "browse" && Boolean(this.data);
+  },
 
   render() {
     if (!this.container || this.destroyed) return;
     let main = "";
     if (this.mode === "form") main = this.renderForm();
     else if (this.mode === "playlists") main = this.renderPlaylists();
-    else main = this.renderBrowse();
+    else main = this.isGuideView() ? this.renderGuide() : this.renderBrowseMessage();
     this.container.innerHTML = `
-      <div class="home-shell home-screen-shell livetv-shell">
+      <div class="home-shell home-screen-shell livetv-shell${this.isGuideView() ? " livetv-guide-mode" : ""}">
         ${renderRootSidebar({
           selectedRoute: ROUTE,
           profile: this.sidebarProfile,
@@ -263,12 +359,13 @@ export const LiveTvScreen = {
       onExpandSidebar: () => this.focusSidebar()
     });
     this.applyFocus();
+    if (this.isGuideView()) this.requestVisibleGuide();
   },
 
   headerActions() {
     if (this.mode !== "browse") return [];
     const actions = [{ key: "playlists", label: "Playlists" }];
-    if (this.source) actions.push({ key: "reload", label: "Reload" });
+    if (this.source) actions.push({ key: "reload", label: "Try again" });
     return actions;
   },
 
@@ -290,144 +387,304 @@ export const LiveTvScreen = {
     `;
   },
 
-  renderBrowse() {
+  renderBrowseMessage() {
     const label = sourceLabel(this.source);
-    if (!this.data) {
-      const body = this.loading
-        ? `<div class="livetv-message">${renderLoadingIndicator({ className: "livetv-loading" })}<p>Loading your channels…</p></div>`
-        : `<div class="livetv-message"><p class="livetv-error">${escapeHtml(this.loadError || "Couldn't load this playlist.")}</p><p>Choose Reload to try again, or Playlists to check its details.</p></div>`;
-      return `${this.renderHeader("Live TV", label)}${body}`;
-    }
-    const count = this.data.channels.length;
-    const subtitle = `${label} · ${count.toLocaleString()} channel${count === 1 ? "" : "s"}${this.loading ? " · refreshing…" : ""}`;
+    const body = this.loading
+      ? `<div class="livetv-message">${renderLoadingIndicator({ className: "livetv-loading" })}<p>Loading your channels…</p></div>`
+      : `<div class="livetv-message"><p class="livetv-error">${escapeHtml(this.loadError || "Couldn't load this playlist.")}</p><p>Choose Try again, or Playlists to check its details.</p></div>`;
+    return `${this.renderHeader("Live TV", label)}${body}`;
+  },
+
+  renderGuide() {
     return `
-      ${this.renderHeader("Live TV", subtitle)}
-      <div class="livetv-body">
-        <section class="livetv-groups" id="liveTvGroups">${this.renderGroups()}</section>
-        <section class="livetv-channels" id="liveTvChannels">${this.renderChannels()}</section>
-        <aside class="livetv-details" id="liveTvDetails">${this.renderDetails()}</aside>
+      <div class="livetv-guide">
+        <aside class="livetv-panel" id="liveTvPanel">${this.renderPanel()}</aside>
+        <div class="livetv-guide-content">
+          <div class="livetv-preview" id="liveTvPreview">${this.renderPreview()}</div>
+          <section class="livetv-info" id="liveTvInfo">${this.renderInfo()}</section>
+          <div class="livetv-ruler" id="liveTvRuler">${this.renderRuler()}</div>
+          <div class="livetv-rows" id="liveTvRows">${this.renderRows()}</div>
+          <div class="livetv-now-line" id="liveTvNowLine"><span class="livetv-now-dot"></span></div>
+          <div class="livetv-hint${this.showHint ? "" : " is-hidden"}">
+            <div><b>OK</b>: watch</div>
+            <div><b>Left</b>: show groups</div>
+            <div><b>CH +/−</b>: page through channels</div>
+          </div>
+        </div>
       </div>
     `;
   },
 
-  renderGroups() {
-    const groups = this.data?.groups || [];
-    const start = windowStart(this.groupIndex, groups.length, VISIBLE_GROUPS);
-    return groups
-      .slice(start, start + VISIBLE_GROUPS)
-      .map((group, offset) => {
+  panelRows() {
+    const rows = [{ kind: "action", key: "playlists", label: "Playlists" }];
+    (this.data?.groups || []).forEach((group, index) => {
+      rows.push({ kind: "group", index, label: group.name, count: group.count });
+    });
+    return rows;
+  },
+
+  renderPanel() {
+    const rows = this.panelRows();
+    const start = windowStart(this.panelIndex, rows.length, VISIBLE_PANEL_ROWS);
+    const html = rows
+      .slice(start, start + VISIBLE_PANEL_ROWS)
+      .map((row, offset) => {
         const index = start + offset;
-        const selected = index === this.groupIndex ? " is-selected" : "";
-        return `<div class="livetv-group-row focusable${selected}" data-zone="groups" data-row="${index}">
-            <span class="livetv-group-name">${escapeHtml(group.name)}</span>
-            <span class="livetv-group-count">${group.count}</span>
+        if (row.kind === "action") {
+          return `<div class="livetv-panel-row livetv-panel-action focusable" data-zone="groups" data-row="${index}">
+              <span class="livetv-panel-name">${escapeHtml(row.label)}</span>
+              <span class="livetv-panel-count">${escapeHtml(sourceLabel(this.source))}</span>
+            </div>`;
+        }
+        const active = row.index === this.groupIndex ? " is-active" : "";
+        return `<div class="livetv-panel-row focusable${active}" data-zone="groups" data-row="${index}">
+            <span class="livetv-panel-name">${escapeHtml(row.label)}</span>
+            <span class="livetv-panel-count">${row.count}</span>
           </div>`;
       })
       .join("");
+    return `<div class="livetv-panel-list">${html}</div>`;
   },
 
-  renderChannels() {
-    const channels = this.groupChannels || [];
+  renderPreview() {
+    const channel = this.currentChannel();
+    if (!channel) return "";
+    return `
+      ${logoHtml(channel, "livetv-preview-logo")}
+      <div class="livetv-preview-caption">Press OK to watch</div>
+    `;
+  },
+
+  renderInfo() {
+    const channel = this.currentChannel();
+    if (!channel) {
+      return `<h2 class="livetv-info-title">No channels in this group</h2>`;
+    }
+    const now = Date.now();
+    const programme = this.focusedProgramme();
+    const group = this.data?.groups?.[this.groupIndex]?.name || "";
+    let meta = "";
+    let description = "";
+    if (programme) {
+      const live = programme.start <= now && programme.end > now;
+      const total = Math.max(1, programme.end - programme.start);
+      const progress = live ? clamp(((now - programme.start) / total) * 100, 0, 100) : 0;
+      const minutes = live
+        ? minutesBetween(now, programme.end)
+        : minutesBetween(programme.start, programme.end);
+      meta = `
+        <span>${formatTime(programme.start)} — ${formatTime(programme.end)}</span>
+        ${live ? `<span class="livetv-info-progress"><span style="width:${progress.toFixed(1)}%"></span></span>` : ""}
+        <span>${minutes} min</span>
+      `;
+      const subtitle =
+        programme.subtitle && programme.subtitle.toLowerCase() !== programme.title.toLowerCase()
+          ? programme.subtitle
+          : "";
+      description = [subtitle, programme.description].filter(Boolean).join(" · ");
+    } else {
+      description = this.guideStatusText(channel);
+    }
+    const title = programme ? programme.title : channel.name;
+    const channelLabel = channel.number ? `${channel.number}  ${channel.name}` : channel.name;
+    return `
+      <div class="livetv-info-side">
+        <div class="livetv-info-channel">${escapeHtml(channelLabel)}</div>
+        <div class="livetv-info-group">${escapeHtml(group)}</div>
+      </div>
+      <h2 class="livetv-info-title">${escapeHtml(title)}</h2>
+      ${meta ? `<div class="livetv-info-meta">${meta}</div>` : ""}
+      ${description ? `<p class="livetv-info-description">${escapeHtml(description)}</p>` : ""}
+    `;
+  },
+
+  guideStatusText(channel) {
+    const status = LiveTvGuide.status();
+    if (!status || status.kind === "none") {
+      return "No programme information. Add a guide link to this playlist to fill in the guide.";
+    }
+    if (status.status === "error") return `Guide: ${status.error}`;
+    if (this.programmesOf(channel) === null) return "Loading the guide…";
+    return "No programme information";
+  },
+
+  renderRuler() {
+    const labels = [];
+    for (let time = this.windowStart; time < this.windowStart + WINDOW_MS; time += HALF_HOUR) {
+      const left = CHANNEL_WIDTH + ((time - this.windowStart) / MINUTE) * PX_PER_MIN;
+      labels.push(
+        `<span class="livetv-ruler-label" style="left:${Math.round(left)}px">${formatTime(time)}</span>`
+      );
+    }
+    return `<span class="livetv-ruler-date">${escapeHtml(formatDateTime(Date.now()))}</span>${labels.join("")}`;
+  },
+
+  renderRows() {
+    const channels = this.visibleChannels();
     if (!channels.length) {
       return `<div class="livetv-empty">No channels in this group.</div>`;
     }
-    const start = windowStart(this.channelIndex, channels.length, VISIBLE_CHANNELS);
+    const focused = this.focusedProgramme();
     return channels
-      .slice(start, start + VISIBLE_CHANNELS)
-      .map((channel, offset) => {
-        const index = start + offset;
-        const selected = index === this.channelIndex ? " is-selected" : "";
-        const logo = channel.logo
-          ? `<img class="livetv-channel-logo" src="${escapeAttribute(channel.logo)}" alt="" onerror="this.style.visibility='hidden'" />`
-          : `<span class="livetv-channel-logo livetv-channel-logo-empty"></span>`;
-        const badge = channel.catchup ? `<span class="livetv-badge">Catch-up</span>` : "";
-        return `<div class="livetv-channel-row focusable${selected}" data-zone="channels" data-row="${index}">
-            <span class="livetv-channel-number">${escapeHtml(channel.number || String(index + 1))}</span>
-            ${logo}
-            <span class="livetv-channel-name">${escapeHtml(channel.name)}</span>
-            ${badge}
-          </div>`;
-      })
+      .map((channel, offset) => this.renderRow(channel, this.rowTop + offset, focused))
       .join("");
   },
 
-  renderProgramme(entry, label) {
-    if (!entry) return "";
-    const now = Date.now();
-    const total = Math.max(1, entry.end - entry.start);
-    const progress = clamp(Math.round(((now - entry.start) / total) * 100), 0, 100);
-    const isNow = label === "Now";
-    return `<div class="livetv-programme${isNow ? " is-now" : ""}">
-        <div class="livetv-programme-label">${escapeHtml(label)} · ${formatClock(entry.start)}–${formatClock(entry.end)}</div>
-        <div class="livetv-programme-title">${escapeHtml(entry.title)}</div>
-        ${isNow ? `<div class="livetv-progress"><div class="livetv-progress-bar" style="width:${progress}%"></div></div>` : ""}
-        ${isNow && entry.description ? `<div class="livetv-programme-description">${escapeHtml(entry.description)}</div>` : ""}
+  renderRow(channel, index, focused) {
+    const isFocusedRow = index === this.channelIndex;
+    return `<div class="livetv-row${isFocusedRow ? " is-focused" : ""}" data-channel="${escapeAttribute(channel.id)}">
+        <div class="livetv-row-channel" data-zone="channel" data-row="${index}">
+          <span class="livetv-row-number">${escapeHtml(channel.number || String(index + 1))}</span>
+          ${logoHtml(channel, "livetv-row-logo")}
+          <span class="livetv-row-name">${escapeHtml(channel.name)}</span>
+        </div>
+        <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
       </div>`;
   },
 
-  renderDetails() {
-    const channel = this.currentChannel();
-    if (!channel) return "";
-    let guide = "";
-    if (this.source?.type !== "xtream") {
-      guide = `<p class="livetv-muted">Programme info for M3U playlists is coming with the guide.</p>`;
-    } else if (this.epg?.channelId === channel.id && this.epg.value) {
-      const { now, next } = this.epg.value;
-      guide =
-        now || next
-          ? `${this.renderProgramme(now, "Now")}${this.renderProgramme(next, "Next")}`
-          : `<p class="livetv-muted">No programme info for this channel.</p>`;
-    } else if (this.epg?.channelId === channel.id && this.epg.error) {
-      guide = `<p class="livetv-muted">Couldn't load programme info.</p>`;
-    } else {
-      guide = `<p class="livetv-muted">Loading programme info…</p>`;
-    }
-    const logo = channel.logo
-      ? `<img class="livetv-details-logo" src="${escapeAttribute(channel.logo)}" alt="" onerror="this.style.display='none'" />`
-      : "";
-    const catchup = channel.catchup?.days
-      ? `<p class="livetv-muted">Catch-up: ${channel.catchup.days} days</p>`
-      : "";
-    return `
-      <div class="livetv-details-head">
-        ${logo}
-        <div>
-          <div class="livetv-details-name">${escapeHtml(channel.name)}</div>
-          <div class="livetv-muted">${escapeHtml(channel.group || "")}</div>
-        </div>
-      </div>
-      <div class="livetv-details-guide">${guide}</div>
-      ${catchup}
-      <p class="livetv-hint">Press OK to watch</p>
-    `;
-  },
-
-  updateLists() {
-    if (this.mode !== "browse" || !this.data || !this.container) return;
-    const groups = this.container.querySelector("#liveTvGroups");
-    const channels = this.container.querySelector("#liveTvChannels");
-    if (groups) groups.innerHTML = this.renderGroups();
-    if (channels) channels.innerHTML = this.renderChannels();
-    // New rows need a tabindex before they can take focus.
-    [groups, channels].forEach((section) => {
-      section?.querySelectorAll(".focusable").forEach((node) => {
-        node.tabIndex = 0;
-      });
+  renderCells(channel, index, focused) {
+    const now = Date.now();
+    const from = this.windowStart;
+    const to = from + WINDOW_MS;
+    const isFocusedRow = index === this.channelIndex;
+    const list = this.programmesOf(channel);
+    let cells = "";
+    (list || []).forEach((programme, programmeIndex) => {
+      if (programme.end <= from || programme.start >= to) return;
+      const left = Math.max(0, ((programme.start - from) / MINUTE) * PX_PER_MIN);
+      const right = Math.min(GRID_WIDTH, ((programme.end - from) / MINUTE) * PX_PER_MIN);
+      const width = Math.round(right - left - CELL_GAP);
+      if (width < 2) return;
+      let classes = "livetv-cell focusable";
+      if (programme.end <= now) classes += " is-past";
+      if (isFocusedRow && programme === focused) classes += " is-current";
+      const title = width > 40 ? escapeHtml(programme.title) : "";
+      cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left)}px;width:${width}px"><span>${title}</span></div>`;
     });
-    this.updateDetails();
-    this.applyFocus();
+    if (!cells) {
+      const text = list === null ? "Loading…" : channel.name;
+      const current = isFocusedRow ? " is-current" : "";
+      return `<div class="livetv-cell livetv-cell-empty focusable${current}" data-zone="grid" data-row="${index}" data-cell="-1" style="left:0;width:${GRID_WIDTH - CELL_GAP}px"><span>${escapeHtml(text)}</span></div>`;
+    }
+    if (isFocusedRow && !focused) {
+      // Nothing on in this window: put the focus on the row's first block.
+      cells = cells.replace("livetv-cell focusable", "livetv-cell focusable is-current");
+    }
+    return cells;
   },
 
-  updateDetails() {
-    const details = this.container?.querySelector("#liveTvDetails");
-    if (details) details.innerHTML = this.renderDetails();
+  // Updates the rows in place. Rows that stay on screen keep their element,
+  // so channel logos aren't fetched again on every key press.
+  updateRows(rows) {
+    const channels = this.visibleChannels();
+    if (!channels.length) {
+      rows.innerHTML = this.renderRows();
+      return;
+    }
+    const existing = {};
+    Array.prototype.forEach.call(rows.querySelectorAll(".livetv-row"), (node) => {
+      existing[node.getAttribute("data-channel")] = node;
+    });
+    const focused = this.focusedProgramme();
+    const fragment = document.createDocumentFragment();
+    channels.forEach((channel, offset) => {
+      const index = this.rowTop + offset;
+      let node = existing[channel.id];
+      if (node) {
+        delete existing[channel.id];
+        node.className = `livetv-row${index === this.channelIndex ? " is-focused" : ""}`;
+        node.querySelector(".livetv-row-channel").setAttribute("data-row", String(index));
+        node.querySelector(".livetv-row-number").textContent = channel.number || String(index + 1);
+        node.querySelector(".livetv-row-programmes").innerHTML = this.renderCells(
+          channel,
+          index,
+          focused
+        );
+      } else {
+        const holder = document.createElement("div");
+        holder.innerHTML = this.renderRow(channel, index, focused);
+        node = holder.firstElementChild;
+      }
+      fragment.appendChild(node);
+    });
+    while (rows.firstChild) rows.removeChild(rows.firstChild);
+    rows.appendChild(fragment);
+  },
+
+  positionNowLine() {
+    const line = this.container?.querySelector("#liveTvNowLine");
+    if (!line) return;
+    const offset = ((Date.now() - this.windowStart) / MINUTE) * PX_PER_MIN;
+    if (offset < 0 || offset > GRID_WIDTH) {
+      line.style.display = "none";
+      return;
+    }
+    line.style.display = "";
+    line.style.left = `${Math.round(CHANNEL_WIDTH + offset)}px`;
+  },
+
+  // Redraws the guide in place: rows, info, preview and timeline.
+  updateGuide({ panel = false } = {}) {
+    if (!this.isGuideView() || !this.container) return;
+    const rows = this.container.querySelector("#liveTvRows");
+    if (!rows) {
+      this.render();
+      return;
+    }
+    this.updateRows(rows);
+    const info = this.container.querySelector("#liveTvInfo");
+    if (info) info.innerHTML = this.renderInfo();
+    const preview = this.container.querySelector("#liveTvPreview");
+    const channelId = this.currentChannel()?.id || "";
+    if (preview && preview.getAttribute("data-channel") !== channelId) {
+      preview.setAttribute("data-channel", channelId);
+      preview.innerHTML = this.renderPreview();
+    }
+    const ruler = this.container.querySelector("#liveTvRuler");
+    if (ruler) ruler.innerHTML = this.renderRuler();
+    if (panel) {
+      const node = this.container.querySelector("#liveTvPanel");
+      if (node) node.innerHTML = this.renderPanel();
+    }
+    this.container.querySelectorAll(".livetv-guide .focusable").forEach((node) => {
+      node.tabIndex = 0;
+    });
+    this.applyFocus();
+    this.requestVisibleGuide();
+  },
+
+  requestVisibleGuide() {
+    const channels = (this.groupChannels || []).slice(
+      Math.max(0, this.rowTop - 2),
+      this.rowTop + GUIDE_ROWS * 2
+    );
+    LiveTvGuide.request(channels);
+    this.positionNowLine();
+  },
+
+  scheduleGuideRedraw() {
+    if (this.destroyed || this.redrawTimer) return;
+    this.redrawTimer = setTimeout(() => {
+      this.redrawTimer = null;
+      if (!this.destroyed) this.updateGuide();
+    }, GUIDE_REDRAW_MS);
+  },
+
+  onClockTick() {
+    if (this.destroyed || !this.isGuideView()) return;
+    const floor = floorHalfHour(Date.now());
+    if (this.windowStart < floor) this.windowStart = floor;
+    this.updateGuide();
   },
 
   playlistRows() {
     const rows = LiveTvSources.list().map((source) => ({ kind: "source", source }));
     rows.push({ kind: "add", type: "xtream", label: "+ Add an Xtream login" });
     rows.push({ kind: "add", type: "m3u", label: "+ Add an M3U playlist link" });
-    if (this.source) rows.push({ kind: "back", label: "Back to channels" });
+    if (this.source) {
+      rows.push({ kind: "reload", label: "Reload channels and guide" });
+      rows.push({ kind: "back", label: "Back to the guide" });
+    }
     return rows;
   },
 
@@ -504,6 +761,14 @@ export const LiveTvScreen = {
     return isRootSidebarNode(node);
   },
 
+  setShellState() {
+    const shell = this.container?.querySelector(".livetv-shell");
+    if (!shell) return;
+    const guide = this.isGuideView();
+    shell.classList.toggle("livetv-groups-open", guide && this.zone === "groups");
+    shell.classList.toggle("livetv-sidebar-open", guide && this.zone === "sidebar");
+  },
+
   focusTarget() {
     const main = this.container?.querySelector(".livetv-main");
     if (!main) return null;
@@ -511,10 +776,10 @@ export const LiveTvScreen = {
       return main.querySelector(`[data-zone="header"][data-row="${this.headerIndex}"]`);
     }
     if (this.zone === "groups") {
-      return main.querySelector(`[data-zone="groups"][data-row="${this.groupIndex}"]`);
+      return main.querySelector(`[data-zone="groups"][data-row="${this.panelIndex}"]`);
     }
-    if (this.zone === "channels") {
-      return main.querySelector(`[data-zone="channels"][data-row="${this.channelIndex}"]`);
+    if (this.zone === "grid") {
+      return main.querySelector(".livetv-cell.is-current");
     }
     if (this.zone === "list") {
       return (
@@ -531,6 +796,7 @@ export const LiveTvScreen = {
 
   applyFocus() {
     if (!this.container) return;
+    this.setShellState();
     if (this.zone === "sidebar") {
       this.focusSidebar();
       return;
@@ -540,7 +806,6 @@ export const LiveTvScreen = {
       // Fall back to whatever exists on this page.
       const main = this.container.querySelector(".livetv-main");
       target =
-        main?.querySelector('[data-zone="channels"]') ||
         main?.querySelector('[data-zone="list"]') ||
         main?.querySelector('[data-zone="form"]') ||
         main?.querySelector('[data-zone="header"]') ||
@@ -551,6 +816,7 @@ export const LiveTvScreen = {
         if (this.zone === "header") this.headerIndex = index;
         if (this.zone === "list") this.listIndex = index;
         if (this.zone === "form") this.formIndex = index;
+        this.setShellState();
       }
     }
     this.container.querySelectorAll(".focusable.focused").forEach((node) => {
@@ -567,6 +833,7 @@ export const LiveTvScreen = {
 
   focusSidebar() {
     this.zone = "sidebar";
+    this.setShellState();
     if (this.layoutPrefs?.modernSidebar && !this.sidebarExpanded) {
       this.sidebarExpanded = true;
       setModernSidebarExpanded(this.container, true);
@@ -596,8 +863,11 @@ export const LiveTvScreen = {
       this.sidebarExpanded = false;
       setModernSidebarExpanded(this.container, false);
     }
-    this.zone =
-      this.lastMainZone && this.lastMainZone !== "sidebar" ? this.lastMainZone : "channels";
+    if (this.lastMainZone && this.lastMainZone !== "sidebar") {
+      this.zone = this.lastMainZone;
+    } else {
+      this.zone = this.isGuideView() ? "grid" : "list";
+    }
     this.applyFocus();
   },
 
@@ -615,26 +885,87 @@ export const LiveTvScreen = {
     Router.navigate("player", params);
   },
 
+  refreshPanel() {
+    const panel = this.container?.querySelector("#liveTvPanel");
+    if (!panel) return;
+    panel.innerHTML = this.renderPanel();
+    panel.querySelectorAll(".focusable").forEach((node) => {
+      node.tabIndex = 0;
+    });
+  },
+
+  openGroups() {
+    this.zone = "groups";
+    this.panelIndex = this.groupIndex + 1;
+    this.refreshPanel();
+    this.applyFocus();
+  },
+
+  closeGroups() {
+    this.zone = "grid";
+    this.applyFocus();
+  },
+
   selectGroup(index) {
     const groups = this.data?.groups || [];
     if (!groups.length) return;
     const next = clamp(index, 0, groups.length - 1);
-    if (next === this.groupIndex) return;
-    this.groupIndex = next;
-    this.channelIndex = 0;
-    this.refreshGroupChannels();
-    this.updateLists();
-    this.scheduleEpg();
+    if (next !== this.groupIndex) {
+      this.groupIndex = next;
+      this.channelIndex = 0;
+      this.rowTop = 0;
+      this.refreshGroupChannels();
+    }
+    this.zone = "grid";
+    this.updateGuide({ panel: true });
   },
 
-  selectChannel(index) {
+  moveRow(delta) {
     const total = this.groupChannels?.length || 0;
     if (!total) return;
-    const next = clamp(index, 0, total - 1);
+    const next = clamp(this.channelIndex + delta, 0, total - 1);
     if (next === this.channelIndex) return;
     this.channelIndex = next;
-    this.updateLists();
-    this.scheduleEpg();
+    this.keepRowInView();
+    this.updateGuide();
+  },
+
+  // Right: the next programme, moving the timeline along when needed.
+  moveProgrammeRight() {
+    const list = this.programmesOf(this.currentChannel());
+    if (!list || !list.length) return;
+    const now = Date.now();
+    const index = this.focusedProgrammeIndex(list, Math.max(this.focusTime, now));
+    const next = index >= 0 ? list[index + 1] : list.find((entry) => entry.start > now);
+    if (!next) return;
+    this.focusTime = next.start;
+    if (next.start >= this.windowStart + WINDOW_MS - HALF_HOUR) {
+      this.windowStart = Math.max(floorHalfHour(now), floorHalfHour(next.start) - HALF_HOUR);
+    }
+    this.updateGuide();
+  },
+
+  // Left: the previous programme, or the groups from what's on now.
+  moveProgrammeLeft() {
+    const list = this.programmesOf(this.currentChannel());
+    const now = Date.now();
+    const index = this.focusedProgrammeIndex(list, Math.max(this.focusTime, now));
+    const current = index >= 0 ? list[index] : null;
+    if (!current || current.start <= now || index === 0) {
+      this.focusTime = now;
+      if (this.windowStart !== floorHalfHour(now)) {
+        this.windowStart = floorHalfHour(now);
+        this.updateGuide();
+      }
+      this.openGroups();
+      return;
+    }
+    const previous = list[index - 1];
+    this.focusTime = Math.max(previous.start, now);
+    if (previous.start < this.windowStart) {
+      this.windowStart = Math.max(floorHalfHour(now), floorHalfHour(previous.start));
+    }
+    this.updateGuide();
   },
 
   openPlaylists() {
@@ -648,7 +979,7 @@ export const LiveTvScreen = {
 
   openBrowse() {
     this.mode = "browse";
-    this.zone = this.data ? "channels" : "header";
+    this.zone = this.data ? "grid" : "header";
     this.render();
   },
 
@@ -659,11 +990,12 @@ export const LiveTvScreen = {
     this.source = source;
     if (changed) {
       LiveTvRepository.forget();
+      LiveTvGuide.forget();
       this.data = null;
       this.groupIndex = 0;
       this.channelIndex = 0;
+      this.rowTop = 0;
       this.groupChannels = [];
-      this.epg = null;
     }
     this.openBrowse();
     if (!this.data) void this.loadChannels();
@@ -690,6 +1022,12 @@ export const LiveTvScreen = {
       this.openBrowse();
       return;
     }
+    if (row.kind === "reload") {
+      this.mode = "browse";
+      this.zone = "grid";
+      void this.loadChannels({ force: true });
+      return;
+    }
     if (this.listColumn === 1) {
       if (this.confirmRemoveId !== row.source.id) {
         this.confirmRemoveId = row.source.id;
@@ -700,10 +1038,12 @@ export const LiveTvScreen = {
       this.confirmRemoveId = "";
       if (this.source?.id === row.source.id) {
         LiveTvRepository.forget();
+        LiveTvGuide.forget();
         this.source = LiveTvSources.getActive();
         this.data = null;
         this.groupIndex = 0;
         this.channelIndex = 0;
+        this.rowTop = 0;
         this.groupChannels = [];
       }
       this.listColumn = 0;
@@ -790,10 +1130,19 @@ export const LiveTvScreen = {
         this.render();
         return;
       }
+      if (values.epgUrl && !/^https?:\/\//i.test(values.epgUrl)) {
+        this.formStatus = {
+          kind: "error",
+          text: "Enter the full guide link, starting with http:// or https://, or leave it empty."
+        };
+        this.render();
+        return;
+      }
       const xtream = xtreamFromPlaylistUrl(values.url);
       source = xtream
         ? { type: "xtream", name: values.name || "", ...xtream }
         : { type: "m3u", name: values.name || "", url: values.url };
+      if (!xtream && values.epgUrl) source.epgUrl = values.epgUrl;
     }
     this.saving = true;
     this.formStatus = { kind: "info", text: "Checking with your provider…" };
@@ -827,16 +1176,20 @@ export const LiveTvScreen = {
       this.headerIndex = index;
       this.runHeaderAction();
     } else if (zone === "groups") {
-      this.zone = "groups";
-      this.selectGroup(index);
-      this.applyFocus();
-    } else if (zone === "channels") {
-      this.zone = "channels";
-      if (index === this.channelIndex) {
+      this.panelIndex = index;
+      this.activatePanelRow();
+    } else if (zone === "grid" || zone === "channel") {
+      if (index === this.channelIndex && this.zone === "grid") {
         this.play();
-      } else {
-        this.selectChannel(index);
+        return;
       }
+      this.zone = "grid";
+      this.channelIndex = index;
+      const list = this.programmesOf(this.currentChannel());
+      const cell = list?.[Number(target.dataset.cell)];
+      if (zone === "grid" && cell) this.focusTime = Math.max(cell.start, Date.now());
+      this.keepRowInView();
+      this.updateGuide();
     } else if (zone === "list") {
       this.zone = "list";
       this.listIndex = index;
@@ -849,13 +1202,20 @@ export const LiveTvScreen = {
     }
   },
 
+  activatePanelRow() {
+    const row = this.panelRows()[this.panelIndex];
+    if (!row) return;
+    if (row.kind === "action") {
+      this.openPlaylists();
+      return;
+    }
+    this.selectGroup(row.index);
+  },
+
   runHeaderAction() {
     const action = this.headerActions()[this.headerIndex]?.key;
     if (action === "playlists") this.openPlaylists();
-    if (action === "reload") {
-      this.epg = null;
-      void this.loadChannels({ force: true });
-    }
+    if (action === "reload") void this.loadChannels({ force: true });
   },
 
   // ---- keys -------------------------------------------------------------
@@ -876,9 +1236,8 @@ export const LiveTvScreen = {
       this.openBrowse();
       return true;
     }
-    if (this.zone === "channels") {
-      this.zone = "groups";
-      this.applyFocus();
+    if (this.zone === "grid") {
+      this.openGroups();
       return true;
     }
     if (this.zone === "sidebar") {
@@ -948,12 +1307,12 @@ export const LiveTvScreen = {
       return;
     }
 
-    const handled =
-      this.mode === "form"
-        ? this.onFormKey(code)
-        : this.mode === "playlists"
-          ? this.onPlaylistKey(code)
-          : this.onBrowseKey(code);
+    let handled = false;
+    if (this.mode === "form") handled = this.onFormKey(code);
+    else if (this.mode === "playlists") handled = this.onPlaylistKey(code);
+    else if (this.zone === "header") handled = this.onHeaderKey(code);
+    else if (this.zone === "groups") handled = this.onPanelKey(code);
+    else if (this.isGuideView()) handled = this.onGridKey(code);
     if (handled) event?.preventDefault?.();
   },
 
@@ -963,7 +1322,7 @@ export const LiveTvScreen = {
     }
   },
 
-  onHeaderKey(code, below) {
+  onHeaderKey(code) {
     const count = this.headerActions().length;
     if (code === KEY.LEFT) {
       if (this.headerIndex > 0) {
@@ -979,11 +1338,6 @@ export const LiveTvScreen = {
       this.applyFocus();
       return true;
     }
-    if (code === KEY.DOWN && below) {
-      this.zone = below;
-      this.applyFocus();
-      return true;
-    }
     if (code === KEY.ENTER) {
       this.runHeaderAction();
       return true;
@@ -991,81 +1345,66 @@ export const LiveTvScreen = {
     return code === KEY.UP || code === KEY.DOWN;
   },
 
-  onBrowseKey(code) {
-    if (this.zone === "header") {
-      return this.onHeaderKey(code, this.data ? this.lastListZone || "channels" : null);
-    }
-    if (!this.data) return false;
-    const page = VISIBLE_CHANNELS - 1;
-    if (this.zone === "groups") {
-      this.lastListZone = "groups";
-      if (code === KEY.UP) {
-        if (this.groupIndex === 0) {
-          this.zone = "header";
-          this.applyFocus();
-        } else {
-          this.selectGroup(this.groupIndex - 1);
-        }
-        return true;
+  onPanelKey(code) {
+    const rows = this.panelRows();
+    const page = VISIBLE_PANEL_ROWS - 1;
+    let next = this.panelIndex;
+    if (code === KEY.UP) next -= 1;
+    else if (code === KEY.DOWN) next += 1;
+    else if (code === KEY.PAGE_UP || code === KEY.CHANNEL_UP) next -= page;
+    else if (code === KEY.PAGE_DOWN || code === KEY.CHANNEL_DOWN) next += page;
+    else if (code === KEY.ENTER || code === KEY.RIGHT) {
+      if (code === KEY.RIGHT && rows[this.panelIndex]?.kind === "action") {
+        this.closeGroups();
+      } else {
+        this.activatePanelRow();
       }
-      if (code === KEY.DOWN) {
-        this.selectGroup(this.groupIndex + 1);
-        return true;
-      }
-      if (code === KEY.PAGE_UP || code === KEY.CHANNEL_UP) {
-        this.selectGroup(this.groupIndex - page);
-        return true;
-      }
-      if (code === KEY.PAGE_DOWN || code === KEY.CHANNEL_DOWN) {
-        this.selectGroup(this.groupIndex + page);
-        return true;
-      }
-      if (code === KEY.RIGHT || code === KEY.ENTER) {
-        if (this.groupChannels.length) {
-          this.zone = "channels";
-          this.applyFocus();
-        }
-        return true;
-      }
-      if (code === KEY.LEFT) {
-        this.focusSidebar();
-        return true;
-      }
+      return true;
+    } else if (code === KEY.LEFT) {
+      this.focusSidebar();
+      return true;
+    } else {
       return false;
     }
-    // channels
-    this.lastListZone = "channels";
+    next = clamp(next, 0, rows.length - 1);
+    if (next !== this.panelIndex) {
+      this.panelIndex = next;
+      this.refreshPanel();
+      this.applyFocus();
+    }
+    return true;
+  },
+
+  onGridKey(code) {
     if (code === KEY.UP) {
-      if (this.channelIndex === 0) {
-        this.zone = "header";
-        this.applyFocus();
-      } else {
-        this.selectChannel(this.channelIndex - 1);
-      }
+      this.moveRow(-1);
       return true;
     }
     if (code === KEY.DOWN) {
-      this.selectChannel(this.channelIndex + 1);
+      this.moveRow(1);
       return true;
     }
     if (code === KEY.PAGE_UP || code === KEY.CHANNEL_UP) {
-      this.selectChannel(this.channelIndex - page);
+      this.moveRow(-GUIDE_ROWS);
       return true;
     }
     if (code === KEY.PAGE_DOWN || code === KEY.CHANNEL_DOWN) {
-      this.selectChannel(this.channelIndex + page);
+      this.moveRow(GUIDE_ROWS);
       return true;
     }
     if (code === KEY.LEFT) {
-      this.zone = "groups";
-      this.applyFocus();
+      this.moveProgrammeLeft();
+      return true;
+    }
+    if (code === KEY.RIGHT) {
+      this.moveProgrammeRight();
       return true;
     }
     if (code === KEY.ENTER) {
       this.play();
       return true;
     }
-    return code === KEY.RIGHT;
+    return false;
   },
 
   onPlaylistKey(code) {

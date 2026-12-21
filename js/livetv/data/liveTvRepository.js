@@ -1,7 +1,7 @@
 // Loads and keeps the channels of the active Live TV playlist.
 // Only one playlist is held in memory at a time to stay light on TVs.
 
-import { parseM3u, looksLikeM3u } from "./m3uParser.js";
+import { parseM3u, looksLikeM3u, readM3uGuideUrl } from "./m3uParser.js";
 import {
   fetchText,
   LiveTvRequestError,
@@ -58,7 +58,8 @@ async function loadSource(source) {
     throw new LiveTvRequestError("That link didn't return an M3U playlist.", { kind: "parse" });
   }
   const channels = parseM3u(text);
-  return { channels, groups: buildGroups(channels), account: null };
+  const epgUrl = String(source.epgUrl || "").trim() || readM3uGuideUrl(text);
+  return { channels, groups: buildGroups(channels), account: null, epgUrl };
 }
 
 export const LiveTvRepository = {

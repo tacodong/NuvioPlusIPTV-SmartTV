@@ -99,6 +99,20 @@ export function parseM3u(text, { includeVod = false } = {}) {
   return channels;
 }
 
+// The guide (XMLTV) link a playlist names in its #EXTM3U line, if any.
+export function readM3uGuideUrl(text) {
+  const head = /^\s*#EXTM3U[^\r\n]*/i.exec(String(text || "").slice(0, 4096));
+  if (!head) return "";
+  const attributes = readAttributes(head[0]);
+  const value = attributes["url-tvg"] || attributes["x-tvg-url"] || attributes["tvg-url"] || "";
+  return (
+    value
+      .split(",")
+      .map((entry) => entry.trim())
+      .find((entry) => /^https?:\/\//i.test(entry)) || ""
+  );
+}
+
 export function looksLikeM3u(text) {
   return /^\s*#EXTM3U/i.test(String(text || "").slice(0, 256));
 }

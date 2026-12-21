@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { parseM3u, looksLikeM3u } from "./m3uParser.js";
+import { parseM3u, looksLikeM3u, readM3uGuideUrl } from "./m3uParser.js";
+import { createXmltvReader, parseXmltvDate, normalizeGuideKey } from "./xmltvParser.js";
+import { LiveTvGuide, guideKeyFor } from "./liveTvGuide.js";
 import { normalizeServer, xtreamFromPlaylistUrl, xtreamLiveUrl } from "./xtreamClient.js";
 import { ALL_CHANNELS_GROUP, LiveTvRepository } from "./liveTvRepository.js";
 
@@ -207,4 +209,112 @@ test("an M3U link loads its channels and plays the playlist's own links", async 
     assert.equal(params.streamUrl, "http://x/2.ts");
     assert.equal(await LiveTvRepository.nowNext(source, loaded.channels[1]), null);
   });
+});
+
+test("XMLTV dates read their time zone, and a missing zone means UTC", () => {
+  assert.equal(parseXmltvDate("20261221013000 +0000"), Date.UTC(2026, 11, 21, 1, 30));
+  assert.equal(parseXmltvDate("20261221013000 +0130"), Date.UTC(2026, 11, 21, 0, 0));
+  assert.equal(parseXmltvDate("20261221013000 -0500"), Date.UTC(2026, 11, 21, 6, 30));
+  assert.equal(parseXmltvDate("202612210130"), Date.UTC(2026, 11, 21, 1, 30));
+  assert.equal(parseXmltvDate("soon"), null);
+});
+
+test("the XMLTV reader keeps wanted channels inside the window, across chunk breaks", () => {
+  const xml = [
+    '<?xml version="1.0"?><tv>',
+    '<channel id="other.id"><display-name>BBC One HD</display-name></channel>',
+    '<programme start="20261221010000 +0000" stop="20261221020000 +0000" channel="CNN.us">',
+    '<title lang="en">Night &amp; Day</title><sub-title>Part 2</sub-title><desc>News &#8212; live</desc></programme>',
+    '<programme start="20261221020000 +0000" stop="20261221030000 +0000" channel="cnn.us"><title><![CDATA[Later <b>]]></title></programme>',
+    '<programme start="20261221010000 +0000" stop="20261221020000 +0000" channel="nobody"><title>Skip</title></programme>',
+    '<programme start="20261220010000 +0000" stop="20261220020000 +0000" channel="cnn.us"><title>Too early</title></programme>',
+    '<programme start="20261221013000 +0000" stop="20261221020000 +0000" channel="other.id"><title>By name</title></programme>',
+    "</tv>"
+  ].join("\n");
+  const reader = createXmltvReader({
+    wantedIds: new Set(["cnn.us"]),
+    wantedNames: new Map([[normalizeGuideKey("BBC One"), "n:bbcone"]]),
+    from: Date.UTC(2026, 11, 21, 0, 0),
+    to: Date.UTC(2026, 11, 21, 12, 0)
+  });
+  for (let index = 0; index < xml.length; index += 7) reader.push(xml.slice(index, index + 7));
+  const { programmes, programmeCount } = reader.finish();
+  assert.equal(programmeCount, 3);
+  assert.deepEqual(
+    programmes.get("cnn.us").map((entry) => entry.title),
+    ["Night & Day", "Later <b>"]
+  );
+  assert.equal(programmes.get("cnn.us")[0].subtitle, "Part 2");
+  assert.equal(programmes.get("cnn.us")[0].description, "News \u2014 live");
+  assert.equal(programmes.get("n:bbcone")[0].title, "By name");
+});
+
+test("a playlist's own guide link is read from its first line", () => {
+  assert.equal(
+    readM3uGuideUrl(
+      '#EXTM3U url-tvg="ftp://no,https://g/a.xml.gz, https://g/b.xml" x="1"\n#EXTINF:-1,A'
+    ),
+    "https://g/a.xml.gz"
+  );
+  assert.equal(readM3uGuideUrl('#EXTM3U x-tvg-url="http://g/c.xml"'), "http://g/c.xml");
+  assert.equal(readM3uGuideUrl("#EXTM3U\n#EXTINF:-1,A"), "");
+});
+
+test("an M3U playlist's guide fills the grid by channel id and by name", async () => {
+  const now = Date.now();
+  const stamp = (ms) => {
+    const d = new Date(ms);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}00 +0000`;
+  };
+  const guide = `<tv><channel id="x"><display-name>Plain Name</display-name></channel>
+    <programme start="${stamp(now - 600000)}" stop="${stamp(now + 600000)}" channel="ID.ONE"><title>On now</title></programme>
+    <programme start="${stamp(now + 600000)}" stop="${stamp(now + 1200000)}" channel="x"><title>Named</title></programme></tv>`;
+  const server = http.createServer((request, response) => {
+    if (request.url === "/guide.xml") {
+      response.writeHead(200, { "Content-Type": "text/xml" });
+      response.end(guide);
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "audio/x-mpegurl" });
+    response.end(
+      `#EXTM3U url-tvg="http://127.0.0.1:${server.address().port}/guide.xml"\n` +
+        '#EXTINF:-1 tvg-id="id.one",One\nhttp://x/1.ts\n#EXTINF:-1,Plain Name HD\nhttp://x/2.ts\n'
+    );
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const source = {
+      id: "g1",
+      type: "m3u",
+      url: `http://127.0.0.1:${server.address().port}/list.m3u`
+    };
+    const loaded = await LiveTvRepository.load(source, { force: true });
+    assert.match(loaded.epgUrl, /guide\.xml$/);
+    const ready = new Promise((resolve) => {
+      const stop = LiveTvGuide.subscribe((state) => {
+        if (state && state.status !== "loading") {
+          stop();
+          resolve(state);
+        }
+      });
+    });
+    LiveTvGuide.attach(source, loaded);
+    assert.equal(LiveTvGuide.programmesFor(loaded.channels[0]), null);
+    const state = await ready;
+    assert.equal(state.status, "ready");
+    assert.equal(guideKeyFor(loaded.channels[0]), "id.one");
+    assert.deepEqual(
+      LiveTvGuide.programmesFor(loaded.channels[0]).map((entry) => entry.title),
+      ["On now"]
+    );
+    assert.deepEqual(
+      LiveTvGuide.programmesFor(loaded.channels[1]).map((entry) => entry.title),
+      ["Named"]
+    );
+  } finally {
+    LiveTvGuide.forget();
+    LiveTvRepository.forget();
+    server.close();
+  }
 });

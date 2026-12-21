@@ -2,7 +2,9 @@
 
 **Goal:** a Nuvio + IPTV build for Samsung Tizen and LG webOS TVs with a Live TV guide, channels, catch-up and On Demand (Xtream movies and series). It installs next to official Nuvio without replacing it, and it is good enough to show Brian before asking him to adopt it.
 
-**Status (2026-12-20):** repo set up, Android behaviour and this codebase mapped ([android-reference.md](android-reference.md), [smarttv-architecture.md](smarttv-architecture.md)). Nothing built yet.
+**Status (2026-12-21):** own app IDs and updater done. Live TV is a TV guide: playlists are added on the TV (Xtream login or M3U link), channels sit in a guide grid with groups, and programmes come from the playlist's XMLTV link or the Xtream short guide. Checked on the LG (webOS, Chrome 132). The Samsung still has an older build. Catch-up, On Demand and a live preview in the guide are not built yet.
+
+**Guide design:** follows TiviMate's layout and colours (dark grey, a 16:9 preview at the top left with the programme beside it, the timeline, then rows of a 540 px channel column and programme blocks; Left opens the groups), not the Android Nuvio + IPTV guide. The user chose TiviMate as the model on 2026-12-21. Reference screenshots were taken from TiviMate on a Google TV box and are kept outside the repo.
 
 **Not in phase 1:** Sports hub and tables (phase 2). Multiview, recordings, downloads and the VPN are out of scope, because the TVs can't support them.
 
