@@ -70,6 +70,15 @@
 //     headButtons(ev, host) -> [{ key, label, disabled?, selected?, press() }]
 //     recheck(ev, host)                       optional: Recheck was pressed }
 //
+// "gameColumns": what takes YOUR CHANNELS' place on the game page (Android:
+//   a finished game shows REPLAYS & HIGHLIGHTS there). The first available wins.
+//   { id, order, zone: "<data-zone of its focusables>",
+//     available(ev, host) -> bool, render(ev, host) -> html,
+//     replacesTab?: "<a gameTabs id it makes redundant>",
+//     focus(ev, host, state, root) -> bool (false: nothing to highlight),
+//     onKey(ev, host, code, state) -> bool (unhandled Left/Up go back to the
+//       left column / the strip), onClick?(ev, host, el, state) }
+//
 // dialogs: host.openDialog(def, args) with
 //   { render(host, state) -> html (inside the dialog box; state.args = args),
 //     onKey(host, code, state) -> bool, onClick?(host, el, state),
@@ -81,7 +90,8 @@ export const SportsExtensions = {
   topButtons: [],
   gameTabs: [],
   gameActions: [],
-  channelInfo: []
+  channelInfo: [],
+  gameColumns: []
 };
 
 export function registerSports(kind, def) {

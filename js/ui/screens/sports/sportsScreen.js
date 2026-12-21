@@ -540,6 +540,8 @@ export const SportsScreen = {
       this.dayIndex = this.zone === "days" ? this.dayIndex : this.day + DAYS_BACK;
       if (this.zone === "leagues" && !this.leagueChoices.length) this.zone = "sports";
     } else {
+      if (this.wantColumn && this.zone !== "column" && this.gameColumn(this.gameEvent()))
+        this.zone = "column";
       this.fixGameZone();
     }
     this.container.innerHTML = `
@@ -1102,7 +1104,7 @@ export const SportsScreen = {
             ${this.renderTabs(ev)}
             <div class="sports-tab-body">${this.renderTabBody(ev)}</div>
           </section>
-          <aside class="sports-game-right">${this.renderWatchOn(ev)}</aside>
+          <aside class="sports-game-right">${this.renderRight(ev)}</aside>
         </div>
       </div>
     `;
@@ -1185,11 +1187,60 @@ export const SportsScreen = {
   },
 
   // Overview, then the panels features add (Android gameExtrasTabs).
+  // What takes YOUR CHANNELS' place (a finished game's replays), if anything.
+  gameColumn(ev) {
+    if (!ev) return null;
+    return (
+      SportsExtensions.gameColumns.find((def) => ask(() => def.available(ev, this.host), false)) ||
+      null
+    );
+  },
+
+  renderRight(ev) {
+    const column = this.gameColumn(ev);
+    if (!column) return this.renderWatchOn(ev);
+    return ask(() => column.render(ev, this.host), "");
+  },
+
+  focusColumn() {
+    const ev = this.gameEvent();
+    const column = this.gameColumn(ev);
+    const root = this.container.querySelector(".sports-game-right");
+    if (!column || !root) return false;
+    return Boolean(
+      ask(() => column.focus(ev, this.host, this.pageState(`column:${column.id}`), root), false)
+    );
+  },
+
+  onColumnKey(code) {
+    const ev = this.gameEvent();
+    const column = this.gameColumn(ev);
+    if (!column) {
+      this.setZone("strip");
+      return true;
+    }
+    const handled = ask(
+      () => column.onKey(ev, this.host, code, this.pageState(`column:${column.id}`)),
+      false
+    );
+    if (handled) return true;
+    if (code === KEY.LEFT) {
+      if (!this.toLeftColumn()) this.focusSidebar();
+      return true;
+    }
+    if (code === KEY.UP) {
+      if (this.strip?.length) this.setZone("strip");
+      return true;
+    }
+    return true;
+  },
+
   gameTabs(ev) {
     // A feature may take over Overview itself (id "overview").
     const tabs = [{ id: "overview", label: "Overview", builtin: true }];
     SportsExtensions.gameTabs.forEach((def) => {
       if (!ask(() => def.available(ev, this.host), false)) return;
+      if (this.gameColumn(ev)?.replacesTab === def.id) return;
       const tab = { id: def.id, label: ask(() => def.label(ev, this.host), def.id), def };
       if (def.id === "overview") tabs[0] = tab;
       else tabs.push(tab);
@@ -1398,6 +1449,10 @@ export const SportsScreen = {
     if (this.zone === "actions" && !this.actionButtons(ev).length) this.zone = "tabs";
     if (this.zone === "tabs" && this.gameTabs(ev).length < 2) this.zone = "strip";
     if (this.zone === "tabbody" && !this.currentTab()) this.zone = "tabs";
+    const column = this.gameColumn(ev);
+    if (column && (this.zone === "watch" || this.zone === "channels")) this.zone = "column";
+    if (!column && this.zone === "column") this.zone = buttons.length ? "watch" : "channels";
+    if (column) return;
     if (this.zone === "channels" && !groups.length) this.zone = buttons.length ? "watch" : "strip";
     if (this.zone === "watch" && !buttons.length) this.zone = groups.length ? "channels" : "strip";
     if (this.zone === "strip" && !this.stripGames(ev).length) {
@@ -1426,8 +1481,12 @@ export const SportsScreen = {
     this.channelIndex = 0;
     this.watchIndex = 0;
     this.computePage();
-    // Android: focus on Watch, else the first channel.
-    this.zone = this.watchButtons(ev).length ? "watch" : "channels";
+    // Android: focus on Watch, else the first channel; a finished game: its
+    // first replay.
+    // (It may still be loading: wantColumn moves there when it's in.)
+    this.wantColumn = Boolean(this.gameColumn(ev));
+    if (this.wantColumn) this.zone = "column";
+    else this.zone = this.watchButtons(ev).length ? "watch" : "channels";
     const strip = this.stripGames(ev);
     this.stripIndex = Math.max(
       0,
@@ -1495,6 +1554,17 @@ export const SportsScreen = {
         const tab = this.currentTab();
         const ev = this.gameEvent();
         if (tab && ev) ask(() => tab.focus?.(ev, this.host, this.pageState(`tab:${tab.id}`), root));
+      }
+      if (!this.layoutPrefs?.modernSidebar) setLegacySidebarExpanded(this.container, false);
+      return;
+    }
+    if (this.zone === "column") {
+      if (!this.focusColumn()) {
+        // Nothing there yet (replays still loading): the left side.
+        const zones = this.leftZones(this.gameEvent());
+        this.zone = zones[0] || "strip";
+        this.applyFocus();
+        return;
       }
       if (!this.layoutPrefs?.modernSidebar) setLegacySidebarExpanded(this.container, false);
       return;
@@ -1819,6 +1889,13 @@ export const SportsScreen = {
       this.pressAction();
       return;
     }
+    const column = this.view === "game" ? this.gameColumn(this.gameEvent()) : null;
+    if (column && zone === column.zone) {
+      this.zone = "column";
+      const ev = this.gameEvent();
+      ask(() => column.onClick?.(ev, this.host, target, this.pageState(`column:${column.id}`)));
+      return;
+    }
     if (zone === "tabs") {
       this.zone = "tabs";
       this.selectTab(index);
@@ -1995,6 +2072,8 @@ export const SportsScreen = {
       return;
     }
 
+    // Once you move, the game page stops waiting to move you to its replays.
+    this.wantColumn = false;
     let handled = false;
     if (this.zone === "top") handled = this.onTopKey(code);
     else if (this.zone === "days") handled = this.onDaysKey(code);
@@ -2006,6 +2085,7 @@ export const SportsScreen = {
     else if (this.zone === "actions") handled = this.onActionsKey(code);
     else if (this.zone === "tabs") handled = this.onTabsKey(code);
     else if (this.zone === "tabbody") handled = this.onTabBodyKey(code);
+    else if (this.zone === "column") handled = this.onColumnKey(code);
     else if (this.zone === "watch") handled = this.onWatchKey(code);
     else if (this.zone === "channels") handled = this.onChannelKey(code);
     if (handled) event?.preventDefault?.();
@@ -2184,6 +2264,13 @@ export const SportsScreen = {
     const ev = this.gameEvent();
     if (this.zone === "actions" || this.zone === "tabs" || this.zone === "tabbody")
       this.leftZone = this.zone === "tabbody" ? "tabs" : this.zone;
+    if (this.gameColumn(ev)) {
+      const from = this.zone;
+      this.zone = "column";
+      if (this.focusColumn()) return true;
+      this.zone = from;
+      return false;
+    }
     if (this.watchButtons(ev).length) this.setZone("watch");
     else if (this.gameGroups(ev).length) {
       this.channelIndex = 0;

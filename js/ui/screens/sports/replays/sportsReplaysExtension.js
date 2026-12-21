@@ -167,6 +167,19 @@ registerSports("gameTabs", {
   onClick: onReplayColumnClick
 });
 
+// A finished game's right column (the screen's gameColumns hook).
+registerSports("gameColumns", {
+  id: "replays",
+  order: 10,
+  zone: REPLAY_COLUMN_ZONE,
+  replacesTab: REPLAY_TAB_ID,
+  available: (ev) => ev?.state === "POST",
+  render: renderReplayColumn,
+  focus: focusReplayColumn,
+  onKey: onReplayColumnKey,
+  onClick: onReplayColumnClick
+});
+
 function matchingChannels(host, ev, query) {
   const channels = host.repo.playlist()?.channels || [];
   if (!channels.length) return [];
