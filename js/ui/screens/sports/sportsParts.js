@@ -1,0 +1,318 @@
+// Sports (Nuvio + IPTV): the drawing pieces every Sports page uses (Android
+// SportsDesign.kt / SportsUi.kt): times and days, team colours, logos,
+// the state badge, team bands, the scoreboard and a channel's guide line.
+// Pages added to the hub (see sportsExtensions.js) import them from here.
+
+import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
+import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
+import { SPORTS, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
+import { dayStart } from "../../../livetv/sports/sportsRepository.js";
+
+export const MINUTE = 60000;
+export const HOUR = 60 * MINUTE;
+
+export const USE_12_HOUR = (() => {
+  try {
+    return /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
+  } catch (_) {
+    return false;
+  }
+})();
+
+export const ICONS = {
+  event:
+    "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
+  eye: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
+  eyeOff:
+    "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"
+};
+
+export function icon(name) {
+  return `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+}
+
+export function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+export function pad2(value) {
+  return value < 10 ? `0${value}` : String(value);
+}
+
+export function timeParts(ms) {
+  const d = new Date(ms);
+  const h = d.getHours();
+  if (!USE_12_HOUR) return { main: `${pad2(h)}:${pad2(d.getMinutes())}`, ampm: "" };
+  return { main: `${h % 12 || 12}:${pad2(d.getMinutes())}`, ampm: h < 12 ? "AM" : "PM" };
+}
+
+export function formatTime(ms) {
+  const t = timeParts(ms);
+  return t.ampm ? `${t.main} ${t.ampm}` : t.main;
+}
+
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const LONG_WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday"
+];
+export const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec"
+];
+export const LONG_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December"
+];
+
+export function dayTabLabel(offset) {
+  if (offset === -1) return "Yesterday";
+  if (offset === 0) return "Today";
+  if (offset === 1) return "Tomorrow";
+  const d = new Date(dayStart(offset) + 12 * HOUR);
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()}`;
+}
+
+export function longDay(offset) {
+  const d = new Date(dayStart(offset) + 12 * HOUR);
+  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+}
+
+export function fullDate(ms) {
+  const d = new Date(ms);
+  return `${LONG_WEEKDAYS[d.getDay()]} ${d.getDate()} ${LONG_MONTHS[d.getMonth()]}`;
+}
+
+// ---- team colours (Android teamColor + bandColor) ---------------------------
+
+export function rgbOf(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+export function lin(v) {
+  const x = v / 255;
+  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+}
+
+export function luminance(rgb) {
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
+}
+
+// The team's colour: its main one, unless that's light and the other darker.
+export function teamColor(team) {
+  const main = rgbOf(team?.color);
+  const alt = rgbOf(team?.altColor);
+  if (main && alt && luminance(main) > 0.62 && luminance(alt) < 0.62) return alt;
+  return main || alt || [0x3a, 0x41, 0x50];
+}
+
+// Mixed toward ink so white text reads on it: light colours more, dark ones barely.
+export function bandColor(rgb) {
+  const l = luminance(rgb);
+  const t = l > 0.5 ? 0.5 : l > 0.25 ? 0.25 : 0.08;
+  const ink = [11, 12, 16];
+  return rgb.map((v, i) => Math.round(v + (ink[i] - v) * t));
+}
+
+export function bandStyle(team) {
+  const c = bandColor(teamColor(team)).join(",");
+  const g = `rgba(${c},0.92) 0%, rgba(${c},0.28) 70%, rgba(${c},0.05) 100%`;
+  return `background:-webkit-linear-gradient(left, ${g});background:linear-gradient(to right, ${g})`;
+}
+
+// ---- pictures -----------------------------------------------------------------
+
+// ESPN logos at the size they're shown (Android asks the same image server).
+export function logoUrl(url, size) {
+  const text = String(url || "");
+  const m = /^https?:\/\/a\d?\.espncdn\.com(\/i\/(?:teamlogos|leaguelogos)\/[^?#]+)/i.exec(text);
+  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${size}&h=${size}` : text;
+}
+
+export function teamLogo(team, size, className) {
+  if (team?.logo) {
+    return `<span class="${className}"><img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
+  }
+  const abbr = String(team?.abbr || team?.name || "?").slice(0, 4);
+  const c = teamColor(team).join(",");
+  return `<span class="${className}"><span class="sports-logo-disc" style="background:rgb(${c})">${escapeHtml(abbr)}</span></span>`;
+}
+
+export function leagueMark(ev, className) {
+  const league = leagueOf(ev.leagueId);
+  if (ev.leagueLogo) {
+    return `<span class="${className}"><img src="${escapeAttribute(logoUrl(ev.leagueLogo, 80))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
+  }
+  const color = escapeAttribute(league?.color || "#2a2f3a");
+  return `<span class="${className}"><span class="sports-league-text" style="background:${color}">${escapeHtml(league?.short || "")}</span></span>`;
+}
+
+export function channelLogo(channel) {
+  if (channel?.logo) {
+    return `<img src="${escapeAttribute(channel.logo)}" alt="" onerror="this.style.visibility='hidden'">`;
+  }
+  const words = String(channel?.name || "")
+    .replace(/^[A-Z]{2,3}\s*[:|-]\s*/, "")
+    .split(/\s+/)
+    .filter(Boolean);
+  return `<span class="sports-logo-initials">${escapeHtml(
+    words
+      .slice(0, 2)
+      .map((w) => w[0])
+      .join("")
+      .toUpperCase()
+  )}</span>`;
+}
+
+export function sportIcon(sport) {
+  return SPORTS[sport]?.icon || "🏅";
+}
+
+export function showsScore(ev, hideScores) {
+  return (
+    !hideScores &&
+    (ev.state === "LIVE" || ev.state === "POST") &&
+    Boolean(ev.away?.score) &&
+    Boolean(ev.home?.score)
+  );
+}
+
+// The badge for a game's state: LIVE, FINAL, postponed or its start time.
+export function stateBadge(ev) {
+  if (ev.state === "LIVE") return `<span class="sports-badge is-live">● LIVE</span>`;
+  if (ev.state === "POST") return `<span class="sports-badge is-final">FINAL</span>`;
+  if (ev.state === "OFF")
+    return `<span class="sports-badge is-off">${escapeHtml((ev.status || "Postponed").toUpperCase())}</span>`;
+  return `<span class="sports-badge">${escapeHtml(ev.hasTime ? formatTime(ev.startMs) : "ALL DAY")}</span>`;
+}
+
+export function untilLabel(ms, now) {
+  const mins = Math.round((ms - now) / MINUTE);
+  if (mins <= 0) return "";
+  if (mins < 60) return `In ${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m ? `In ${h}h ${m}m` : `In ${h}h`;
+}
+
+export function statusColumn(ev, hideScores, now) {
+  let clock = "";
+  if (ev.state === "LIVE") clock = hideScores ? "" : ev.status || "";
+  else if (ev.state === "POST")
+    clock = ev.status && ev.status !== "Final" && ev.status !== "FT" ? ev.status : "";
+  else if (ev.state === "PRE")
+    clock =
+      (ev.hasTime && ev.startMs - now < 6 * HOUR ? untilLabel(ev.startMs, now) : "") ||
+      ev.note ||
+      "";
+  const situation = ev.state === "LIVE" && !hideScores && ev.situation ? ev.situation : "";
+  const progress =
+    ev.state === "LIVE" && ev.progress != null
+      ? `<span class="sports-progress"><span style="width:${Math.round(ev.progress * 100)}%"></span></span>`
+      : "";
+  return `
+    <span class="sports-status-col">
+      ${stateBadge(ev)}
+      ${clock ? `<span class="sports-status-clock">${escapeHtml(clock)}</span>` : ""}
+      ${situation ? `<span class="sports-status-situation">${escapeHtml(situation)}</span>` : ""}
+      ${progress}
+    </span>`;
+}
+
+export function teamBand(ev, side, showScore, dim, big) {
+  const rank = side.collegeRank ? `<span class="sports-rank">${side.collegeRank}</span>` : "";
+  const extra = big
+    ? [side.record, side.home ? "Home" : "Away"].filter(Boolean).join(" · ")
+    : side.record || "";
+  return `
+    <span class="sports-band${dim ? " is-dim" : ""}" style="${bandStyle(side.team)}">
+      ${teamLogo(side.team, big ? 88 : 60, "sports-band-logo")}
+      <span class="sports-band-text">
+        <span class="sports-band-name">${rank}${escapeHtml(side.team.name)}</span>
+        ${extra ? `<span class="sports-band-extra">${escapeHtml(extra)}</span>` : ""}
+      </span>
+      ${showScore ? `<span class="sports-band-score">${escapeHtml(side.score)}</span>` : ""}
+    </span>`;
+}
+
+export function eventBand(ev, big) {
+  const league = leagueOf(ev.leagueId);
+  const c = league?.color ? rgbOf(league.color) : null;
+  const style = c ? bandStyle({ color: league.color }) : "";
+  const sub = ev.subtitle || ev.note || "";
+  return `
+    <span class="sports-band sports-band-event${big ? " is-big" : ""}"${style ? ` style="${style}"` : ""}>
+      <span class="sports-band-emoji">${sportIcon(league?.sport)}</span>
+      <span class="sports-band-text">
+        <span class="sports-band-name">${escapeHtml(ev.title)}</span>
+        ${sub ? `<span class="sports-band-extra">${escapeHtml(sub)}</span>` : ""}
+      </span>
+    </span>`;
+}
+
+export function bands(ev, hideScores, big) {
+  const sides = orderedSides(ev);
+  if (sides.length !== 2) return eventBand(ev, big);
+  const score = showsScore(ev, hideScores);
+  const lead = score ? Math.max(Number(sides[0].score) || 0, Number(sides[1].score) || 0) : 0;
+  const tied = score && sides[0].score === sides[1].score;
+  return sides
+    .map((side) =>
+      teamBand(ev, side, score, score && !tied && (Number(side.score) || 0) < lead, big)
+    )
+    .join("");
+}
+
+export function scoreboard(ev, hideScores, now, big) {
+  return `
+    <div class="sports-scoreboard${big ? " is-big" : ""}${orderedSides(ev).length === 2 ? "" : " is-event"}">
+      <span class="sports-scoreboard-bands">${bands(ev, hideScores, true)}</span>
+      ${statusColumn(ev, hideScores, now)}
+    </div>`;
+}
+
+// What a channel's guide says about the game (Android guideLine).
+export function guideLine(ev, match, now) {
+  if (ev.state === "POST") return null;
+  const p = match.program;
+  const list = LiveTvGuide.programmesFor(match.channel);
+  const current = Array.isArray(list)
+    ? list.find((item) => item.start <= now && item.end > now) || null
+    : null;
+  if (p && p.start <= now && p.end > now) return { kind: "now", text: p.title };
+  if (p) {
+    const later = `Shows it at ${formatTime(p.start)}`;
+    return { kind: "later", text: current ? `${later} · On now: ${current.title}` : later };
+  }
+  if (current) return { kind: "other", text: `Something else on now · ${current.title}` };
+  if (Array.isArray(list)) return { kind: "none", text: "Not in this channel's guide" };
+  return { kind: "none", text: "No guide info" };
+}

@@ -33,7 +33,29 @@ import {
   setModernSidebarPillIconOnly
 } from "../../components/sidebarNavigation.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
+import {
+  bandColor,
+  bands,
+  channelLogo,
+  clamp,
+  dayTabLabel,
+  formatTime,
+  fullDate,
+  guideLine,
+  icon,
+  leagueMark,
+  longDay,
+  scoreboard,
+  showsScore,
+  sportIcon,
+  statusColumn,
+  teamColor,
+  teamLogo,
+  timeParts
+} from "./sportsParts.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
+import { SportsExtensions, ask } from "./sportsExtensions.js";
+import "./sportsExtensionList.js";
 import { groupCopies } from "../../../livetv/sports/sportsMatcher.js";
 import { LEAGUES } from "../../../livetv/sports/sportsLeagues.js";
 import {
@@ -57,8 +79,6 @@ import {
 } from "../../../livetv/sports/sportsRepository.js";
 
 const ROUTE = "sports";
-const MINUTE = 60000;
-const HOUR = 60 * MINUTE;
 const CLOCK_MS = 30000;
 const LIVE_REFRESH_MS = 60000;
 const RENDER_DELAY_MS = 180;
@@ -87,301 +107,22 @@ const memory = {
   league: null,
   eventId: "",
   gameZone: "",
-  channelIndex: 0
+  channelIndex: 0,
+  pageId: "",
+  gameFrom: null,
+  tabId: "overview"
 };
-
-const USE_12_HOUR = (() => {
-  try {
-    return /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
-  } catch (_) {
-    return false;
-  }
-})();
-
-const ICONS = {
-  event:
-    "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
-  eye: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
-  eyeOff:
-    "M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"
+// Edit League List (Android LeaguesPicker), as a dialog.
+const LEAGUE_DIALOG = {
+  league: true,
+  render: () => SportsScreen.renderLeagueDialog(),
+  onKey: (_host, code) => SportsScreen.onDialogKey(code),
+  onClick: (_host, el) => SportsScreen.toggleLeague(Number(el.dataset.pos || 0)),
+  onClose: () => SportsScreen.leaguesChanged()
 };
-
-function icon(name) {
-  return `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function pad2(value) {
-  return value < 10 ? `0${value}` : String(value);
-}
-
-function timeParts(ms) {
-  const d = new Date(ms);
-  const h = d.getHours();
-  if (!USE_12_HOUR) return { main: `${pad2(h)}:${pad2(d.getMinutes())}`, ampm: "" };
-  return { main: `${h % 12 || 12}:${pad2(d.getMinutes())}`, ampm: h < 12 ? "AM" : "PM" };
-}
-
-function formatTime(ms) {
-  const t = timeParts(ms);
-  return t.ampm ? `${t.main} ${t.ampm}` : t.main;
-}
-
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const LONG_WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday"
-];
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const LONG_MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December"
-];
-
-function dayTabLabel(offset) {
-  if (offset === -1) return "Yesterday";
-  if (offset === 0) return "Today";
-  if (offset === 1) return "Tomorrow";
-  const d = new Date(dayStart(offset) + 12 * HOUR);
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()}`;
-}
-
-function longDay(offset) {
-  const d = new Date(dayStart(offset) + 12 * HOUR);
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-}
-
-function fullDate(ms) {
-  const d = new Date(ms);
-  return `${LONG_WEEKDAYS[d.getDay()]} ${d.getDate()} ${LONG_MONTHS[d.getMonth()]}`;
-}
-
-// ---- team colours (Android teamColor + bandColor) ---------------------------
-
-function rgbOf(hex) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-
-function lin(v) {
-  const x = v / 255;
-  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
-}
-
-function luminance(rgb) {
-  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]);
-}
-
-// The team's colour: its main one, unless that's light and the other darker.
-function teamColor(team) {
-  const main = rgbOf(team?.color);
-  const alt = rgbOf(team?.altColor);
-  if (main && alt && luminance(main) > 0.62 && luminance(alt) < 0.62) return alt;
-  return main || alt || [0x3a, 0x41, 0x50];
-}
-
-// Mixed toward ink so white text reads on it: light colours more, dark ones barely.
-function bandColor(rgb) {
-  const l = luminance(rgb);
-  const t = l > 0.5 ? 0.5 : l > 0.25 ? 0.25 : 0.08;
-  const ink = [11, 12, 16];
-  return rgb.map((v, i) => Math.round(v + (ink[i] - v) * t));
-}
-
-function bandStyle(team) {
-  const c = bandColor(teamColor(team)).join(",");
-  const g = `rgba(${c},0.92) 0%, rgba(${c},0.28) 70%, rgba(${c},0.05) 100%`;
-  return `background:-webkit-linear-gradient(left, ${g});background:linear-gradient(to right, ${g})`;
-}
-
-// ---- pictures -----------------------------------------------------------------
-
-// ESPN logos at the size they're shown (Android asks the same image server).
-function logoUrl(url, size) {
-  const text = String(url || "");
-  const m = /^https?:\/\/a\d?\.espncdn\.com(\/i\/(?:teamlogos|leaguelogos)\/[^?#]+)/i.exec(text);
-  return m ? `https://a.espncdn.com/combiner/i?img=${m[1]}&w=${size}&h=${size}` : text;
-}
-
-function teamLogo(team, size, className) {
-  if (team?.logo) {
-    return `<span class="${className}"><img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
-  }
-  const abbr = String(team?.abbr || team?.name || "?").slice(0, 4);
-  const c = teamColor(team).join(",");
-  return `<span class="${className}"><span class="sports-logo-disc" style="background:rgb(${c})">${escapeHtml(abbr)}</span></span>`;
-}
-
-function leagueMark(ev, className) {
-  const league = leagueOf(ev.leagueId);
-  if (ev.leagueLogo) {
-    return `<span class="${className}"><img src="${escapeAttribute(logoUrl(ev.leagueLogo, 80))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
-  }
-  const color = escapeAttribute(league?.color || "#2a2f3a");
-  return `<span class="${className}"><span class="sports-league-text" style="background:${color}">${escapeHtml(league?.short || "")}</span></span>`;
-}
-
-function channelLogo(channel) {
-  if (channel?.logo) {
-    return `<img src="${escapeAttribute(channel.logo)}" alt="" onerror="this.style.visibility='hidden'">`;
-  }
-  const words = String(channel?.name || "")
-    .replace(/^[A-Z]{2,3}\s*[:|-]\s*/, "")
-    .split(/\s+/)
-    .filter(Boolean);
-  return `<span class="sports-logo-initials">${escapeHtml(
-    words
-      .slice(0, 2)
-      .map((w) => w[0])
-      .join("")
-      .toUpperCase()
-  )}</span>`;
-}
-
-function sportIcon(sport) {
-  return SPORTS[sport]?.icon || "🏅";
-}
-
-function showsScore(ev, hideScores) {
-  return (
-    !hideScores &&
-    (ev.state === "LIVE" || ev.state === "POST") &&
-    Boolean(ev.away?.score) &&
-    Boolean(ev.home?.score)
-  );
-}
-
-// The badge for a game's state: LIVE, FINAL, postponed or its start time.
-function stateBadge(ev) {
-  if (ev.state === "LIVE") return `<span class="sports-badge is-live">● LIVE</span>`;
-  if (ev.state === "POST") return `<span class="sports-badge is-final">FINAL</span>`;
-  if (ev.state === "OFF")
-    return `<span class="sports-badge is-off">${escapeHtml((ev.status || "Postponed").toUpperCase())}</span>`;
-  return `<span class="sports-badge">${escapeHtml(ev.hasTime ? formatTime(ev.startMs) : "ALL DAY")}</span>`;
-}
-
-function untilLabel(ms, now) {
-  const mins = Math.round((ms - now) / MINUTE);
-  if (mins <= 0) return "";
-  if (mins < 60) return `In ${mins} min`;
-  const h = Math.floor(mins / 60);
-  const m = mins % 60;
-  return m ? `In ${h}h ${m}m` : `In ${h}h`;
-}
-
-function statusColumn(ev, hideScores, now) {
-  let clock = "";
-  if (ev.state === "LIVE") clock = hideScores ? "" : ev.status || "";
-  else if (ev.state === "POST")
-    clock = ev.status && ev.status !== "Final" && ev.status !== "FT" ? ev.status : "";
-  else if (ev.state === "PRE")
-    clock =
-      (ev.hasTime && ev.startMs - now < 6 * HOUR ? untilLabel(ev.startMs, now) : "") ||
-      ev.note ||
-      "";
-  const situation = ev.state === "LIVE" && !hideScores && ev.situation ? ev.situation : "";
-  const progress =
-    ev.state === "LIVE" && ev.progress != null
-      ? `<span class="sports-progress"><span style="width:${Math.round(ev.progress * 100)}%"></span></span>`
-      : "";
-  return `
-    <span class="sports-status-col">
-      ${stateBadge(ev)}
-      ${clock ? `<span class="sports-status-clock">${escapeHtml(clock)}</span>` : ""}
-      ${situation ? `<span class="sports-status-situation">${escapeHtml(situation)}</span>` : ""}
-      ${progress}
-    </span>`;
-}
-
-function teamBand(ev, side, showScore, dim, big) {
-  const rank = side.collegeRank ? `<span class="sports-rank">${side.collegeRank}</span>` : "";
-  const extra = big
-    ? [side.record, side.home ? "Home" : "Away"].filter(Boolean).join(" · ")
-    : side.record || "";
-  return `
-    <span class="sports-band${dim ? " is-dim" : ""}" style="${bandStyle(side.team)}">
-      ${teamLogo(side.team, big ? 88 : 60, "sports-band-logo")}
-      <span class="sports-band-text">
-        <span class="sports-band-name">${rank}${escapeHtml(side.team.name)}</span>
-        ${extra ? `<span class="sports-band-extra">${escapeHtml(extra)}</span>` : ""}
-      </span>
-      ${showScore ? `<span class="sports-band-score">${escapeHtml(side.score)}</span>` : ""}
-    </span>`;
-}
-
-function eventBand(ev, big) {
-  const league = leagueOf(ev.leagueId);
-  const c = league?.color ? rgbOf(league.color) : null;
-  const style = c ? bandStyle({ color: league.color }) : "";
-  const sub = ev.subtitle || ev.note || "";
-  return `
-    <span class="sports-band sports-band-event${big ? " is-big" : ""}"${style ? ` style="${style}"` : ""}>
-      <span class="sports-band-emoji">${sportIcon(league?.sport)}</span>
-      <span class="sports-band-text">
-        <span class="sports-band-name">${escapeHtml(ev.title)}</span>
-        ${sub ? `<span class="sports-band-extra">${escapeHtml(sub)}</span>` : ""}
-      </span>
-    </span>`;
-}
-
-function bands(ev, hideScores, big) {
-  const sides = orderedSides(ev);
-  if (sides.length !== 2) return eventBand(ev, big);
-  const score = showsScore(ev, hideScores);
-  const lead = score ? Math.max(Number(sides[0].score) || 0, Number(sides[1].score) || 0) : 0;
-  const tied = score && sides[0].score === sides[1].score;
-  return sides
-    .map((side) =>
-      teamBand(ev, side, score, score && !tied && (Number(side.score) || 0) < lead, big)
-    )
-    .join("");
-}
-
-function scoreboard(ev, hideScores, now, big) {
-  return `
-    <div class="sports-scoreboard${big ? " is-big" : ""}${orderedSides(ev).length === 2 ? "" : " is-event"}">
-      <span class="sports-scoreboard-bands">${bands(ev, hideScores, true)}</span>
-      ${statusColumn(ev, hideScores, now)}
-    </div>`;
-}
-
-// What a channel's guide says about the game (Android guideLine).
-function guideLine(ev, match, now) {
-  if (ev.state === "POST") return null;
-  const p = match.program;
-  const list = LiveTvGuide.programmesFor(match.channel);
-  const current = Array.isArray(list)
-    ? list.find((item) => item.start <= now && item.end > now) || null
-    : null;
-  if (p && p.start <= now && p.end > now) return { kind: "now", text: p.title };
-  if (p) {
-    const later = `Shows it at ${formatTime(p.start)}`;
-    return { kind: "later", text: current ? `${later} · On now: ${current.title}` : later };
-  }
-  if (current) return { kind: "other", text: `Something else on now · ${current.title}` };
-  if (Array.isArray(list)) return { kind: "none", text: "Not in this channel's guide" };
-  return { kind: "none", text: "No guide info" };
-}
+// Each page's own state, kept while the app runs.
+const pageStates = {};
+const NOTICE_MS = 3000;
 
 export const SportsScreen = {
   container: null,
@@ -394,14 +135,24 @@ export const SportsScreen = {
     this.sidebarExpanded = false;
     this.pillIconOnly = false;
     this.settings = SportsRepository.settings();
-    const back = Boolean(memory.view && memory.eventId);
+    const back = Boolean(memory.view && (memory.eventId || memory.view === "page"));
     this.day = back ? memory.day : 0;
     this.sport = back ? memory.sport : null;
     this.league = back ? memory.league : null;
     this.focusedId = back ? memory.eventId : "";
     this.view = back ? memory.view : "hub";
     this.gameId = this.view === "game" ? memory.eventId : "";
-    this.zone = this.view === "game" ? memory.gameZone || "channels" : "list";
+    this.pageId = back ? memory.pageId : "";
+    this.gameFrom = back ? memory.gameFrom : null;
+    this.tabId = back ? memory.tabId || "overview" : "overview";
+    if (this.view === "game") this.zone = memory.gameZone || "channels";
+    else if (this.view === "page") this.zone = "page";
+    else this.zone = "list";
+    this.host = this.makeHost();
+    this.dialog = null;
+    this.tabIndex = 0;
+    this.actionIndex = 0;
+    this.leftZone = "";
     this.channelIndex = back ? memory.channelIndex : 0;
     this.topIndex = 0;
     this.dayIndex = this.day + DAYS_BACK;
@@ -446,6 +197,7 @@ export const SportsScreen = {
     clearTimeout(this.renderTimer);
     clearTimeout(this.guideTimer);
     clearTimeout(this.holdTimer);
+    clearTimeout(this.noticeTimer);
     clearInterval(this.clockTimer);
     clearInterval(this.liveTimer);
     this.renderTimer = null;
@@ -470,6 +222,9 @@ export const SportsScreen = {
     memory.eventId = this.view === "game" ? this.gameId : this.focusedId;
     memory.gameZone = this.zone === "watch" ? "watch" : "channels";
     memory.channelIndex = this.channelIndex;
+    memory.pageId = this.pageId;
+    memory.gameFrom = this.gameFrom;
+    memory.tabId = this.tabId;
   },
 
   // ---- data -------------------------------------------------------------
@@ -576,7 +331,11 @@ export const SportsScreen = {
     if (!this.container || this.destroyed) return;
     this.computePage();
     if (this.view === "game" && !this.gameEvent()) this.view = "hub";
-    if (this.view === "hub") {
+    if (this.view === "page" && !this.currentPage()) this.view = "hub";
+    if (this.view === "page") {
+      if (this.zone !== "top" && this.zone !== "dialog" && this.zone !== "sidebar")
+        this.zone = "page";
+    } else if (this.view === "hub") {
       if (!this.firstFocusDone && this.games.length) {
         // Android opens on the first game (the first one on now).
         this.firstFocusDone = true;
@@ -601,7 +360,7 @@ export const SportsScreen = {
           expanded: Boolean(this.sidebarExpanded),
           pillIconOnly: Boolean(this.pillIconOnly)
         })}
-        <main class="home-main sports-main">${this.view === "game" ? this.renderGamePage() : this.renderHub()}</main>
+        <main class="home-main sports-main">${this.renderView()}${this.renderDialog()}</main>
       </div>
     `;
     ScreenUtils.indexFocusables(this.container);
@@ -636,27 +395,214 @@ export const SportsScreen = {
         </div>
         <div class="sports-hint">OK: game info  ·  Hold OK: watch it</div>
         ${this.renderStatus()}
-        ${this.dialogOpen ? this.renderLeagueDialog() : ""}
       </div>
     `;
+  },
+
+  renderView() {
+    if (this.view === "game") return this.renderGamePage();
+    if (this.view === "page") return this.renderPageView();
+    return this.renderHub();
+  },
+
+  // ---- the screen's API for features (sportsExtensions.js) -------------------
+
+  makeHost() {
+    const screen = this;
+    return {
+      repo: SportsRepository,
+      now: () => Date.now(),
+      settings: () => SportsRepository.settings(),
+      events: () => screen.allEvents || SportsRepository.events(),
+      matches: () => screen.matches || new Map(),
+      channelGroups: (ev) => screen.channelGroups(ev),
+      day: () => screen.day,
+      render: () => screen.render(),
+      scheduleRender: () => screen.scheduleRender(),
+      mark: (el) => screen.markElement(el),
+      openGame: (ev) => screen.openGame(ev),
+      play: (channel) => screen.play(channel),
+      watchGame: (ev) => screen.watchGame(ev),
+      openPage: (id) => screen.openPage(id),
+      toTopBar: () => screen.toTopBar(),
+      openDialog: (def, args) => screen.openDialog(def, args),
+      closeDialog: () => screen.closeDialog(),
+      notice: (text) => screen.notice(text),
+      gameEvent: () => (screen.view === "game" ? screen.gameEvent() : null),
+      isLeaving: () => Boolean(screen.destroyed)
+    };
+  },
+
+  markElement(el) {
+    if (!el || !this.container) return;
+    this.container.querySelectorAll(".focusable.focused").forEach((node) => {
+      if (node !== el) node.classList.remove("focused");
+    });
+    el.classList.add("focused");
+    focusWithoutScroll(el);
+  },
+
+  notice(text) {
+    clearTimeout(this.noticeTimer);
+    const main = this.container?.querySelector(".sports-main");
+    if (!main) return;
+    let node = main.querySelector(".sports-notice");
+    if (!node) {
+      node = document.createElement("div");
+      node.className = "sports-notice";
+      main.appendChild(node);
+    }
+    node.textContent = String(text || "");
+    this.noticeTimer = setTimeout(() => {
+      node.parentNode?.removeChild(node);
+    }, NOTICE_MS);
+  },
+
+  // ---- pages (All Events, and the ones features add) -------------------------
+
+  pages() {
+    const all = [{ id: "allEvents", label: "All Events", order: 20, builtin: true }].concat(
+      SportsExtensions.pages
+    );
+    return all.sort((a, b) => (a.order || 0) - (b.order || 0));
+  },
+
+  currentPage() {
+    if (this.view !== "page") return null;
+    return SportsExtensions.pages.find((page) => page.id === this.pageId) || null;
+  },
+
+  pageState(id) {
+    if (!pageStates[id]) pageStates[id] = {};
+    return pageStates[id];
+  },
+
+  // The page the top bar shows as picked.
+  shownPageId() {
+    if (this.view === "page") return this.pageId;
+    if (this.view === "game" && this.gameFrom?.view === "page") return this.gameFrom.pageId;
+    return "allEvents";
+  },
+
+  openPage(id) {
+    this.pinFirst = false;
+    if (this.view === "game") this.gameId = "";
+    if (id === "allEvents") {
+      this.view = "hub";
+      this.pageId = "";
+      this.pickSport(null);
+      return;
+    }
+    const page = SportsExtensions.pages.find((item) => item.id === id);
+    if (!page) return;
+    this.view = "page";
+    this.pageId = id;
+    this.zone = "page";
+    ask(() => page.enter?.(this.host, this.pageState(id)));
+    this.render();
+  },
+
+  renderPageView() {
+    const page = this.currentPage();
+    const state = this.pageState(page.id);
+    return `
+      <div class="sports-page">
+        ${this.renderTopBar()}
+        <div class="sports-page-body">${ask(() => page.render(this.host, state), "")}</div>
+        ${this.renderStatus()}
+      </div>
+    `;
+  },
+
+  toTopBar() {
+    const at = this.topItems().findIndex(
+      (item) => item.kind === "page" && item.id === this.shownPageId()
+    );
+    this.topIndex = Math.max(0, at);
+    this.setZone("top");
+    return true;
+  },
+
+  // The top bar: the pages, the features' round buttons, Hide Scores.
+  topItems() {
+    const items = this.pages().map((page) => ({ kind: "page", id: page.id, page }));
+    SportsExtensions.topButtons.forEach((def) =>
+      ask(() => def.buttons(this.host), []).forEach((button) =>
+        items.push({ kind: "button", button })
+      )
+    );
+    items.push({ kind: "scores" });
+    return items;
+  },
+
+  // ---- dialogs ----------------------------------------------------------------
+
+  openDialog(def, args) {
+    if (!def) return;
+    this.dialog = { def, state: { args, index: 0 }, returnZone: this.zone };
+    this.zone = "dialog";
+    this.render();
+  },
+
+  closeDialog() {
+    const open = this.dialog;
+    if (!open) return;
+    this.dialog = null;
+    this.zone = open.returnZone === "dialog" ? "list" : open.returnZone || "list";
+    ask(() => open.def.onClose?.(this.host, open.state));
+    this.render();
+  },
+
+  renderDialog() {
+    if (!this.dialog) return "";
+    const { def, state } = this.dialog;
+    return `
+      <div class="sports-dialog-scrim">
+        <div class="sports-dialog">${ask(() => def.render(this.host, state), "")}</div>
+      </div>`;
   },
 
   renderTopBar() {
     const live = this.page.liveCount;
     const hidden = Boolean(this.settings.hideScores);
-    const label = hidden ? "Show Scores" : "Hide Scores";
+    const shown = this.shownPageId();
+    const items = this.topItems();
+    const pills = [];
+    const round = [];
+    items.forEach((item, pos) => {
+      const focused = this.zone === "top" && pos === this.topIndex ? " focused" : "";
+      if (item.kind === "page") {
+        const page = item.page;
+        const glyph = page.builtin
+          ? icon("event")
+          : page.icon
+            ? `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeAttribute(page.icon)}"/></svg>`
+            : "";
+        const badge = page.builtin && live ? `<span class="sports-pill-badge">${live}</span>` : "";
+        pills.push(
+          `<button type="button" class="sports-pill focusable${page.id === shown ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${glyph}<span class="sports-pill-label">${escapeHtml(page.label)}</span>${badge}</button>`
+        );
+      } else if (item.kind === "button") {
+        const b = item.button;
+        const glyph = b.icon
+          ? `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeAttribute(b.icon)}"/></svg>`
+          : `<span class="sports-round-emoji">${escapeHtml(b.emoji || "")}</span>`;
+        round.push(
+          `<button type="button" class="sports-pill sports-round focusable${b.selected ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${glyph}<span class="sports-pill-label">${escapeHtml(b.label || "")}</span></button>`
+        );
+      } else {
+        const label = hidden ? "Show Scores" : "Hide Scores";
+        pills.push("");
+        round.push(
+          `<span class="sports-top-gap"></span><button type="button" class="sports-pill sports-round focusable${hidden ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${icon(hidden ? "eyeOff" : "eye")}<span class="sports-pill-label">${label}</span></button>`
+        );
+      }
+    });
+    const extra = items.some((item) => item.kind === "button");
     return `
       <header class="sports-top">
-        <div class="sports-top-pages">
-          <button type="button" class="sports-pill is-selected focusable" data-zone="top" data-pos="0">
-            ${icon("event")}<span class="sports-pill-label">All Events</span>${live ? `<span class="sports-pill-badge">${live}</span>` : ""}
-          </button>
-        </div>
-        <div class="sports-top-actions">
-          <button type="button" class="sports-pill sports-round focusable${hidden ? " is-selected" : ""}" data-zone="top" data-pos="1">
-            ${icon(hidden ? "eyeOff" : "eye")}<span class="sports-pill-label">${label}</span>
-          </button>
-        </div>
+        <div class="sports-top-pages">${pills.join("")}${extra ? `<span class="sports-top-separator"></span>` : ""}${extra ? round.slice(0, -1).join("") : ""}</div>
+        <div class="sports-top-actions">${round[round.length - 1]}</div>
         <div class="sports-clock">${escapeHtml(formatTime(Date.now()))}</div>
       </header>
     `;
@@ -862,30 +808,21 @@ export const SportsScreen = {
         </div>`;
     });
     return `
-      <div class="sports-dialog-scrim">
-        <div class="sports-dialog">
-          <div class="sports-dialog-title">Edit League List</div>
-          <div class="sports-dialog-sub">OK turns a league on or off  ·  Back when you're done</div>
-          <div class="sports-dialog-viewport"><div class="sports-dialog-list" style="-webkit-transform:translateY(${-this.dialogTop}px);transform:translateY(${-this.dialogTop}px)">${rows.join("")}</div></div>
-        </div>
-      </div>`;
+      <div class="sports-dialog-title">Edit League List</div>
+      <div class="sports-dialog-sub">OK turns a league on or off  ·  Back when you're done</div>
+      <div class="sports-dialog-viewport"><div class="sports-dialog-list" style="-webkit-transform:translateY(${-this.dialogTop}px);transform:translateY(${-this.dialogTop}px)">${rows.join("")}</div></div>`;
   },
 
   openLeagueDialog() {
     this.pinFirst = false;
-    this.dialogOpen = true;
     this.dialogIndex = 0;
     this.dialogTop = 0;
-    this.zone = "dialog";
-    this.render();
+    this.listIndex = 0;
+    this.openDialog(LEAGUE_DIALOG);
   },
 
-  closeLeagueDialog() {
-    this.dialogOpen = false;
-    this.zone = "list";
-    this.listIndex = 0;
-    this.render();
-    // The leagues turned on are fetched for the days already open.
+  // The leagues turned on are fetched for the days already open.
+  leaguesChanged() {
     void SportsRepository.loadDays([this.day, 0], { force: true });
   },
 
@@ -907,8 +844,9 @@ export const SportsScreen = {
 
   // The day's games in this league (else this sport), by start time.
   stripGames(ev) {
-    const from = dayStart(this.day);
-    const to = dayStart(this.day + 1);
+    // The game's own day (it may be opened from another page).
+    const from = new Date(ev.startMs).setHours(0, 0, 0, 0);
+    const to = from + 24 * 3600000;
     const inDay = (e) => {
       const at = e.hasTime ? e.startMs : e.startMs;
       return at >= from && at < to;
@@ -939,7 +877,9 @@ export const SportsScreen = {
         <div class="sports-game-body">
           <section class="sports-game-left">
             ${scoreboard(ev, hide, this.now, true)}
-            ${this.renderOverview(ev)}
+            ${this.renderActions(ev)}
+            ${this.renderTabs(ev)}
+            <div class="sports-tab-body">${this.renderTabBody(ev)}</div>
           </section>
           <aside class="sports-game-right">${this.renderWatchOn(ev)}</aside>
         </div>
@@ -981,6 +921,98 @@ export const SportsScreen = {
     return `<div class="sports-row sports-strip" data-row="strip"><div class="sports-row-inner">${cards.join("")}</div></div>`;
   },
 
+  // The button row (Android SportsAction): what features add for this game.
+  actionButtons(ev) {
+    const buttons = [];
+    SportsExtensions.gameActions.forEach((def) =>
+      ask(() => def.buttons(ev, this.host), []).forEach((button) => buttons.push(button))
+    );
+    return buttons;
+  },
+
+  renderActions(ev) {
+    const buttons = this.actionButtons(ev);
+    this.actions = buttons;
+    if (!buttons.length) return "";
+    const pills = buttons.map((b, index) => {
+      const focused = this.zone === "actions" && index === this.actionIndex ? " focused" : "";
+      let style = "";
+      if (b.team) {
+        const c = bandColor(teamColor(b.team)).join(",");
+        style = ` style="background:rgba(${c},${b.selected ? 0.95 : 0.55});border-color:rgba(255,255,255,${b.selected ? 0.45 : 0.22})"`;
+      }
+      const classes = [
+        "sports-pill",
+        "sports-action",
+        "focusable",
+        b.selected && !b.team ? "is-selected" : "",
+        b.team ? "is-team" : "",
+        b.disabled ? "is-disabled" : ""
+      ]
+        .filter(Boolean)
+        .join(" ");
+      return `<button type="button" class="${classes}${focused}"${style} data-zone="actions" data-pos="${index}">${b.dot ? `<span class="sports-action-dot"></span>` : ""}<span class="sports-pill-label">${escapeHtml(b.label)}</span></button>`;
+    });
+    return `<div class="sports-row sports-actions" data-row="actions"><div class="sports-row-inner">${pills.join("")}</div></div>`;
+  },
+
+  pressAction() {
+    const button = this.actions?.[this.actionIndex];
+    if (!button || button.disabled) return;
+    ask(() => button.press());
+    this.render();
+  },
+
+  // Overview, then the panels features add (Android gameExtrasTabs).
+  gameTabs(ev) {
+    // A feature may take over Overview itself (id "overview").
+    const tabs = [{ id: "overview", label: "Overview", builtin: true }];
+    SportsExtensions.gameTabs.forEach((def) => {
+      if (!ask(() => def.available(ev, this.host), false)) return;
+      const tab = { id: def.id, label: ask(() => def.label(ev, this.host), def.id), def };
+      if (def.id === "overview") tabs[0] = tab;
+      else tabs.push(tab);
+    });
+    return tabs;
+  },
+
+  currentTab() {
+    const ev = this.gameEvent();
+    if (!ev) return null;
+    const tab = this.gameTabs(ev).find((item) => item.id === this.tabId);
+    return tab?.def || null;
+  },
+
+  renderTabs(ev) {
+    const tabs = this.gameTabs(ev);
+    this.tabs = tabs;
+    if (tabs.findIndex((tab) => tab.id === this.tabId) === -1) this.tabId = "overview";
+    // No panels: no tab row (Android).
+    if (tabs.length < 2) return "";
+    const pills = tabs.map((tab, index) => {
+      const focused = this.zone === "tabs" && index === this.tabIndex ? " focused" : "";
+      return `<button type="button" class="sports-pill sports-tab focusable${tab.id === this.tabId ? " is-selected" : ""}${focused}" data-zone="tabs" data-pos="${index}"><span class="sports-pill-label">${escapeHtml(tab.label)}</span></button>`;
+    });
+    return `<div class="sports-row sports-tabs" data-row="tabs"><div class="sports-row-inner">${pills.join("")}</div></div>`;
+  },
+
+  renderTabBody(ev) {
+    const tab = this.currentTab();
+    if (!tab) return this.renderOverview(ev);
+    return ask(() => tab.render(ev, this.host, this.pageState(`tab:${tab.id}`)), "");
+  },
+
+  // Highlighting a tab shows it at once (Android).
+  selectTab(index) {
+    const tab = this.tabs?.[index];
+    if (!tab) return;
+    this.tabIndex = index;
+    if (tab.id !== this.tabId) {
+      this.tabId = tab.id;
+      this.render();
+    } else this.applyFocus();
+  },
+
   renderOverview(ev) {
     let first;
     if (ev.state === "PRE")
@@ -1003,33 +1035,77 @@ export const SportsScreen = {
       </div>`;
   },
 
+  // Watch, Recheck and what features add (Sort channels, region…).
   watchButtons(ev) {
     const buttons = [];
-    if (ev.state !== "POST" && this.channelGroups(ev).length) buttons.push("watch");
-    if (ev.state !== "POST" && this.playlistState === "ready") buttons.push("recheck");
+    if (!ev) return buttons;
+    if (ev.state !== "POST" && this.gameGroups(ev).length)
+      buttons.push({ key: "watch", label: "Watch", press: () => this.watchBest(ev) });
+    if (ev.state !== "POST" && this.playlistState === "ready")
+      buttons.push({ key: "recheck", label: "Recheck", press: () => this.recheck(ev) });
+    SportsExtensions.channelInfo.forEach((def) => {
+      if (def.headButtons)
+        ask(() => def.headButtons(ev, this.host), []).forEach((button) => buttons.push(button));
+    });
     return buttons;
+  },
+
+  watchBest(ev) {
+    const best = this.gameGroups(ev)[0]?.[0];
+    if (best) this.play(best.channel);
+  },
+
+  recheck(ev) {
+    SportsRepository.checkGuide(ev);
+    SportsExtensions.channelInfo.forEach((def) => {
+      if (def.recheck) ask(() => def.recheck(ev, this.host));
+    });
+  },
+
+  // The game's channels in the order features ask for (Android Sort channels).
+  gameGroups(ev) {
+    let groups = this.channelGroups(ev);
+    SportsExtensions.channelInfo.forEach((def) => {
+      if (def.sort) groups = ask(() => def.sort(groups, ev, this.host), groups) || groups;
+    });
+    return groups;
   },
 
   renderWatchOn(ev) {
     const buttons = this.watchButtons(ev);
     const pills = buttons
-      .map((kind, index) => {
+      .map((b, index) => {
         const focused = this.zone === "watch" && index === this.watchIndex;
-        const label = kind === "watch" ? "Watch" : "Recheck";
-        return `<button type="button" class="sports-pill sports-action focusable${focused ? " focused" : ""}" data-zone="watch" data-pos="${index}"><span class="sports-pill-label">${label}</span></button>`;
+        return `<button type="button" class="sports-pill sports-action focusable${b.selected ? " is-selected" : ""}${b.disabled ? " is-disabled" : ""}${focused ? " focused" : ""}" data-zone="watch" data-pos="${index}"><span class="sports-pill-label">${escapeHtml(b.label)}</span></button>`;
       })
       .join("");
+    let summary = null;
+    SportsExtensions.channelInfo.forEach((def) => {
+      if (!summary && def.summary) summary = ask(() => def.summary(ev, this.host), null);
+    });
     return `
       <div class="sports-watch-head">
         <span class="sports-watch-title">YOUR CHANNELS</span>
         <span class="sports-watch-buttons">${pills}</span>
       </div>
+      ${summary ? `<div class="sports-check-summary tone-${escapeAttribute(summary.tone || "dim")}"><span class="sports-check-dot"></span>${escapeHtml(summary.text)}</div>` : ""}
       <div class="sports-channels-viewport">${this.renderChannelCards(ev)}</div>
     `;
   },
 
+  // What features say about a channel card (a stream check's result…).
+  cardInfo(m, ev) {
+    let line = null;
+    let dim = false;
+    SportsExtensions.channelInfo.forEach((def) => {
+      if (!line && def.cardLine) line = ask(() => def.cardLine(m, ev, this.host), null);
+      if (!dim && def.cardDim) dim = Boolean(ask(() => def.cardDim(m, ev, this.host), false));
+    });
+    return { line, dim };
+  },
+
   renderChannelCards(ev) {
-    const groups = this.channelGroups(ev).slice(0, MAX_CHANNEL_CARDS);
+    const groups = this.gameGroups(ev).slice(0, MAX_CHANNEL_CARDS);
     if (!groups.length) {
       let text;
       if (this.playlistState === "none")
@@ -1051,8 +1127,10 @@ export const SportsScreen = {
       if (m.score >= 80 && (!g || g.kind === "none"))
         badge = `<span class="sports-chip-badge is-sure">SHOWING IT</span>`;
       else if (m.score < 55) badge = `<span class="sports-chip-badge is-maybe">MAYBE</span>`;
-      const guide =
-        g && g.kind !== "none"
+      const info = this.cardInfo(m, ev);
+      const guide = info.line
+        ? `<span class="sports-guide tone-${escapeAttribute(info.line.tone || "dim")}">${escapeHtml(info.line.text)}</span>`
+        : g && g.kind !== "none"
           ? `<span class="sports-guide is-${g.kind}"><span class="sports-guide-dot"></span>${escapeHtml(g.text)}</span>`
           : `<span class="sports-guide is-plain">${escapeHtml(focusedHow(m, index, this) || m.channel.group || (g ? g.text : ""))}</span>`;
       const copies = group.length > 1 ? ` · +${group.length - 1}` : "";
@@ -1064,7 +1142,7 @@ export const SportsScreen = {
           : "";
       const focused = this.zone === "channels" && index === this.channelIndex;
       return `
-        <div class="sports-channel-card focusable${focused ? " focused" : ""}" data-zone="channels" data-pos="${index}">
+        <div class="sports-channel-card focusable${info.dim ? " is-dim" : ""}${focused ? " focused" : ""}" data-zone="channels" data-pos="${index}">
           <span class="sports-channel-tile">${channelLogo(m.channel)}</span>
           <span class="sports-channel-text">
             <span class="sports-channel-name">${escapeHtml(m.channel.name)}${index === 0 && m.score >= 80 ? `<span class="sports-best">BEST</span>` : ""}</span>
@@ -1082,8 +1160,11 @@ export const SportsScreen = {
 
   fixGameZone() {
     const ev = this.gameEvent();
-    const groups = this.channelGroups(ev);
+    const groups = this.gameGroups(ev);
     const buttons = this.watchButtons(ev);
+    if (this.zone === "actions" && !this.actionButtons(ev).length) this.zone = "tabs";
+    if (this.zone === "tabs" && this.gameTabs(ev).length < 2) this.zone = "strip";
+    if (this.zone === "tabbody" && !this.currentTab()) this.zone = "tabs";
     if (this.zone === "channels" && !groups.length) this.zone = buttons.length ? "watch" : "strip";
     if (this.zone === "watch" && !buttons.length) this.zone = groups.length ? "channels" : "strip";
     if (this.zone === "strip" && !this.stripGames(ev).length) {
@@ -1101,6 +1182,12 @@ export const SportsScreen = {
   openGame(ev) {
     if (!ev) return;
     this.pinFirst = false;
+    // Back from the game page returns here.
+    if (this.view !== "game")
+      this.gameFrom = { view: this.view, pageId: this.pageId, zone: this.zone };
+    this.tabId = "overview";
+    this.tabIndex = 0;
+    this.actionIndex = 0;
     this.view = "game";
     this.gameId = ev.id;
     this.channelIndex = 0;
@@ -1119,8 +1206,17 @@ export const SportsScreen = {
 
   closeGame() {
     const id = this.gameId;
-    this.view = "hub";
     this.gameId = "";
+    const from = this.gameFrom;
+    this.gameFrom = null;
+    if (from?.view === "page" && SportsExtensions.pages.some((p) => p.id === from.pageId)) {
+      this.view = "page";
+      this.pageId = from.pageId;
+      this.zone = "page";
+      this.render();
+      return;
+    }
+    this.view = "hub";
     this.zone = "list";
     // Back on the game's row.
     this.focusedId = id;
@@ -1138,8 +1234,10 @@ export const SportsScreen = {
       sports: this.sportIndex,
       leagues: this.leagueIndex,
       list: this.listIndex,
-      dialog: this.dialogIndex,
+      dialog: this.dialog?.def === LEAGUE_DIALOG ? this.dialogIndex : this.dialog?.state.index || 0,
       strip: this.stripIndex,
+      actions: this.actionIndex,
+      tabs: this.tabIndex,
       watch: this.watchIndex,
       channels: this.channelIndex
     }[this.zone];
@@ -1150,6 +1248,27 @@ export const SportsScreen = {
     if (!this.container) return;
     if (this.zone === "sidebar") {
       this.focusSidebar();
+      return;
+    }
+    // A feature's page or tab body puts the highlight where it wants it.
+    if (this.zone === "page" || this.zone === "tabbody") {
+      const root = this.container.querySelector(
+        this.zone === "page" ? ".sports-page-body" : ".sports-tab-body"
+      );
+      if (this.zone === "page") {
+        const page = this.currentPage();
+        if (page) ask(() => page.focus?.(this.host, this.pageState(page.id), root));
+      } else {
+        const tab = this.currentTab();
+        const ev = this.gameEvent();
+        if (tab && ev) ask(() => tab.focus?.(ev, this.host, this.pageState(`tab:${tab.id}`), root));
+      }
+      if (!this.layoutPrefs?.modernSidebar) setLegacySidebarExpanded(this.container, false);
+      return;
+    }
+    if (this.zone === "dialog" && this.dialog?.def.focus) {
+      const root = this.container.querySelector(".sports-dialog");
+      ask(() => this.dialog.def.focus(this.host, this.dialog.state, root));
       return;
     }
     let target = this.focusTarget();
@@ -1403,7 +1522,11 @@ export const SportsScreen = {
 
   // Holding OK on a game: its best channel (Android, with the window off).
   quickWatch() {
-    const ev = this.focusedEvent();
+    this.watchGame(this.focusedEvent());
+  },
+
+  watchGame(ev) {
+    if (!ev) return;
     const best = this.channelGroups(ev)[0]?.[0];
     if (best && ev.state !== "POST") this.play(best.channel);
     else this.openGame(ev);
@@ -1429,6 +1552,31 @@ export const SportsScreen = {
     this.pinFirst = false;
     const zone = target.dataset.zone;
     const index = Number(target.dataset.pos || 0);
+    if (zone.indexOf("page:") === 0) {
+      const page = this.currentPage();
+      this.zone = "page";
+      if (page) ask(() => page.onClick?.(this.host, target, this.pageState(page.id)));
+      return;
+    }
+    if (zone.indexOf("tab:") === 0) {
+      const tab = this.currentTab();
+      const ev = this.gameEvent();
+      this.zone = "tabbody";
+      if (tab && ev)
+        ask(() => tab.onClick?.(ev, this.host, target, this.pageState(`tab:${tab.id}`)));
+      return;
+    }
+    if (zone === "actions") {
+      this.zone = "actions";
+      this.actionIndex = index;
+      this.pressAction();
+      return;
+    }
+    if (zone === "tabs") {
+      this.zone = "tabs";
+      this.selectTab(index);
+      return;
+    }
     if (zone === "top") {
       this.topIndex = index;
       this.activateTop();
@@ -1449,7 +1597,8 @@ export const SportsScreen = {
       else this.openGame(this.games[index - 1]);
     } else if (zone === "dialog") {
       this.zone = "dialog";
-      this.toggleLeague(index);
+      const open = this.dialog;
+      if (open) ask(() => open.def.onClick?.(this.host, target, open.state));
     } else if (zone === "strip") {
       this.stripIndex = index;
       this.zone = "strip";
@@ -1465,12 +1614,12 @@ export const SportsScreen = {
   },
 
   activateTop() {
-    if (this.topIndex === 1) {
-      this.toggleScores();
-      return;
-    }
-    // All Events: its first game.
-    this.pickSport(null);
+    const item = this.topItems()[this.topIndex];
+    if (!item) return;
+    if (item.kind === "scores") this.toggleScores();
+    else if (item.kind === "button") ask(() => item.button.press());
+    // A page (All Events: its first game).
+    else this.openPage(item.id);
   },
 
   openStripGame() {
@@ -1483,18 +1632,13 @@ export const SportsScreen = {
   },
 
   activateWatch() {
-    const ev = this.gameEvent();
-    const kind = this.watchButtons(ev)[this.watchIndex];
-    if (kind === "watch") {
-      const best = this.channelGroups(ev)[0]?.[0];
-      if (best) this.play(best.channel);
-    } else if (kind === "recheck") {
-      SportsRepository.checkGuide(ev);
-    }
+    const button = this.watchButtons(this.gameEvent())[this.watchIndex];
+    if (!button || button.disabled) return;
+    ask(() => button.press());
   },
 
   playChannel() {
-    const group = this.channelGroups(this.gameEvent())[this.channelIndex];
+    const group = this.gameGroups(this.gameEvent())[this.channelIndex];
     if (group) {
       this.zone = "channels";
       this.play(group[0].channel);
@@ -1509,7 +1653,7 @@ export const SportsScreen = {
     clearTimeout(this.holdTimer);
     this.holdTimer = null;
     if (this.zone === "dialog") {
-      this.closeLeagueDialog();
+      this.closeDialog();
       return true;
     }
     if (this.zone === "sidebar") {
@@ -1524,9 +1668,13 @@ export const SportsScreen = {
       this.focusSidebar();
       return true;
     }
+    if (this.view === "page") {
+      const page = this.currentPage();
+      if (page && ask(() => page.onBack?.(this.host, this.pageState(page.id)), false)) return true;
+      return this.toTopBar();
+    }
     this.listTop = 0;
-    this.topIndex = 0;
-    this.setZone("top");
+    this.toTopBar();
     const list = this.container.querySelector(".sports-list");
     if (list) {
       list.style.webkitTransform = "translateY(0px)";
@@ -1594,8 +1742,12 @@ export const SportsScreen = {
     else if (this.zone === "days") handled = this.onDaysKey(code);
     else if (this.zone === "sports" || this.zone === "leagues") handled = this.onChipKey(code);
     else if (this.zone === "list") handled = this.onListKey(code, event);
-    else if (this.zone === "dialog") handled = this.onDialogKey(code);
+    else if (this.zone === "dialog") handled = this.onAnyDialogKey(code);
+    else if (this.zone === "page") handled = this.onPageKey(code, event);
     else if (this.zone === "strip") handled = this.onStripKey(code);
+    else if (this.zone === "actions") handled = this.onActionsKey(code);
+    else if (this.zone === "tabs") handled = this.onTabsKey(code);
+    else if (this.zone === "tabbody") handled = this.onTabBodyKey(code);
     else if (this.zone === "watch") handled = this.onWatchKey(code);
     else if (this.zone === "channels") handled = this.onChannelKey(code);
     if (handled) event?.preventDefault?.();
@@ -1623,12 +1775,13 @@ export const SportsScreen = {
       return true;
     }
     if (code === KEY.RIGHT) {
-      this.topIndex = Math.min(1, this.topIndex + 1);
+      this.topIndex = Math.min(this.topItems().length - 1, this.topIndex + 1);
       this.applyFocus();
       return true;
     }
     if (code === KEY.DOWN) {
-      this.setZone(this.zoneBelow("top"));
+      if (this.view === "page") this.setZone("page");
+      else this.setZone(this.zoneBelow("top"));
       return true;
     }
     if (code === KEY.ENTER) {
@@ -1636,6 +1789,24 @@ export const SportsScreen = {
       return true;
     }
     return code === KEY.UP;
+  },
+
+  onAnyDialogKey(code) {
+    const open = this.dialog;
+    if (!open) return false;
+    ask(() => open.def.onKey?.(this.host, code, open.state), false);
+    // A dialog keeps the keys to itself.
+    return true;
+  },
+
+  onPageKey(code, event) {
+    const page = this.currentPage();
+    if (!page) return false;
+    const handled = ask(() => page.onKey?.(this.host, code, this.pageState(page.id), event), false);
+    if (handled) return true;
+    if (code === KEY.UP) return this.toTopBar();
+    // Android: nothing to the side is nothing (Left never opens the menu here).
+    return code === KEY.LEFT || code === KEY.RIGHT || code === KEY.DOWN;
   },
 
   onDaysKey(code) {
@@ -1726,6 +1897,33 @@ export const SportsScreen = {
     return true;
   },
 
+  // The game page's two columns (Android: geometric moves between them).
+  leftZones(ev) {
+    const zones = [];
+    if (this.actionButtons(ev).length) zones.push("actions");
+    if (this.gameTabs(ev).length > 1) zones.push("tabs");
+    return zones;
+  },
+
+  toLeftColumn() {
+    const zones = this.leftZones(this.gameEvent());
+    if (!zones.length) return false;
+    this.setZone(zones.indexOf(this.leftZone) !== -1 ? this.leftZone : zones[0]);
+    return true;
+  },
+
+  toRightColumn() {
+    const ev = this.gameEvent();
+    if (this.zone === "actions" || this.zone === "tabs" || this.zone === "tabbody")
+      this.leftZone = this.zone === "tabbody" ? "tabs" : this.zone;
+    if (this.watchButtons(ev).length) this.setZone("watch");
+    else if (this.gameGroups(ev).length) {
+      this.channelIndex = 0;
+      this.setZone("channels");
+    } else return false;
+    return true;
+  },
+
   onStripKey(code) {
     const count = this.strip?.length || 0;
     if (code === KEY.LEFT) {
@@ -1746,24 +1944,119 @@ export const SportsScreen = {
       return true;
     }
     if (code === KEY.DOWN) {
-      const ev = this.gameEvent();
-      if (this.watchButtons(ev).length) this.setZone("watch");
-      else if (this.channelGroups(ev).length) this.setZone("channels");
+      if (!this.toLeftColumn()) this.toRightColumn();
       return true;
     }
     return code === KEY.UP;
   },
 
+  onActionsKey(code) {
+    const count = this.actions?.length || 0;
+    if (code === KEY.LEFT) {
+      if (this.actionIndex === 0) this.focusSidebar();
+      else {
+        this.actionIndex -= 1;
+        this.applyFocus();
+      }
+      return true;
+    }
+    if (code === KEY.RIGHT) {
+      if (this.actionIndex >= count - 1) this.toRightColumn();
+      else {
+        this.actionIndex += 1;
+        this.applyFocus();
+      }
+      return true;
+    }
+    if (code === KEY.UP) {
+      if (this.strip?.length) this.setZone("strip");
+      return true;
+    }
+    if (code === KEY.DOWN) {
+      if (this.gameTabs(this.gameEvent()).length > 1) this.setZone("tabs");
+      return true;
+    }
+    if (code === KEY.ENTER) {
+      this.pressAction();
+      return true;
+    }
+    return false;
+  },
+
+  onTabsKey(code) {
+    const count = this.tabs?.length || 0;
+    if (code === KEY.LEFT) {
+      if (this.tabIndex === 0) this.focusSidebar();
+      else this.selectTab(this.tabIndex - 1);
+      return true;
+    }
+    if (code === KEY.RIGHT) {
+      if (this.tabIndex >= count - 1) this.toRightColumn();
+      else this.selectTab(this.tabIndex + 1);
+      return true;
+    }
+    if (code === KEY.UP) {
+      if (this.actionButtons(this.gameEvent()).length) this.setZone("actions");
+      else if (this.strip?.length) this.setZone("strip");
+      return true;
+    }
+    const tab = this.currentTab();
+    const ev = this.gameEvent();
+    const state = tab ? this.pageState(`tab:${tab.id}`) : null;
+    if (code === KEY.DOWN) {
+      if (tab && ask(() => tab.focusable?.(ev, this.host, state), false)) this.setZone("tabbody");
+      return true;
+    }
+    if (code === KEY.ENTER) {
+      if (tab?.onOk) ask(() => tab.onOk(ev, this.host, state));
+      else if (tab && ask(() => tab.focusable?.(ev, this.host, state), false))
+        this.setZone("tabbody");
+      return true;
+    }
+    return false;
+  },
+
+  onTabBodyKey(code) {
+    const tab = this.currentTab();
+    const ev = this.gameEvent();
+    if (!tab || !ev) {
+      this.setZone("tabs");
+      return true;
+    }
+    const handled = ask(
+      () => tab.onKey?.(ev, this.host, code, this.pageState(`tab:${tab.id}`)),
+      false
+    );
+    if (handled) return true;
+    if (code === KEY.UP) {
+      this.setZone("tabs");
+      return true;
+    }
+    if (code === KEY.RIGHT) {
+      this.toRightColumn();
+      return true;
+    }
+    return true;
+  },
+
   onWatchKey(code) {
     const ev = this.gameEvent();
     const count = this.watchButtons(ev).length;
-    if (code === KEY.LEFT || code === KEY.RIGHT) {
-      this.watchIndex = clamp(this.watchIndex + (code === KEY.LEFT ? -1 : 1), 0, count - 1);
+    if (code === KEY.LEFT) {
+      if (this.watchIndex === 0) this.toLeftColumn();
+      else {
+        this.watchIndex -= 1;
+        this.applyFocus();
+      }
+      return true;
+    }
+    if (code === KEY.RIGHT) {
+      this.watchIndex = clamp(this.watchIndex + 1, 0, count - 1);
       this.applyFocus();
       return true;
     }
     if (code === KEY.DOWN) {
-      if (this.channelGroups(ev).length) {
+      if (this.gameGroups(ev).length) {
         this.channelIndex = 0;
         this.setZone("channels");
       }
@@ -1781,7 +2074,7 @@ export const SportsScreen = {
   },
 
   onChannelKey(code) {
-    const groups = this.channelGroups(this.gameEvent()).slice(0, MAX_CHANNEL_CARDS);
+    const groups = this.gameGroups(this.gameEvent()).slice(0, MAX_CHANNEL_CARDS);
     if (code === KEY.UP) {
       if (this.channelIndex === 0) {
         if (this.watchButtons(this.gameEvent()).length) this.setZone("watch");
@@ -1801,7 +2094,11 @@ export const SportsScreen = {
       this.playChannel();
       return true;
     }
-    return code === KEY.LEFT || code === KEY.RIGHT;
+    if (code === KEY.LEFT) {
+      this.toLeftColumn();
+      return true;
+    }
+    return code === KEY.RIGHT;
   }
 };
 
