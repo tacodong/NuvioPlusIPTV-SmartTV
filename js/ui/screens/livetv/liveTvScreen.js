@@ -6,6 +6,7 @@
 // Playlists (Xtream logins or M3U links) are added on the TV under the gear.
 
 import { Router } from "../../navigation/routerState.js";
+import { titleMarks } from "../../../livetv/data/titleMarks.js";
 import { ScreenUtils } from "../../navigation/screen.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
 import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
@@ -41,6 +42,8 @@ const HALF_HOUR = 30 * MINUTE;
 // The timeline always shows two hours, as on Android (WINDOW_MS).
 const WINDOW_MS = 120 * MINUTE;
 const CELL_INSET = 3;
+// Narrower blocks stay blank, rather than showing one letter and "…".
+const MIN_TITLE_WIDTH = 80;
 // Time labels are centred on their half hour; keep them inside the grid.
 const LABEL_HALF_WIDTH = 90;
 const RULER_DATE_WIDTH = 330;
@@ -209,9 +212,9 @@ function logoHtml(channel, className) {
 }
 
 // A "LIVE:" prefix becomes the red tag, as in the Android guide.
+// The title without its LIVE / NEW marks ("LIVE: …", "Squawk Box ᴸᶦᵛᵉ").
 function splitLiveTag(title) {
-  const match = /^\s*live\s*:\s*/i.exec(title || "");
-  return match ? { live: true, title: title.slice(match[0].length) } : { live: false, title };
+  return titleMarks(title);
 }
 
 // True when the Nuvio theme's accent is white or grey (the default "White"
@@ -686,7 +689,7 @@ export const LiveTvScreen = {
         classes += " is-current";
         lit = true;
       }
-      const title = width > 40 ? escapeHtml(splitLiveTag(programme.title).title) : "";
+      const title = width > MIN_TITLE_WIDTH ? escapeHtml(splitLiveTag(programme.title).title) : "";
       cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span>${title}</span></div>`;
     });
     if (!cells) {

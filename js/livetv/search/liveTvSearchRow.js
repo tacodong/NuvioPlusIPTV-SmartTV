@@ -4,6 +4,7 @@
 // playlist saved nothing here changes Nuvio's search.
 
 import { Router } from "../../ui/navigation/routerState.js";
+import { titleMarks } from "../data/titleMarks.js";
 import { LiveTvRepository } from "../data/liveTvRepository.js";
 import { LiveTvSources } from "../data/liveTvSources.js";
 import { LiveTvGuide } from "../data/liveTvGuide.js";
@@ -59,11 +60,11 @@ export function openLiveTvSearch(params = {}) {
 export function liveTvHitLabel(hit, now = Date.now()) {
   const programme = hit?.programme || null;
   if (programme && now >= programme.start && now < programme.end) {
-    return { line: `Now: ${programme.title || ""}`, tag: "LIVE" };
+    return { line: `Now: ${titleMarks(programme.title).title}`, tag: "LIVE" };
   }
   if (programme && programme.start > now) {
     return {
-      line: `${programme.title || ""} · ${formatClock(programme.start)} (${startsInLabel(programme.start - now)})`,
+      line: `${titleMarks(programme.title).title} · ${formatClock(programme.start)} (${startsInLabel(programme.start - now)})`,
       tag: "UPCOMING"
     };
   }

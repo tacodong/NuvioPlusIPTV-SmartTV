@@ -166,16 +166,20 @@ export function xtreamLiveUrl(source, streamId, extension = "ts") {
   )}/${encodeURIComponent(String(streamId))}.${extension}`;
 }
 
-function decodeBase64Text(value) {
-  const text = String(value || "");
+// Most providers send guide titles and descriptions in base64, some send
+// plain text. Plain words can also be valid base64 ("Business"), so text is
+// only decoded when it is strict base64 and comes out as readable UTF-8.
+const BASE64_TEXT = /^[A-Za-z0-9+/]+={0,2}$/;
+// eslint-disable-next-line no-control-regex
+const UNREADABLE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/;
+
+export function decodeBase64Text(value) {
+  const text = String(value || "").trim();
   if (!text) return "";
+  if (text.length % 4 !== 0 || !BASE64_TEXT.test(text)) return text;
   try {
-    const binary = atob(text);
-    try {
-      return decodeURIComponent(escape(binary));
-    } catch (_) {
-      return binary;
-    }
+    const decoded = decodeURIComponent(escape(atob(text)));
+    return decoded && !UNREADABLE.test(decoded) ? decoded : text;
   } catch (_) {
     return text;
   }
