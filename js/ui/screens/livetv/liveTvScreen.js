@@ -704,6 +704,7 @@ export const LiveTvScreen = {
         delete existing[channel.id];
         node.className = this.rowClass(channel, index);
         node.querySelector(".livetv-row-channel").setAttribute("data-row", String(index));
+        node.querySelector(".livetv-row-number").textContent = channel.number || String(index + 1);
         node.querySelector(".livetv-row-programmes").innerHTML = this.renderCells(
           channel,
           index,
