@@ -1,0 +1,9 @@
+{
+  "repository": "tacodong/nuvio-fork-features",
+  "commit": "21064d6d2b5b002bd7310e48cf6c3c4e4447e62f",
+  "committed": "2026-12-21T06:43:45-05:00",
+  "features": [
+    "tivimate-guide"
+  ],
+  "note": "Copied by tools/vendor.mjs in nuvio-fork-features. Do not edit: change the fixtures there and run the tool again."
+}
