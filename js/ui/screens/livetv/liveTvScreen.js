@@ -31,12 +31,29 @@ import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.j
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
+import {
+  DARKNESS,
+  DARKNESS_LABELS,
+  LiveTvGuideDisplay,
+  SIZES,
+  SIZE_LABELS
+} from "../../../livetv/data/liveTvGuideDisplay.js";
 
 const ROUTE = "liveTv";
-// Whole channel rows on screen.
+// Whole channel rows on screen at the standard size, before measuring.
 const GUIDE_ROWS = 9;
-// Channel column (number, logo, name), matching the CSS.
-const CHANNEL_COLUMN = 440;
+// Per guide size, matching the CSS: row pitch (row + gap), the channel
+// column, and the number and logo widths in it.
+const SIZE_METRICS = {
+  compact: { pitch: 66, gap: 6, column: 400, number: 64, logo: 100 },
+  standard: { pitch: 78, gap: 6, column: 440, number: 72, logo: 116 },
+  large: { pitch: 96, gap: 8, column: 520, number: 84, logo: 136 }
+};
+// Above the rows, matching the CSS: the screen's top padding, the gap under
+// the header card, and the time ruler with its margin.
+const GUIDE_TOP = 28;
+const BODY_GAP = 16;
+const RULER_HEIGHT = 60;
 const MINUTE = 60000;
 const HALF_HOUR = 30 * MINUTE;
 // The timeline always shows two hours, as on Android (WINDOW_MS).
@@ -130,6 +147,12 @@ const USE_12_HOUR = (() => {
   }
 })();
 
+// The guide's 24-hour clock switch, or the TV's own setting.
+function use12HourClock() {
+  const choice = LiveTvGuideDisplay.get().use24HourClock;
+  return choice === null ? USE_12_HOUR : !choice;
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -147,7 +170,7 @@ function formatTime(ms) {
   const date = new Date(ms);
   const minutes = pad2(date.getMinutes());
   const hours = date.getHours();
-  if (!USE_12_HOUR) return `${pad2(hours)}:${minutes}`;
+  if (!use12HourClock()) return `${pad2(hours)}:${minutes}`;
   return `${hours % 12 || 12}:${minutes} ${hours < 12 ? "AM" : "PM"}`;
 }
 
@@ -256,6 +279,10 @@ export const LiveTvScreen = {
     this.formStatus = null;
     this.loadError = "";
     this.rowTop = 0;
+    this.guideRows = 0;
+    this.gearOpen = false;
+    this.gearRow = 0;
+    this.gearCol = 0;
     this.digits = "";
     this.focusTime = Date.now();
     this.windowStart = floorHalfHour(Date.now());
@@ -267,7 +294,7 @@ export const LiveTvScreen = {
       // Back from the player or search: where you were.
       this.groupIndex = memory.groupIndex;
       this.channelIndex = memory.channelIndex;
-      this.zone = memory.zone;
+      this.zone = memory.zone === "gear" ? "grid" : memory.zone;
       this.panelIndex = memory.panelIndex >= 0 ? memory.panelIndex : this.groupIndex + 1;
     } else {
       // Android opens on the group list, on "All channels".
@@ -382,16 +409,35 @@ export const LiveTvScreen = {
   // Keeps the highlighted row on screen, resting on whole rows.
   keepRowInView() {
     const total = this.groupChannels?.length || 0;
-    const maxTop = Math.max(0, total - GUIDE_ROWS);
+    const rows = this.rowsOnScreen();
+    const maxTop = Math.max(0, total - rows);
     if (this.channelIndex < this.rowTop) this.rowTop = this.channelIndex;
-    if (this.channelIndex > this.rowTop + GUIDE_ROWS - 1) {
-      this.rowTop = this.channelIndex - GUIDE_ROWS + 1;
+    if (this.channelIndex > this.rowTop + rows - 1) {
+      this.rowTop = this.channelIndex - rows + 1;
     }
     this.rowTop = clamp(this.rowTop, 0, maxTop);
   },
 
   visibleChannels() {
-    return (this.groupChannels || []).slice(this.rowTop, this.rowTop + GUIDE_ROWS);
+    return (this.groupChannels || []).slice(this.rowTop, this.rowTop + this.rowsOnScreen());
+  },
+
+  rowsOnScreen() {
+    return this.guideRows || GUIDE_ROWS;
+  },
+
+  sizeMetrics() {
+    return SIZE_METRICS[LiveTvGuideDisplay.get().size] || SIZE_METRICS.standard;
+  },
+
+  // The channel column: the full width with names, else just what's shown.
+  channelColumn() {
+    const display = LiveTvGuideDisplay.get();
+    const metrics = this.sizeMetrics();
+    if (display.showNames) return metrics.column;
+    const width =
+      (display.showNumbers ? metrics.number : 0) + (display.showLogos ? metrics.logo : 0);
+    return width ? width + 16 : 0;
   },
 
   // Programmes of a channel (all of them, sorted), or null while loading.
@@ -432,8 +478,17 @@ export const LiveTvScreen = {
   // groups are open, as on Android).
   measureArea() {
     const rows = this.container?.querySelector("#liveTvRows");
-    const width = rows ? rows.clientWidth - CHANNEL_COLUMN : 0;
+    const width = rows ? rows.clientWidth - this.channelColumn() : 0;
     if (width > 100) this.areaWidth = width;
+    // As many whole rows as fit under the header card.
+    const main = this.container?.querySelector(".livetv-main");
+    const hero = this.container?.querySelector("#liveTvHero");
+    if (main && main.clientHeight > 0) {
+      const metrics = this.sizeMetrics();
+      const room =
+        main.clientHeight - GUIDE_TOP - (hero ? hero.offsetHeight : 0) - BODY_GAP - RULER_HEIGHT;
+      this.guideRows = Math.max(3, Math.floor((room + metrics.gap) / metrics.pitch));
+    }
   },
 
   // ---- rendering --------------------------------------------------------
@@ -449,7 +504,7 @@ export const LiveTvScreen = {
     else if (this.mode === "playlists") main = this.renderPlaylists();
     else main = this.isGuideView() ? this.renderGuide() : this.renderBrowseMessage();
     this.container.innerHTML = `
-      <div class="home-shell home-screen-shell livetv-shell${this.isGuideView() ? " livetv-guide-mode" : ""}${isNeutralAccent() ? " livetv-neutral-accent" : ""}">
+      <div class="home-shell home-screen-shell livetv-shell${this.isGuideView() ? ` livetv-guide-mode ${this.displayClasses()}` : ""}${isNeutralAccent() ? " livetv-neutral-accent" : ""}">
         ${renderRootSidebar({
           selectedRoute: ROUTE,
           profile: this.sidebarProfile,
@@ -472,6 +527,15 @@ export const LiveTvScreen = {
       return;
     }
     this.applyFocus();
+  },
+
+  // The guide display switches, as classes on the screen.
+  displayClasses() {
+    const display = LiveTvGuideDisplay.get();
+    const classes = [`livetv-size-${display.size}`, `livetv-darkness-${display.darkness}`];
+    if (!display.showInfo) classes.push("livetv-info-off");
+    else if (display.smallHeader) classes.push("livetv-info-small");
+    return classes.join(" ");
   },
 
   headerActions() {
@@ -513,9 +577,10 @@ export const LiveTvScreen = {
         <section class="livetv-hero" id="liveTvHero">
           <div class="livetv-hero-info" id="liveTvHeroInfo"></div>
           <div class="livetv-hero-actions">
-            <div class="livetv-round-button focusable" data-zone="hero" data-row="0" title="Playlists and guide">${GEAR_ICON}</div>
+            <div class="livetv-round-button focusable" data-zone="hero" data-row="0" title="Guide display">${GEAR_ICON}</div>
           </div>
         </section>
+        ${this.gearOpen ? this.renderGear() : ""}
         <div class="livetv-body">
           <aside class="livetv-groups" id="liveTvGroups"></aside>
           <div class="livetv-grid">
@@ -541,9 +606,10 @@ export const LiveTvScreen = {
     const rows = this.panelRows();
     const groups = rows.length - 1;
     const focusedGroup = Math.max(0, this.panelIndex - 1);
-    const start = windowStart(focusedGroup, groups, GUIDE_ROWS);
+    const visible = this.rowsOnScreen();
+    const start = windowStart(focusedGroup, groups, visible);
     const tiles = rows
-      .slice(1 + start, 1 + start + GUIDE_ROWS)
+      .slice(1 + start, 1 + start + visible)
       .map((row, offset) => {
         const index = 1 + start + offset;
         const active = row.index === this.groupIndex ? " is-active" : "";
@@ -569,16 +635,17 @@ export const LiveTvScreen = {
     const group = this.data?.groups?.[this.groupIndex]?.name || "";
     const live = Boolean(programme && programme.start <= now && programme.end > now);
     const channelLine = [channel.number, channel.name].filter(Boolean).join("  ");
+    const show = (part) => LiveTvGuideDisplay.showsPart(part);
     let meta = "";
     let progress = "";
     let description = "";
     if (programme) {
       const parts = [
-        `${dayClock(programme.start)} – ${formatTime(programme.end)}`,
-        live ? timeLeftLabel(programme.end - now) : ""
+        show("time") ? `${dayClock(programme.start)} – ${formatTime(programme.end)}` : "",
+        live && show("left") ? timeLeftLabel(programme.end - now) : ""
       ].filter(Boolean);
       meta = parts.join("  ·  ");
-      if (live) {
+      if (live && show("progress")) {
         const total = Math.max(1, programme.end - programme.start);
         const percent = clamp(((now - programme.start) / total) * 100, 0, 100);
         progress = `<div class="livetv-hero-progress"><span style="width:${percent.toFixed(1)}%"></span></div>`;
@@ -593,18 +660,24 @@ export const LiveTvScreen = {
       description = this.guideStatusText(channel);
     }
     const title = programme ? splitLiveTag(programme.title).title : channel.name;
+    const tag = live && show("tags") ? '<span class="livetv-tag-live">LIVE</span>' : "";
+    const channelRow = show("channel")
+      ? `<div class="livetv-hero-channel">
+          ${logoHtml(channel, "livetv-hero-channel-logo")}
+          <span class="livetv-hero-channel-name">${escapeHtml(channelLine)}${group ? `<span class="livetv-hero-dot">·</span>${escapeHtml(group)}` : ""}</span>
+          ${tag}
+        </div>`
+      : tag
+        ? `<div class="livetv-hero-channel">${tag}</div>`
+        : "";
     return `
       <div class="livetv-hero-poster">${logoHtml(channel, "livetv-hero-poster-logo")}</div>
       <div class="livetv-hero-text">
-        <div class="livetv-hero-channel">
-          ${logoHtml(channel, "livetv-hero-channel-logo")}
-          <span class="livetv-hero-channel-name">${escapeHtml(channelLine)}${group ? `<span class="livetv-hero-dot">·</span>${escapeHtml(group)}` : ""}</span>
-          ${live ? '<span class="livetv-tag-live">LIVE</span>' : ""}
-        </div>
-        <h2 class="livetv-hero-title">${escapeHtml(title)}</h2>
+        ${channelRow}
+        ${show("title") ? `<h2 class="livetv-hero-title">${escapeHtml(title)}</h2>` : ""}
         ${meta ? `<div class="livetv-hero-meta">${escapeHtml(meta)}</div>` : ""}
         ${progress}
-        <p class="livetv-hero-description">${escapeHtml(description)}</p>
+        ${show("description") ? `<p class="livetv-hero-description">${escapeHtml(description)}</p>` : ""}
       </div>
     `;
   },
@@ -621,18 +694,19 @@ export const LiveTvScreen = {
 
   renderRuler() {
     const ppm = this.pxPerMinute();
+    const column = this.channelColumn();
     const labels = [];
     for (let time = this.windowStart; time < this.windowStart + WINDOW_MS; time += HALF_HOUR) {
       const offset = ((time - this.windowStart) / MINUTE) * ppm;
       // Keep clear of the date at the left and the edge at the right.
-      const centre = CHANNEL_COLUMN + offset;
+      const centre = column + offset;
       if (
         centre - LABEL_HALF_WIDTH < RULER_DATE_WIDTH ||
         offset > this.areaWidth - LABEL_HALF_WIDTH
       )
         continue;
       labels.push(
-        `<span class="livetv-ruler-label" style="left:${Math.round(CHANNEL_COLUMN + offset)}px">${escapeHtml(dayClock(time))}</span>`
+        `<span class="livetv-ruler-label" style="left:${Math.round(column + offset)}px">${escapeHtml(dayClock(time))}</span>`
       );
     }
     return `<span class="livetv-ruler-date">${escapeHtml(formatDateTime(Date.now()))}</span>${labels.join("")}`;
@@ -657,12 +731,16 @@ export const LiveTvScreen = {
   },
 
   renderRow(channel, index, focused) {
+    const display = LiveTvGuideDisplay.get();
+    const number = display.showNumbers
+      ? `<span class="livetv-row-number">${escapeHtml(channel.number || String(index + 1))}</span>`
+      : "";
+    const logo = display.showLogos ? logoHtml(channel, "livetv-row-logo") : "";
+    const name = display.showNames
+      ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>`
+      : "";
     return `<div class="${this.rowClass(channel, index)}" data-channel="${escapeAttribute(channel.id)}">
-        <div class="livetv-row-channel" data-zone="channel" data-row="${index}">
-          <span class="livetv-row-number">${escapeHtml(channel.number || String(index + 1))}</span>
-          ${logoHtml(channel, "livetv-row-logo")}
-          <span class="livetv-row-name">${escapeHtml(channel.name)}</span>
-        </div>
+        <div class="livetv-row-channel" data-zone="channel" data-row="${index}" style="width:${this.channelColumn()}px">${number}${logo}${name}</div>
         <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
       </div>`;
   },
@@ -726,7 +804,8 @@ export const LiveTvScreen = {
         delete existing[channel.id];
         node.className = this.rowClass(channel, index);
         node.querySelector(".livetv-row-channel").setAttribute("data-row", String(index));
-        node.querySelector(".livetv-row-number").textContent = channel.number || String(index + 1);
+        const numberNode = node.querySelector(".livetv-row-number");
+        if (numberNode) numberNode.textContent = channel.number || String(index + 1);
         node.querySelector(".livetv-row-programmes").innerHTML = this.renderCells(
           channel,
           index,
@@ -752,7 +831,7 @@ export const LiveTvScreen = {
       return;
     }
     line.style.display = "";
-    line.style.left = `${Math.round(CHANNEL_COLUMN + offset)}px`;
+    line.style.left = `${Math.round(this.channelColumn() + offset)}px`;
   },
 
   // Redraws the guide in place: header card, groups, ruler and rows.
@@ -765,6 +844,7 @@ export const LiveTvScreen = {
     }
     this.setShellState();
     this.measureArea();
+    this.keepRowInView();
     this.updateRows(rows);
     const hero = this.container.querySelector("#liveTvHeroInfo");
     if (hero) hero.innerHTML = this.renderHeroInfo();
@@ -784,7 +864,7 @@ export const LiveTvScreen = {
   requestVisibleGuide() {
     const channels = (this.groupChannels || []).slice(
       Math.max(0, this.rowTop - 2),
-      this.rowTop + GUIDE_ROWS * 2
+      this.rowTop + this.rowsOnScreen() * 2
     );
     LiveTvGuide.request(channels);
     this.positionNowLine();
@@ -905,6 +985,11 @@ export const LiveTvScreen = {
       return main.querySelector(`[data-zone="header"][data-row="${this.headerIndex}"]`);
     }
     if (this.zone === "hero") return main.querySelector('[data-zone="hero"]');
+    if (this.zone === "gear") {
+      return main.querySelector(
+        `[data-zone="gear"][data-row="${this.gearRow}"][data-col="${this.gearCol}"]`
+      );
+    }
     if (this.zone === "groups") {
       return main.querySelector(`[data-zone="groups"][data-row="${this.panelIndex}"]`);
     }
@@ -1191,7 +1276,11 @@ export const LiveTvScreen = {
       this.headerIndex = index;
       this.runHeaderAction();
     } else if (zone === "hero") {
-      this.openPlaylists();
+      this.openGear();
+    } else if (zone === "gear") {
+      this.gearRow = index;
+      this.gearCol = Number(target.dataset.col || 0);
+      this.activateGearItem();
     } else if (zone === "groups") {
       this.panelIndex = index;
       this.activatePanelRow();
@@ -1253,6 +1342,10 @@ export const LiveTvScreen = {
     }
     if (this.mode === "playlists" && this.source) {
       this.openBrowse();
+      return true;
+    }
+    if (this.zone === "gear") {
+      this.closeGear();
       return true;
     }
     if (this.digits) {
@@ -1347,6 +1440,7 @@ export const LiveTvScreen = {
     else if (this.mode === "playlists") handled = this.onPlaylistKey(code);
     else if (this.zone === "header") handled = this.onHeaderKey(code);
     else if (this.zone === "hero") handled = this.onHeroKey(code);
+    else if (this.zone === "gear") handled = this.onGearKey(code);
     else if (this.zone === "groups") handled = this.onPanelKey(code);
     else if (this.isGuideView()) handled = this.onGridKey(code, event);
     if (handled) event?.preventDefault?.();
@@ -1389,7 +1483,7 @@ export const LiveTvScreen = {
   // The gear in the header card.
   onHeroKey(code) {
     if (code === KEY.ENTER) {
-      this.openPlaylists();
+      this.openGear();
       return true;
     }
     if (code === KEY.DOWN) {
@@ -1411,7 +1505,7 @@ export const LiveTvScreen = {
   },
 
   onPanelKey(code) {
-    const page = GUIDE_ROWS - 1;
+    const page = this.rowsOnScreen() - 1;
     if (code === KEY.UP) {
       if (this.panelIndex === 0) this.focusHero("groups");
       else this.moveGroupFocus(this.panelIndex - 1);
@@ -1467,11 +1561,11 @@ export const LiveTvScreen = {
       return true;
     }
     if (code === KEY.PAGE_UP || code === KEY.CHANNEL_UP) {
-      this.moveRow(-(GUIDE_ROWS - 1));
+      this.moveRow(-(this.rowsOnScreen() - 1));
       return true;
     }
     if (code === KEY.PAGE_DOWN || code === KEY.CHANNEL_DOWN) {
-      this.moveRow(GUIDE_ROWS - 1);
+      this.moveRow(this.rowsOnScreen() - 1);
       return true;
     }
     if (code === KEY.LEFT) {
@@ -1484,6 +1578,184 @@ export const LiveTvScreen = {
     }
     if (code === KEY.ENTER) {
       this.play();
+      return true;
+    }
+    return false;
+  },
+
+  // ---- guide display (the gear) ------------------------------------------
+
+  // Android's "Guide display" panel: rows of one or two switches.
+  gearSections() {
+    const display = LiveTvGuideDisplay.get();
+    const part = (key, label, note) => ({
+      id: `part:${key}`,
+      label,
+      note,
+      on: LiveTvGuideDisplay.showsPart(key)
+    });
+    return [
+      {
+        heading: "Info panel",
+        rows: [
+          [
+            {
+              id: "showInfo",
+              label: "Show info panel",
+              note: "Off hides all of it",
+              on: display.showInfo
+            },
+            part("channel", "Channel name & logo")
+          ],
+          [part("tags", "Tags", "Live"), part("title", "Show title")],
+          [part("time", "Start – end time"), part("left", "Time left")],
+          [part("progress", "Progress bar"), part("description", "Description")]
+        ]
+      },
+      {
+        heading: "Layout",
+        rows: [
+          [
+            {
+              id: "smallHeader",
+              label: "Smaller top",
+              note: "More channels fit",
+              on: display.smallHeader
+            },
+            { id: "clock24", label: "24-hour clock", on: !use12HourClock() }
+          ],
+          [
+            { id: "size", label: "Guide size", value: SIZE_LABELS[display.size] },
+            { id: "darkness", label: "Guide darkness", value: DARKNESS_LABELS[display.darkness] }
+          ]
+        ]
+      },
+      {
+        heading: "Channels",
+        rows: [
+          [
+            { id: "numbers", label: "Channel numbers", on: display.showNumbers },
+            { id: "logos", label: "Channel logos", on: display.showLogos }
+          ],
+          [{ id: "names", label: "Channel names", on: display.showNames }]
+        ]
+      },
+      {
+        divider: true,
+        rows: [[{ id: "playlists", label: "Playlists", note: "Add, choose or reload", link: true }]]
+      }
+    ];
+  },
+
+  gearRows() {
+    const rows = [];
+    this.gearSections().forEach((section) => section.rows.forEach((row) => rows.push(row)));
+    return rows;
+  },
+
+  renderGear() {
+    let rowIndex = 0;
+    const sections = this.gearSections()
+      .map((section) => {
+        const rows = section.rows
+          .map((row) => {
+            const index = rowIndex;
+            rowIndex += 1;
+            const items = row
+              .map((item, col) => {
+                let end = "";
+                if (item.link) end = '<span class="livetv-gear-value">›</span>';
+                else if (item.value)
+                  end = `<span class="livetv-gear-value">${escapeHtml(item.value)}</span>`;
+                else
+                  end = `<span class="livetv-gear-switch${item.on ? " is-on" : ""}"><span></span></span>`;
+                return `<div class="livetv-gear-item focusable" data-zone="gear" data-row="${index}" data-col="${col}">
+                    <span class="livetv-gear-text">
+                      <span class="livetv-gear-label">${escapeHtml(item.label)}</span>
+                      ${item.note ? `<span class="livetv-gear-note">${escapeHtml(item.note)}</span>` : ""}
+                    </span>
+                    ${end}
+                  </div>`;
+              })
+              .join("");
+            return `<div class="livetv-gear-row">${items}</div>`;
+          })
+          .join("");
+        const top = section.divider
+          ? '<div class="livetv-gear-divider"></div>'
+          : `<div class="livetv-gear-heading">${escapeHtml(section.heading)}</div>`;
+        return top + rows;
+      })
+      .join("");
+    return `
+      <div class="livetv-gear" id="liveTvGear">
+        <div class="livetv-gear-head">
+          <span class="livetv-gear-title">Guide display</span>
+          <span class="livetv-gear-hint">The guide changes as you go</span>
+        </div>
+        ${sections}
+      </div>
+    `;
+  },
+
+  openGear() {
+    if (this.zone !== "hero" && this.zone !== "gear") this.lastGuideZone = this.zone;
+    this.gearOpen = true;
+    this.gearRow = 0;
+    this.gearCol = 0;
+    this.zone = "gear";
+    this.render();
+  },
+
+  // Android puts you back on the guide.
+  closeGear() {
+    this.gearOpen = false;
+    this.zone = this.lastGuideZone === "groups" ? "groups" : "grid";
+    this.render();
+  },
+
+  activateGearItem() {
+    const item = this.gearRows()[this.gearRow]?.[this.gearCol];
+    if (!item) return;
+    const display = LiveTvGuideDisplay.get();
+    if (item.id === "playlists") {
+      this.gearOpen = false;
+      this.openPlaylists();
+      return;
+    }
+    if (item.id.indexOf("part:") === 0) LiveTvGuideDisplay.togglePart(item.id.slice(5));
+    else if (item.id === "showInfo") LiveTvGuideDisplay.update({ showInfo: !display.showInfo });
+    else if (item.id === "smallHeader") {
+      LiveTvGuideDisplay.update({ smallHeader: !display.smallHeader });
+    } else if (item.id === "clock24") {
+      LiveTvGuideDisplay.update({ use24HourClock: use12HourClock() });
+    } else if (item.id === "size") LiveTvGuideDisplay.cycle("size", SIZES);
+    else if (item.id === "darkness") LiveTvGuideDisplay.cycle("darkness", DARKNESS);
+    else if (item.id === "numbers")
+      LiveTvGuideDisplay.update({ showNumbers: !display.showNumbers });
+    else if (item.id === "logos") LiveTvGuideDisplay.update({ showLogos: !display.showLogos });
+    else if (item.id === "names") LiveTvGuideDisplay.update({ showNames: !display.showNames });
+    // The guide changes underneath as you go.
+    this.render();
+  },
+
+  // Arrows stay inside the panel (Android keeps the highlight there).
+  onGearKey(code) {
+    const rows = this.gearRows();
+    if (code === KEY.UP || code === KEY.DOWN) {
+      this.gearRow = clamp(this.gearRow + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
+      this.gearCol = Math.min(this.gearCol, rows[this.gearRow].length - 1);
+      this.applyFocus();
+      return true;
+    }
+    if (code === KEY.LEFT || code === KEY.RIGHT) {
+      const row = rows[this.gearRow] || [];
+      this.gearCol = clamp(this.gearCol + (code === KEY.LEFT ? -1 : 1), 0, row.length - 1);
+      this.applyFocus();
+      return true;
+    }
+    if (code === KEY.ENTER) {
+      this.activateGearItem();
       return true;
     }
     return false;

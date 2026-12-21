@@ -762,3 +762,292 @@
   font-size: 24px;
   color: var(--text-secondary, #b3b3b3);
 }
+
+/* ---- guide display (the gear panel, after Android's GuideGearPanel) ---- */
+
+.livetv-gear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 10;
+  width: 940px;
+  padding: 20px 24px 24px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 32px;
+  box-sizing: border-box;
+  background: #18191b;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.livetv-gear-head {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: baseline;
+  -webkit-align-items: baseline;
+  align-items: baseline;
+  padding: 0 12px 6px;
+}
+
+.livetv-gear-title {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  font-size: 30px;
+  font-weight: 700;
+  color: var(--text-color, #ffffff);
+}
+
+.livetv-gear-hint {
+  font-size: 22px;
+  color: #8c8e91;
+}
+
+.livetv-gear-heading {
+  padding: 14px 20px 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #8c8e91;
+}
+
+.livetv-gear-divider {
+  height: 2px;
+  margin: 12px 8px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.livetv-gear-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  margin-bottom: 8px;
+}
+
+.livetv-gear-item {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  height: 72px;
+  padding: 0 20px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-color, #ffffff);
+}
+
+.livetv-gear-item + .livetv-gear-item {
+  margin-left: 12px;
+}
+
+.livetv-gear-text {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.livetv-gear-label,
+.livetv-gear-note {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.livetv-gear-label {
+  font-size: 26px;
+  font-weight: 500;
+}
+
+.livetv-gear-note {
+  font-size: 20px;
+  color: #8c8e91;
+}
+
+.livetv-gear-value {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-left: 16px;
+  font-size: 24px;
+  color: #aaabac;
+}
+
+/* A switch: a track with a knob, filled in the theme colour when on. */
+.livetv-gear-switch {
+  position: relative;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 60px;
+  height: 34px;
+  margin-left: 16px;
+  border-radius: 17px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.livetv-gear-switch > span {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: #dfe0e2;
+}
+
+.livetv-gear-switch.is-on {
+  background: var(--secondary-color, #f5f5f5);
+}
+
+.livetv-gear-switch.is-on > span {
+  left: 30px;
+  background: #18191b;
+}
+
+.livetv-gear-item.focused {
+  background: rgba(var(--focus-color-rgb-legacy, 255, 255, 255), 0.9);
+  color: var(--on-secondary, #111111);
+}
+
+.livetv-gear-item.focused .livetv-gear-label {
+  font-weight: 700;
+}
+
+.livetv-gear-item.focused .livetv-gear-note,
+.livetv-gear-item.focused .livetv-gear-value {
+  color: #4a4d52;
+}
+
+.livetv-gear-item.focused .livetv-gear-switch {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.livetv-gear-item.focused .livetv-gear-switch.is-on {
+  background: #18191b;
+}
+
+.livetv-gear-item.focused .livetv-gear-switch.is-on > span {
+  background: #ffffff;
+}
+
+/* Header card: smaller (no poster or description), or off (only the gear). */
+.livetv-info-small .livetv-hero {
+  height: 184px;
+}
+
+.livetv-info-small .livetv-hero-poster,
+.livetv-info-small .livetv-hero-description {
+  display: none;
+}
+
+.livetv-info-small .livetv-hero-title {
+  font-size: 40px;
+  line-height: 50px;
+}
+
+.livetv-info-off .livetv-hero {
+  -webkit-box-pack: end;
+  -webkit-justify-content: flex-end;
+  justify-content: flex-end;
+  height: 68px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.livetv-info-off .livetv-hero-info {
+  display: none;
+}
+
+/* Guide darkness: how see-through the header card is. */
+.livetv-darkness-standard .livetv-hero {
+  background: rgba(var(--bg-color-rgb-legacy, 13, 13, 13), 0.62);
+}
+
+.livetv-darkness-solid .livetv-hero {
+  background: var(--bg-color, #0d0d0d);
+}
+
+.livetv-info-off.livetv-guide-mode .livetv-hero {
+  background: transparent;
+}
+
+/* Guide size. Row pitch and the channel column match SIZE_METRICS in the
+   script; standard is the base style above. */
+.livetv-size-compact .livetv-row,
+.livetv-size-compact .livetv-row-programmes,
+.livetv-size-compact .livetv-cell,
+.livetv-size-compact .livetv-group-tile {
+  height: 60px;
+}
+
+.livetv-size-compact .livetv-cell > span {
+  font-size: 24px;
+  line-height: 60px;
+}
+
+.livetv-size-compact .livetv-row-number {
+  width: 64px;
+  font-size: 24px;
+}
+
+.livetv-size-compact .livetv-row-logo {
+  width: 84px;
+  height: 52px;
+  margin-right: 16px;
+}
+
+.livetv-size-compact .livetv-row-logo img {
+  max-width: 84px;
+  max-height: 52px;
+}
+
+.livetv-size-compact .livetv-row-name,
+.livetv-size-compact .livetv-group-tile {
+  font-size: 24px;
+}
+
+.livetv-size-large .livetv-row,
+.livetv-size-large .livetv-group-tile {
+  height: 88px;
+  margin-bottom: 8px;
+}
+
+.livetv-size-large .livetv-row-programmes,
+.livetv-size-large .livetv-cell {
+  height: 88px;
+}
+
+.livetv-size-large .livetv-cell > span {
+  font-size: 32px;
+  line-height: 88px;
+}
+
+.livetv-size-large .livetv-row-number {
+  width: 84px;
+  font-size: 32px;
+}
+
+.livetv-size-large .livetv-row-logo {
+  width: 112px;
+  height: 76px;
+  margin-right: 24px;
+}
+
+.livetv-size-large .livetv-row-logo img {
+  max-width: 112px;
+  max-height: 76px;
+}
+
+.livetv-size-large .livetv-row-name,
+.livetv-size-large .livetv-group-tile {
+  font-size: 32px;
+}
