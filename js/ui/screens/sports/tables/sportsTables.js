@@ -427,7 +427,8 @@ registerSports("pages", {
 
 registerSports("gameTabs", {
   id: "table",
-  order: 60,
+  // After Top Players (40), before Win Chance (60), as on Android.
+  order: 50,
   label: () => "Table",
   available(ev) {
     const league = leagueOf(ev.leagueId);

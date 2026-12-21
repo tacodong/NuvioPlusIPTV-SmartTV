@@ -82,7 +82,7 @@
 // dialogs: host.openDialog(def, args) with
 //   { render(host, state) -> html (inside the dialog box; state.args = args),
 //     onKey(host, code, state) -> bool, onClick?(host, el, state),
-//     onClose?(host, state) }
+//     onClose?(host, state), className?: "<extra class on .sports-dialog>" }
 //   Focusables use data-zone="dialog"; Back closes the dialog.
 
 export const SportsExtensions = {

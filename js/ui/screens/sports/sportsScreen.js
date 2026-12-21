@@ -779,7 +779,7 @@ export const SportsScreen = {
     const { def, state } = this.dialog;
     return `
       <div class="sports-dialog-scrim">
-        <div class="sports-dialog">${ask(() => def.render(this.host, state), "")}</div>
+        <div class="sports-dialog${def.className ? ` ${escapeAttribute(def.className)}` : ""}">${ask(() => def.render(this.host, state), "")}</div>
       </div>`;
   },
 
