@@ -470,24 +470,14 @@ registerSports("channelInfo", {
   }
 });
 
-registerSports("gameActions", {
-  id: "watchLiveChannel",
-  // Android: the first button once the game is over.
-  order: 1,
-  buttons(ev, h) {
-    if (ev.state !== "POST") return [];
-    return [
-      {
-        key: "watchLive",
-        label: "Watch live channel",
-        press: () => {
-          host = h;
-          openEndedGameChannels(h, ev, dialogContext);
-        }
-      }
-    ];
-  }
-});
+// Android EndedGameChannelsDialog. The replays feature already puts a
+// "Watch live channel" button on a finished game, so this one isn't a button
+// of its own: that button can open this picker (the game's matched channels
+// first, then search) instead.
+export function openWatchLiveChannel(h, ev) {
+  host = h;
+  openEndedGameChannels(h, ev, dialogContext);
+}
 
 registerSports("gameActions", {
   id: "fixChannel",
