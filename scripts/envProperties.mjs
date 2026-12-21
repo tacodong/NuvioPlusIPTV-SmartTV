@@ -24,7 +24,9 @@ export const ENV_PROPERTY_KEYS = [
   "SIMKL_CLIENT_ID",
   "MDBLIST_CLIENT_ID",
   "SIMKL_APP_NAME",
-  "PREMIUMIZE_CLIENT_ID"
+  "PREMIUMIZE_CLIENT_ID",
+  // Live TV (fork): our Setup Sync server until homelessbrian's livetv-cloud accepts this app
+  "LIVETV_SYNC_URL"
 ];
 
 const DEFAULT_ENV_VALUES = {
@@ -49,7 +51,8 @@ const DEFAULT_ENV_VALUES = {
   SIMKL_CLIENT_ID: "",
   MDBLIST_CLIENT_ID: "",
   SIMKL_APP_NAME: "nuvio",
-  PREMIUMIZE_CLIENT_ID: ""
+  PREMIUMIZE_CLIENT_ID: "",
+  LIVETV_SYNC_URL: ""
 };
 
 async function pathExists(filePath) {

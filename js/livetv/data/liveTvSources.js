@@ -1,5 +1,6 @@
 // Saved Live TV playlists (Xtream logins and M3U links) on this TV.
-// Stored only on the device, like the rest of the app's settings.
+// Stored on the device; Setup Sync (../sync) shares them with the account's
+// other devices when it's set up.
 
 import { LocalStore } from "../../core/storage/localStore.js";
 
@@ -9,6 +10,18 @@ const ACTIVE_KEY = "nuvioIptv.liveTvActiveSource.v1";
 function readAll() {
   const value = LocalStore.get(SOURCES_KEY, []);
   return Array.isArray(value) ? value.filter((source) => source && source.id && source.type) : [];
+}
+
+const changeListeners = new Set();
+
+function changed(detail = {}) {
+  changeListeners.forEach((listener) => {
+    try {
+      listener(detail);
+    } catch (_) {
+      // A listener's own problem.
+    }
+  });
 }
 
 function newId() {
@@ -54,6 +67,7 @@ export const LiveTvSources = {
     sources.push(saved);
     LocalStore.set(SOURCES_KEY, sources);
     this.setActive(saved.id);
+    changed();
     return saved;
   },
 
@@ -63,5 +77,20 @@ export const LiveTvSources = {
     if (LocalStore.get(ACTIVE_KEY, "") === id) {
       this.setActive(sources[0]?.id || "");
     }
+    changed();
+  },
+
+  // The whole list at once (Setup Sync).
+  replaceAll(sources, { fromSync = false } = {}) {
+    LocalStore.set(
+      SOURCES_KEY,
+      (Array.isArray(sources) ? sources : []).filter((source) => source && source.id && source.type)
+    );
+    changed({ fromSync });
+  },
+
+  onChange(listener) {
+    changeListeners.add(listener);
+    return () => changeListeners.delete(listener);
   }
 };

@@ -30,6 +30,7 @@ import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
+import { LiveTvSetupSync } from "../../../livetv/sync/liveTvSetupSyncService.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
 import {
   DARKNESS,
@@ -325,6 +326,8 @@ export const LiveTvScreen = {
     }
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
     this.refreshUnsubscribe = LiveTvRepository.onRefresh((data) => this.onPlaylistRefreshed(data));
+    this.syncUnsubscribe = LiveTvSetupSync.subscribe((status) => this.onSetupSync(status));
+    void LiveTvSetupSync.syncOnOpen();
     this.clockTimer = setInterval(() => this.onClockTick(), CLOCK_MS);
     if (this.data) LiveTvGuide.attach(this.source, this.data);
     this.render();
@@ -347,6 +350,8 @@ export const LiveTvScreen = {
     this.guideUnsubscribe = null;
     this.refreshUnsubscribe?.();
     this.refreshUnsubscribe = null;
+    this.syncUnsubscribe?.();
+    this.syncUnsubscribe = null;
     this.rememberPosition();
     if (this.container && this.clickBound) {
       this.container.removeEventListener("click", this.clickBound);
@@ -400,6 +405,31 @@ export const LiveTvScreen = {
         }
       }
     }
+  },
+
+  // Setup Sync finished or changed state. When it changed this TV's playlists,
+  // follow them: the playlist in use may have gone, or this TV had none yet.
+  onSetupSync(status) {
+    if (this.destroyed) return;
+    if (status.state === "ok" && status.changedHere) {
+      const active = LiveTvSources.getActive();
+      if (active?.id !== this.source?.id) {
+        if (active) {
+          this.useSource(active);
+        } else {
+          LiveTvRepository.forget();
+          LiveTvGuide.forget();
+          this.source = null;
+          this.data = null;
+          this.mode = "playlists";
+          this.zone = "list";
+          this.listIndex = 0;
+          this.render();
+        }
+        return;
+      }
+    }
+    if (this.mode === "playlists") this.render();
   },
 
   // A background refresh replaced the saved list: keep the same group and
@@ -923,6 +953,7 @@ export const LiveTvScreen = {
 
   playlistRows() {
     const rows = LiveTvSources.list().map((source) => ({ kind: "source", source }));
+    if (LiveTvSetupSync.available()) rows.push({ kind: "sync" });
     rows.push({ kind: "add", type: "xtream", label: "+ Add an Xtream login" });
     rows.push({ kind: "add", type: "m3u", label: "+ Add an M3U playlist link" });
     if (this.source) {
@@ -930,6 +961,22 @@ export const LiveTvScreen = {
       rows.push({ kind: "back", label: "Back to the guide" });
     }
     return rows;
+  },
+
+  syncStatusText() {
+    if (!LiveTvSetupSync.enabled()) {
+      return "Playlists stay on this TV. Turn on to share them with your Nuvio account's other devices.";
+    }
+    const status = LiveTvSetupSync.status;
+    if (status.state === "syncing") return "Syncing…";
+    if (status.state === "error") return status.message;
+    if (status.lastSyncAt) {
+      const minutes = Math.floor((Date.now() - status.lastSyncAt) / 60000);
+      const when =
+        minutes < 1 ? "just now" : minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+      return `Playlists synced with your Nuvio account · ${when}`;
+    }
+    return "Playlists sync with your Nuvio account's other devices.";
   },
 
   renderPlaylists() {
@@ -947,6 +994,16 @@ export const LiveTvScreen = {
                 <span class="livetv-muted">${escapeHtml(kind)}${source.id === activeId ? " · in use" : ""}</span>
               </div>
               <div class="livetv-list-button livetv-remove-button focusable${removing ? " is-warning" : ""}" data-zone="list" data-row="${index}" data-col="1">${removing ? "Press OK again to remove" : "Remove"}</div>
+            </div>`;
+        }
+        if (row.kind === "sync") {
+          const on = LiveTvSetupSync.enabled();
+          return `<div class="livetv-playlist-row">
+              <div class="livetv-list-button focusable" data-zone="list" data-row="${index}" data-col="0">
+                <span class="livetv-playlist-name">${on ? "Sync now" : "Setup Sync is off"}</span>
+                <span class="livetv-muted">${escapeHtml(this.syncStatusText())}</span>
+              </div>
+              <div class="livetv-list-button livetv-remove-button focusable" data-zone="list" data-row="${index}" data-col="1">${on ? "Turn off" : "Turn on"}</div>
             </div>`;
         }
         return `<div class="livetv-playlist-row">
@@ -1851,6 +1908,18 @@ export const LiveTvScreen = {
       this.openBrowse();
       return;
     }
+    if (row.kind === "sync") {
+      if (this.listColumn === 1) {
+        LiveTvSetupSync.setEnabled(!LiveTvSetupSync.enabled());
+        this.listColumn = 0;
+      } else if (LiveTvSetupSync.enabled()) {
+        void LiveTvSetupSync.syncNow();
+      } else {
+        LiveTvSetupSync.setEnabled(true);
+      }
+      this.render();
+      return;
+    }
     if (row.kind === "reload") {
       this.mode = "browse";
       this.zone = "grid";
@@ -2003,7 +2072,7 @@ export const LiveTvScreen = {
     const row = rows[this.listIndex];
     if (code === KEY.UP || code === KEY.DOWN) {
       this.listIndex = clamp(this.listIndex + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
-      if (rows[this.listIndex]?.kind !== "source") this.listColumn = 0;
+      if (!["source", "sync"].includes(rows[this.listIndex]?.kind)) this.listColumn = 0;
       if (this.confirmRemoveId) {
         this.confirmRemoveId = "";
         this.render();
@@ -2012,7 +2081,11 @@ export const LiveTvScreen = {
       }
       return true;
     }
-    if (code === KEY.RIGHT && row?.kind === "source" && this.listColumn === 0) {
+    if (
+      code === KEY.RIGHT &&
+      (row?.kind === "source" || row?.kind === "sync") &&
+      this.listColumn === 0
+    ) {
       this.listColumn = 1;
       this.applyFocus();
       return true;

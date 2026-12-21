@@ -48,3 +48,7 @@ export const ANIME_SKIP_API_URL = String(
   runtimeEnv.ANIME_SKIP_API_URL || "https://api.anime-skip.com/"
 ).trim();
 export const PREMIUMIZE_CLIENT_ID = String(runtimeEnv.PREMIUMIZE_CLIENT_ID || "").trim();
+// Live TV (fork): Setup Sync server (the Desktop fork's sync-standin until livetv-cloud accepts this app).
+export const LIVETV_SYNC_URL = String(runtimeEnv.LIVETV_SYNC_URL || "")
+  .trim()
+  .replace(/\/+$/, "");
