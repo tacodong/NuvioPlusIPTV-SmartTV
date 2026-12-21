@@ -475,9 +475,10 @@ export const SportsScreen = {
         <div class="sports-event-title">${escapeHtml(icon)} ${escapeHtml(ev.title)}</div>
         ${note ? `<div class="sports-event-note">${escapeHtml(note)}</div>` : ""}`;
     }
-    const focused = index === this.listIndex;
+    const current = index === this.listIndex;
+    const focused = current && this.zone === "list";
     return `
-      <div class="sports-game focusable${focused ? " is-current" : ""}${ev.state === "LIVE" ? " is-live" : ""}" data-zone="list" data-index="${index}">
+      <div class="sports-game focusable${current ? " is-current" : ""}${focused ? " focused" : ""}${ev.state === "LIVE" ? " is-live" : ""}" data-zone="list" data-index="${index}">
         <div class="sports-game-status">${statusHtml(ev, hideScores)}</div>
         <div class="sports-game-main">${middle}</div>
         <div class="sports-game-side">
@@ -761,7 +762,7 @@ export const SportsScreen = {
   },
 
   pickDay(offset) {
-    this.day = offset;
+    this.day = clamp(Number(offset) || 0, -DAYS_BACK, DAYS_AHEAD);
     this.focusedId = "";
     this.listIndex = 0;
     this.listTop = 0;
