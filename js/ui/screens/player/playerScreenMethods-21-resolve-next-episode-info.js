@@ -306,6 +306,22 @@ export function createPlayerScreenMethods21() {
               !isSeriesItemType(normalizeItemType(this.params?.itemType || "movie"))));
         const shouldReturnToStream =
           !shouldReturnToLibrary && !shouldReturnToHome && !forceDetail && (shouldReturnToSourceList || this.shouldReturnToStreamOnBack());
+        // Live TV (fork): a channel goes back to the guide or search it was opened from.
+        if (this.params?.returnRoute) {
+          const liveTvRoute = String(this.params.returnRoute);
+          const liveTvParams = { ...(this.params.returnRouteParams || {}) };
+          if (Router.popToExistingRoute?.(liveTvRoute, liveTvParams)) return "history";
+          this.playerFallbackNavigationInFlight = true;
+          void Promise.resolve(
+            Router.navigate(liveTvRoute, liveTvParams, { skipStackPush: true, replaceHistory: true, isBackNavigation: true })
+          ).then(
+            () => {
+              this.playerFallbackNavigationInFlight = false;
+            },
+            () => this.clearPlayerBackNavigationGuard()
+          );
+          return true;
+        }
         const targetRoute = shouldReturnToHome
           ? "home"
           : shouldReturnToLibrary

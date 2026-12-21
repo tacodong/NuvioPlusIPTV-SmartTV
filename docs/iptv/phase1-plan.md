@@ -4,7 +4,7 @@
 
 **Status (2026-12-21):** own app IDs and updater done. Live TV is a TV guide: playlists are added on the TV (Xtream login or M3U link), channels sit in a guide grid with groups, and programmes come from the playlist's XMLTV link or the Xtream short guide. Checked on the LG (webOS, Chrome 132). The Samsung still has an older build. Catch-up, On Demand and a live preview in the guide are not built yet.
 
-**Guide design:** follows TiviMate's layout and colours (dark grey, a 16:9 preview at the top left with the programme beside it, the timeline, then rows of a 540 px channel column and programme blocks; Left opens the groups), not the Android Nuvio + IPTV guide. The user chose TiviMate as the model on 2026-12-21. Reference screenshots were taken from TiviMate on a Google TV box and are kept outside the repo.
+**Guide design:** follows the Android Nuvio + IPTV guide (`LiveTvGuideScreen.kt`), so the fork stays recognisably Brian's: Nuvio's side menu, a header card about the highlighted show, the group column (Search, then the groups) that opens with Left, channel tiles and programme tiles on a two-hour timeline, the same keys and Back order. The grid borrows TiviMate's proportions to fit more on screen: 9 rows instead of 7, a narrower channel column with numbers, a shorter header card, and the highlighted row lit across. Decided with the user on 2026-12-21. A full TiviMate-style guide was built first and is kept on the `livetv-tivimate-guide` branch for later. Search opened from the guide shows Live TV channels (Android's guide search scope); Nuvio's search from the side menu adds a Live TV row.
 
 **Not in phase 1:** Sports hub and tables (phase 2). Multiview, recordings, downloads and the VPN are out of scope, because the TVs can't support them.
 

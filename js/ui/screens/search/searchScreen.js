@@ -54,6 +54,8 @@ import { createSearchScreenMethods03 } from "./searchScreenMethods-03-render-rec
 import { createSearchScreenMethods04 } from "./searchScreenMethods-04-open-sidebar.js";
 import { createSearchScreenMethods05 } from "./searchScreenMethods-05-ensure-header-visible.js";
 import { createSearchScreenMethods06 } from "./searchScreenMethods-06-activate-action-node.js";
+// Live TV (fork): the Live TV row; see js/livetv/search/.
+import * as LiveTvSearchRow from "../../../livetv/search/liveTvSearchRow.js";
 
 export {
   Router,
@@ -363,5 +365,6 @@ export const SearchScreen = {
   ...createSearchScreenMethods03(),
   ...createSearchScreenMethods04(),
   ...createSearchScreenMethods05(),
-  ...createSearchScreenMethods06()
+  ...createSearchScreenMethods06(),
+  ...LiveTvSearchRow.createLiveTvSearchMethods() // Live TV (fork)
 };

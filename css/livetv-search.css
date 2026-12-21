@@ -1,0 +1,86 @@
+/* Live TV row in Search (Nuvio + IPTV). Builds on the search result card
+   styles; only the channel tile differs. Plain px and prefixed flex only:
+   the oldest TVs run Chrome 38 (no gap, min() or grid). */
+
+.search-results-track > .livetv-search-card {
+  -webkit-box-flex: 0;
+  -webkit-flex: 0 0 360px;
+  flex: 0 0 360px;
+  width: 360px;
+}
+
+.search-results-row .livetv-search-card .livetv-search-tile {
+  height: 202px;
+  background: #15171c;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+/* The focus ring overlay is sized for posters; match the channel tile. */
+body:not(.performance-constrained)
+  .search-results-row
+  .search-result-card.livetv-search-card::after {
+  height: 202px;
+}
+
+.livetv-search-logo {
+  display: block;
+  width: 70%;
+  height: 70%;
+  object-fit: contain;
+}
+
+.livetv-search-initials {
+  display: none;
+  font-size: 64px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--text-secondary, #b3b3b3);
+}
+
+.livetv-search-tile.is-broken .livetv-search-logo {
+  display: none;
+}
+
+.livetv-search-tile.is-broken .livetv-search-initials {
+  display: block;
+}
+
+.livetv-search-tag {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.livetv-search-tag.is-live {
+  background: #e53935;
+}
+
+.livetv-search-tag.is-empty {
+  display: none;
+}
+
+.livetv-search-card .search-result-name,
+.livetv-search-card .livetv-search-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.livetv-search-card .search-result-name {
+  display: block;
+}

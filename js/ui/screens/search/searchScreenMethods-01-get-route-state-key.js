@@ -29,6 +29,7 @@ export function createSearchScreenMethods01() {
       return "route:search";
     },
     clearRouteStateOnMount(params = {}) {
+      if (this.liveTvScopeChanged?.(params)) return true; // Live TV (fork): guide-only search vs everything
       const incomingQuery = String(params.query || "").trim();
       if (!incomingQuery) {
         return false;
@@ -50,6 +51,7 @@ export function createSearchScreenMethods01() {
       const focused = this.container?.querySelector(".focusable.focused");
       return {
         query: String(this.query || ""),
+        liveTvScope: String(this.liveTvScope || ""), // Live TV (fork)
         mode: String(this.mode || "idle"),
         rows: Array.isArray(this.rows)
           ? this.rows.map((row, index) => ({
@@ -80,6 +82,7 @@ export function createSearchScreenMethods01() {
       const hasExplicitQuery = Boolean(incomingQuery);
       const snapshot = restoredState && typeof restoredState === "object" ? restoredState : null;
       this.query = hasExplicitQuery ? incomingQuery : String(snapshot?.query || "").trim();
+      this.liveTvScope = this.liveTvScopeFrom?.(params) || ""; // Live TV (fork)
       this.mode = hasExplicitQuery
         ? incomingQuery.length >= 2
           ? "search"
@@ -306,11 +309,12 @@ export function createSearchScreenMethods01() {
       const query = this.query;
       let rows;
       if (this.mode === "search" && this.query.length >= 2) {
+        this.startLiveTvSearch?.(query, token); // Live TV (fork)
         rows = await this.searchRows(query, {
           token,
           onRowsPublished: (rows) => {
             if (token !== this.loadToken) return;
-            this.rows = rows;
+            this.rows = this.withLiveTvRow?.(rows) || rows; // Live TV (fork)
             this.resultsQuery = query;
             this.updateResultsView();
           }
@@ -321,7 +325,7 @@ export function createSearchScreenMethods01() {
         rows = [];
       }
       if (token !== this.loadToken) return;
-      this.rows = rows;
+      this.rows = this.withLiveTvRow?.(rows) || rows; // Live TV (fork)
       this.resultsQuery = query;
       void this.refreshWatchedTitleIds().then(() => {
         if (token === this.loadToken && Router.getCurrent() === "search") {

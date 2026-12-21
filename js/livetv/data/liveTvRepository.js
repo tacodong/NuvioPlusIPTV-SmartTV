@@ -116,7 +116,8 @@ export const LiveTvRepository = {
     return loaded.channels.filter((channel) => (channel.group || UNGROUPED_LABEL) === groupId);
   },
 
-  playbackParams(source, channel) {
+  // returnRoute: the screen Back from the player goes to (the guide or search).
+  playbackParams(source, channel, { returnRoute = "liveTv", returnRouteParams = {} } = {}) {
     if (!source || !channel) return null;
     const headers = source.userAgent ? { "User-Agent": String(source.userAgent) } : null;
     const candidates = [];
@@ -147,6 +148,8 @@ export const LiveTvRepository = {
       poster: channel.logo || "",
       startFromBeginning: true,
       returnToStreamOnBack: false,
+      returnRoute,
+      returnRouteParams,
       streamCandidates
     };
   },
