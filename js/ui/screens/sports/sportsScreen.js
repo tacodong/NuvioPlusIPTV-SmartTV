@@ -61,6 +61,10 @@ import {
 } from "../../../livetv/sports/sportsVideoWindow.js";
 import "./sportsExtensionList.js";
 import { SportsWatchLaunch } from "../../../livetv/sports/sportsWatch.js";
+import { SportsFollows } from "../../../livetv/sports/sportsFollows.js";
+import { followsEmpty } from "../../../livetv/sports/sportsFollowsModel.js";
+
+const MY_SPORTS_PAGE = "mySports";
 import { groupCopies } from "../../../livetv/sports/sportsMatcher.js";
 import {
   SPORTS,
@@ -205,6 +209,17 @@ export const SportsScreen = {
     // "Open full game page" from the player's game panel or Multiview: that
     // game, once it's loaded.
     this.openOnLoad = SportsWatchLaunch.takeOpenGame() || params?.openEventId || "";
+    // Android opens on My Sports once you follow something.
+    if (!back && !this.openOnLoad && !followsEmpty(SportsFollows.get())) {
+      const mine = SportsExtensions.pages.find((page) => page.id === MY_SPORTS_PAGE);
+      if (mine) {
+        this.view = "page";
+        this.pageId = mine.id;
+        this.zone = "page";
+        this.pinFirst = false;
+        this.firstFocusDone = true;
+      }
+    }
     this.playingEventId = back ? memory.playingEventId || "" : "";
     this.pendingWatch = null;
     video.attach();
@@ -513,7 +528,10 @@ export const SportsScreen = {
 
   gameEvent() {
     if (!this.gameId) return null;
-    return (this.allEvents || []).find((ev) => ev.id === this.gameId) || null;
+    const found = (this.allEvents || []).find((ev) => ev.id === this.gameId);
+    if (found) return found;
+    // A game a feature gave us that isn't in the day's lists (My Sports rows).
+    return this.openedEvent?.id === this.gameId ? this.openedEvent : null;
   },
 
   channelGroups(ev) {
@@ -641,7 +659,9 @@ export const SportsScreen = {
       // What the video window is playing: { channel, eventId } or null.
       playing: () =>
         video.current() ? { channel: video.current(), eventId: screen.playingEventId || "" } : null,
-      isLeaving: () => Boolean(screen.destroyed)
+      isLeaving: () => Boolean(screen.destroyed),
+      // The page on show ("" on All Events and the game page).
+      pageId: () => (screen.view === "page" ? screen.pageId : "")
     };
   },
 
@@ -1495,6 +1515,7 @@ export const SportsScreen = {
     this.actionIndex = 0;
     this.view = "game";
     this.gameId = ev.id;
+    this.openedEvent = ev;
     this.channelIndex = 0;
     this.watchIndex = 0;
     this.computePage();

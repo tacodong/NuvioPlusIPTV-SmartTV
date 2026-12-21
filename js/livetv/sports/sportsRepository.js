@@ -4,6 +4,7 @@
 // while the page is open, and the active playlist searched for each game.
 
 import { LocalStore } from "../../core/storage/localStore.js";
+import { withSportsDefaults } from "./sportsFollowsModel.js";
 import { LiveTvSources } from "../data/liveTvSources.js";
 import { LiveTvRepository } from "../data/liveTvRepository.js";
 import { LiveTvGuide } from "../data/liveTvGuide.js";
@@ -168,10 +169,11 @@ async function runLimited(items, limit, task) {
 export const SportsRepository = {
   settings() {
     const saved = typeof localStorage === "undefined" ? null : LocalStore.get(SETTINGS_KEY, null);
-    return {
+    // Android's defaults for anything never saved (SportsSettings).
+    return withSportsDefaults({
       scoreDelaySeconds: DEFAULT_SCORE_DELAY_SECONDS,
       ...(saved && typeof saved === "object" ? saved : {})
-    };
+    });
   },
 
   updateSettings(change) {
