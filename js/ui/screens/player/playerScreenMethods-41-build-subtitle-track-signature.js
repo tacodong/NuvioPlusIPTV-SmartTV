@@ -1,6 +1,27 @@
 /* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
+// Nuvio+IPTV Smart TV port: entries of <video>.audioTracks expose id, kind,
+// label, language and enabled as prototype getters, which object spread drops.
+// Copy them onto a plain object so the audio menu keeps each track's language.
+const NATIVE_AUDIO_TRACK_FIELDS = ["id", "kind", "label", "language", "enabled"];
+function toPlainAudioTrack(track) {
+  if (!track || typeof track !== "object") {
+    return track;
+  }
+  const plain = { ...track };
+  NATIVE_AUDIO_TRACK_FIELDS.forEach((key) => {
+    if (!Object.prototype.hasOwnProperty.call(plain, key) && key in track) {
+      try {
+        plain[key] = track[key];
+      } catch (_) {
+        // A broken native getter leaves the field out, as before.
+      }
+    }
+  });
+  return plain;
+}
+
 export function createPlayerScreenMethods41() {
   const {
     Environment,
@@ -125,7 +146,8 @@ export function createPlayerScreenMethods41() {
         secondary: embeddedTrack.secondary || String(selectedLanguage || "").toUpperCase()
       };
     },
-    mergeEmbeddedAudioTrackMetadata(track, index) {
+    mergeEmbeddedAudioTrackMetadata(nativeTrack, index) {
+      const track = toPlainAudioTrack(nativeTrack);
       let embeddedTrack = this.getEmbeddedAudioTrackByNativeIndex(index) || this.getEmbeddedAudioTrack(index);
       const trackLanguage = getUsableAudioTrackLanguageValue(track);
       let embeddedTrackLanguage = getUsableAudioTrackLanguageValue(embeddedTrack);
