@@ -8,6 +8,7 @@ import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../
 /* global __NUVIO_APP_VERSION__ */
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
+import { attachSleepTimerScreen } from "./playerSleepTimer.js"; // Live TV (fork)
 
 export function createPlayerScreenMethods01() {
   const {
@@ -62,6 +63,7 @@ export function createPlayerScreenMethods01() {
       this.shuffleNextCache = null;
       this.shuffleRemoteWatched = new Set();
       this.playerRouteActive = true;
+      attachSleepTimerScreen(this); // Live TV (fork): a running sleep timer closes this player
       this.webOsClockLocaleInfo = null;
       this.webOsClockSettingsSubscription?.cancel?.();
       this.webOsClockSettingsSubscription = null;
