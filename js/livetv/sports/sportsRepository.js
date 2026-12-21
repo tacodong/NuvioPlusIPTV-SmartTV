@@ -13,7 +13,7 @@ import { candidateChannels, matchChannels } from "./sportsMatcher.js";
 
 const SETTINGS_KEY = "nuvioIptv.sportsSettings.v1";
 const HOUR = 3600000;
-export const DAYS_BACK = 1;
+export const DAYS_BACK = 7;
 export const DAYS_AHEAD = 7;
 const FULL_REFRESH_MS = 15 * 60 * 1000;
 const PARALLEL = 6;

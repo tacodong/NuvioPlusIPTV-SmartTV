@@ -424,10 +424,15 @@ export function parseEvent(league, ev, now = Date.now()) {
 
 export function parseScoreboard(league, root, now = Date.now()) {
   const out = [];
+  // The league's logo (the mark on each game, as on Android).
+  const leagueLogo = pickLogo((root?.leagues || [])[0]?.logos);
   (root?.events || []).forEach((ev) => {
     try {
       const parsed = parseEvent(league, ev, now);
-      if (parsed) out.push(parsed);
+      if (parsed) {
+        if (leagueLogo) parsed.leagueLogo = leagueLogo;
+        out.push(parsed);
+      }
     } catch (_) {
       // One odd event shouldn't lose the rest of the league.
     }
