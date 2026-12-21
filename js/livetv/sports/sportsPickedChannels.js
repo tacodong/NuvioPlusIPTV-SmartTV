@@ -208,6 +208,41 @@ export function withPicks(matches, picks, ev, settings = {}, language) {
   );
 }
 
+// True when you've picked a channel for any game, team, competition or network.
+export function hasPicks(settings = {}) {
+  return ["eventChannels", "teamChannels", "leagueChannels", "networkChannels"].some(
+    (name) => settings[name] && Object.keys(settings[name]).length > 0
+  );
+}
+
+// What changes the picks: for the matcher's cache key.
+export function picksSignature(settings = {}) {
+  if (!hasPicks(settings) && !(settings.blocked || []).length) return "";
+  return JSON.stringify([
+    settings.eventChannels || {},
+    settings.teamChannels || {},
+    settings.leagueChannels || {},
+    settings.networkChannels || {},
+    (settings.blocked || []).length
+  ]);
+}
+
+// Brian's matcher step 4: your own picks join every game's matches (the hub's
+// channel pill, My Sports and the alerts read these), however far off the game
+// is. matches: the matcher's Map of event id -> matches; changed in place.
+export function applyPicks(matches, events, channels, sourceId, settings = {}, language) {
+  if (!matches || !hasPicks(settings) || !channels?.length) return matches;
+  const index = channelIndex(channels, sourceId);
+  (events || []).forEach((ev) => {
+    if (!ev || ev.state === "OFF") return;
+    const picks = pickedMatches(ev, index, settings);
+    if (!picks.length) return;
+    const list = withPicks(matches.get(ev.id) || [], picks, ev, settings, language);
+    if (list.length || matches.has(ev.id)) matches.set(ev.id, list);
+  });
+  return matches;
+}
+
 export function flattenGroups(groups) {
   const out = [];
   (groups || []).forEach((group) => group.forEach((m) => out.push(m)));
