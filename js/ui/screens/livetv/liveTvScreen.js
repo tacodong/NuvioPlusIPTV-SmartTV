@@ -1,8 +1,8 @@
-// Live TV (Nuvio + IPTV): the TV guide, laid out like the Android app's
-// (LiveTvGuideScreen.kt): Nuvio's side menu, a header card about the
-// highlighted show, the channel groups on the left (with Search on top), and
-// channel rows with their programmes on a two-hour timeline. Rows and the
-// channel column are sized after TiviMate so more of the guide fits on screen.
+// Live TV (Nuvio + IPTV): the TV guide. Everything around the grid follows
+// the Android app (LiveTvGuideScreen.kt): Nuvio's side menu, the header card
+// about the highlighted show, the group column with Search on top, the keys
+// and the Back order. The grid itself (the timeline and channel rows) is
+// TiviMate's: flat blocks with thin gaps and a number, logo, name column.
 // Playlists (Xtream logins or M3U links) are added on the TV under the gear.
 
 import { Router } from "../../navigation/routerState.js";
@@ -32,16 +32,18 @@ import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
 
 const ROUTE = "liveTv";
-// Whole channel rows on screen (Android: "at least 8 channels fit").
+// Whole channel rows on screen.
 const GUIDE_ROWS = 9;
-// Channel column (tile + gap), matching the CSS.
-const CHANNEL_COLUMN = 405;
+// Channel column (number, logo, name), matching the CSS.
+const CHANNEL_COLUMN = 440;
 const MINUTE = 60000;
 const HALF_HOUR = 30 * MINUTE;
 // The timeline always shows two hours, as on Android (WINDOW_MS).
 const WINDOW_MS = 120 * MINUTE;
 const CELL_INSET = 3;
-const MIN_LABEL_ROOM = 300;
+// Time labels are centred on their half hour; keep them inside the grid.
+const LABEL_HALF_WIDTH = 90;
+const RULER_DATE_WIDTH = 330;
 const CLOCK_MS = 30000;
 const GUIDE_REDRAW_MS = 120;
 // Android: moving through the groups shows a group after a short pause.
@@ -159,6 +161,27 @@ function dayLabel(ms) {
   if (days === 1) return "Tomorrow";
   if (days === -1) return "Yesterday";
   return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(ms).getDay()];
+}
+
+// TiviMate's ruler date: "Mon, Dec 21, 1:39 AM".
+function formatDateTime(ms) {
+  const date = new Date(ms);
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec"
+  ];
+  return `${days[date.getDay()]}, ${months[date.getMonth()]} ${date.getDate()}, ${formatTime(ms)}`;
 }
 
 function dayClock(ms) {
@@ -578,18 +601,19 @@ export const LiveTvScreen = {
     const ppm = this.pxPerMinute();
     const labels = [];
     for (let time = this.windowStart; time < this.windowStart + WINDOW_MS; time += HALF_HOUR) {
-      const left = CHANNEL_COLUMN + ((time - this.windowStart) / MINUTE) * ppm;
-      // Keep clear of the clock at the end of the ruler.
-      if (left > CHANNEL_COLUMN + this.areaWidth - MIN_LABEL_ROOM) break;
+      const offset = ((time - this.windowStart) / MINUTE) * ppm;
+      // Keep clear of the date at the left and the edge at the right.
+      const centre = CHANNEL_COLUMN + offset;
+      if (
+        centre - LABEL_HALF_WIDTH < RULER_DATE_WIDTH ||
+        offset > this.areaWidth - LABEL_HALF_WIDTH
+      )
+        continue;
       labels.push(
-        `<span class="livetv-ruler-label" style="left:${Math.round(left + 12)}px">${escapeHtml(dayClock(time))}</span>`
+        `<span class="livetv-ruler-label" style="left:${Math.round(CHANNEL_COLUMN + offset)}px">${escapeHtml(dayClock(time))}</span>`
       );
     }
-    return `
-      <span class="livetv-ruler-day">${escapeHtml(dayLabel(this.windowStart))}</span>
-      ${labels.join("")}
-      <span class="livetv-ruler-clock">${escapeHtml(formatTime(Date.now()))}</span>
-    `;
+    return `<span class="livetv-ruler-date">${escapeHtml(formatDateTime(Date.now()))}</span>${labels.join("")}`;
   },
 
   renderRows() {
@@ -613,20 +637,12 @@ export const LiveTvScreen = {
   renderRow(channel, index, focused) {
     return `<div class="${this.rowClass(channel, index)}" data-channel="${escapeAttribute(channel.id)}">
         <div class="livetv-row-channel" data-zone="channel" data-row="${index}">
-          ${channel.number ? `<span class="livetv-row-number">${escapeHtml(channel.number)}</span>` : ""}
+          <span class="livetv-row-number">${escapeHtml(channel.number || String(index + 1))}</span>
           ${logoHtml(channel, "livetv-row-logo")}
           <span class="livetv-row-name">${escapeHtml(channel.name)}</span>
         </div>
         <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
       </div>`;
-  },
-
-  // A dim tile for time with no listing ("No information" when there's room).
-  gapCell(left, right) {
-    const width = Math.round(right - left - CELL_INSET * 2);
-    if (width < 8) return "";
-    const text = width > 180 ? "No information" : "";
-    return `<div class="livetv-cell livetv-cell-gap" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span>${text}</span></div>`;
   },
 
   renderCells(channel, index, focused) {
@@ -639,49 +655,27 @@ export const LiveTvScreen = {
     const list = this.programmesOf(channel);
     const xOf = (time) => clamp(((time - from) / MINUTE) * ppm, 0, area);
     let cells = "";
-    let lastEnd = 0;
     let lit = false;
     (list || []).forEach((programme, programmeIndex) => {
       if (programme.end <= from || programme.start >= to) return;
       const left = xOf(programme.start);
-      const right = xOf(programme.end);
-      if (left > lastEnd + 1) cells += this.gapCell(lastEnd, left);
-      lastEnd = right;
-      const width = Math.round(right - left - CELL_INSET * 2);
+      const width = Math.round(xOf(programme.end) - left - CELL_INSET * 2);
       if (width < 4) return;
-      const past = programme.end <= now;
-      const live = programme.start <= now && programme.end > now;
       let classes = "livetv-cell focusable";
-      if (past) classes += " is-past";
+      if (programme.end <= now) classes += " is-past";
       if (isFocusedRow && programme === focused) {
         classes += " is-current";
         lit = true;
       }
-      const parts = splitLiveTag(programme.title);
-      let title = "";
-      if (width > 40) {
-        const prefix = programme.start < from ? "‹ " : "";
-        const tag = parts.live && !past && width > 180 ? '<b class="livetv-tag-live">LIVE</b>' : "";
-        title = `${tag}${escapeHtml(prefix + parts.title)}`;
-      }
-      let bar = "";
-      if (live) {
-        const percent = clamp(
-          ((now - programme.start) / (programme.end - programme.start)) * 100,
-          0,
-          100
-        );
-        bar = `<i class="livetv-cell-progress" style="width:${percent.toFixed(1)}%"></i>`;
-      }
-      cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span>${title}</span>${bar}</div>`;
+      const title = width > 40 ? escapeHtml(splitLiveTag(programme.title).title) : "";
+      cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span>${title}</span></div>`;
     });
     if (!cells) {
-      // No listings in this window: one tile with the channel's name.
-      const text = list === null ? "Loading…" : channel.name;
+      // No listings in this window: one blank block across the row.
+      const text = list === null && isFocusedRow ? "Loading…" : "";
       const current = isFocusedRow ? " is-current" : "";
-      return `<div class="livetv-cell livetv-cell-empty focusable${current}" data-zone="grid" data-row="${index}" data-cell="-1" style="left:${CELL_INSET}px;width:${Math.round(area - CELL_INSET * 2)}px"><span>${escapeHtml(text)}</span></div>`;
+      return `<div class="livetv-cell livetv-cell-empty focusable${current}" data-zone="grid" data-row="${index}" data-cell="-1" style="left:${CELL_INSET}px;width:${Math.round(area - CELL_INSET * 2)}px"><span>${text}</span></div>`;
     }
-    if (lastEnd < area - 1) cells += this.gapCell(lastEnd, area);
     if (isFocusedRow && !lit) {
       // Nothing on in this window: put the highlight on the row's first show.
       cells = cells.replace("livetv-cell focusable", "livetv-cell focusable is-current");
