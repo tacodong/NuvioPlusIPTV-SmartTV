@@ -324,10 +324,13 @@ export const LiveTvScreen = {
       this.container.addEventListener("input", this.inputBound);
     }
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
+    this.refreshUnsubscribe = LiveTvRepository.onRefresh((data) => this.onPlaylistRefreshed(data));
     this.clockTimer = setInterval(() => this.onClockTick(), CLOCK_MS);
     if (this.data) LiveTvGuide.attach(this.source, this.data);
     this.render();
     if (this.source && !this.data) void this.loadChannels();
+    // Already in memory: this only starts a background refresh once it's a day old.
+    else if (this.source) void LiveTvRepository.load(this.source).catch(() => {});
   },
 
   cleanup() {
@@ -342,6 +345,8 @@ export const LiveTvScreen = {
     clearInterval(this.clockTimer);
     this.guideUnsubscribe?.();
     this.guideUnsubscribe = null;
+    this.refreshUnsubscribe?.();
+    this.refreshUnsubscribe = null;
     this.rememberPosition();
     if (this.container && this.clickBound) {
       this.container.removeEventListener("click", this.clickBound);
@@ -395,6 +400,35 @@ export const LiveTvScreen = {
         }
       }
     }
+  },
+
+  // A background refresh replaced the saved list: keep the same group and
+  // channel highlighted where they still exist.
+  onPlaylistRefreshed(data) {
+    if (this.destroyed || !data || data.sourceId !== this.source?.id || !this.data) return;
+    const groupId = this.data.groups?.[this.groupIndex]?.id;
+    const current = this.currentChannel();
+    this.data = data;
+    const oldGroupIndex = this.groupIndex;
+    const groupIndex = data.groups.findIndex((group) => group.id === groupId);
+    this.groupIndex = groupIndex >= 0 ? groupIndex : 0;
+    if (this.panelIndex === oldGroupIndex + 1) this.panelIndex = this.groupIndex + 1;
+    this.panelIndex = clamp(this.panelIndex, 0, data.groups.length);
+    this.refreshGroupChannels();
+    // M3U IDs follow the list's order, so the name has to match too.
+    const channelIndex = current
+      ? this.groupChannels.findIndex(
+          (channel) => channel.id === current.id && channel.name === current.name
+        )
+      : -1;
+    this.channelIndex = clamp(
+      channelIndex >= 0 ? channelIndex : this.channelIndex,
+      0,
+      Math.max(0, this.groupChannels.length - 1)
+    );
+    this.keepRowInView();
+    LiveTvGuide.attach(this.source, data);
+    if (this.mode === "browse") this.render();
   },
 
   refreshGroupChannels() {
@@ -1830,6 +1864,7 @@ export const LiveTvScreen = {
         return;
       }
       LiveTvSources.remove(row.source.id);
+      LiveTvRepository.removeSaved(row.source.id);
       this.confirmRemoveId = "";
       if (this.source?.id === row.source.id) {
         LiveTvRepository.forget();
