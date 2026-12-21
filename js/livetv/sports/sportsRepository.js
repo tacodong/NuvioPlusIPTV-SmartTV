@@ -33,6 +33,7 @@ import {
 } from "./sportsSupplement.js";
 import { ADDON_SOURCE, findAddonMatches } from "./sportsAddonSource.js";
 import { candidateChannels, matchChannels } from "./sportsMatcher.js";
+import { applyPicks, picksSignature } from "./sportsPickedChannels.js";
 
 const SETTINGS_KEY = "nuvioIptv.sportsSettings.v1";
 export { SCORE_DELAY_CHOICES, scoreDelayLabel } from "./sportsFeedPolicy.js";
@@ -444,7 +445,7 @@ export const SportsRepository = {
     const data = this.playlist();
     const settings = this.settings();
     const guide = LiveTvGuide.status();
-    const key = `${state.version}|${data?.loadedAt}|${guide?.status || ""}|${guideVersion}`;
+    const key = `${state.version}|${data?.loadedAt}|${guide?.status || ""}|${guideVersion}|${picksSignature(settings)}`;
     if (matchState.key === key && now - matchState.at < 60000) return matchState.matches;
     const matches = matchChannels({
       events: this.events(now),
@@ -459,6 +460,9 @@ export const SportsRepository = {
       settings,
       now
     });
+    // Your own picks (Fix channel), for every game: the hub's pill shows them too.
+    const events = this.events(now);
+    applyPicks(matches, events, data?.channels || [], this.source()?.id, settings);
     const blocked = new Set(settings.blocked || []);
     addonMatches.forEach((entry, id) => {
       if (!entry.list || now - entry.at >= 2 * MINUTE) return;

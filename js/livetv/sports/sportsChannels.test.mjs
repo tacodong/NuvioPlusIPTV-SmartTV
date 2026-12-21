@@ -38,12 +38,14 @@ import {
 } from "./sportsChannelRegion.js";
 import { channelSort, moved, qualityOrder } from "./sportsChannelSort.js";
 import {
+  applyPicks,
   blockChange,
   channelIndex,
   channelPickerSearch,
   pickChange,
   pickKey,
   pickedMatches,
+  picksSignature,
   resultsFor,
   teamChannelKey,
   withPicks
@@ -316,6 +318,53 @@ test("Fix channel: picks join the game's list first, blocked ones leave it", () 
     NOW
   );
   assert.equal(old.eventChannels.x, undefined);
+});
+
+test("matcher step 4: your picks reach every game's matches (the hub's pill)", () => {
+  const sky = ch("m3u:1", "Sky Sports Main Event", "UK", { tvgId: "sky.me" });
+  const peacock = ch("m3u:2", "Peacock 1", "US");
+  const channels = [sky, peacock];
+  const later = { ...GAME, id: "402", startMs: NOW + 9 * 86400000 };
+  const off = { ...GAME, id: "403", state: "OFF" };
+  const other = { ...GAME, id: "404", away: null, home: null, broadcasts: [] };
+  const events = [GAME, later, off, other];
+  // Nothing picked: the matcher's answer is left alone.
+  const plain = new Map([["401", [match(peacock, 90)]]]);
+  assert.equal(applyPicks(plain, events, channels, "s", {}), plain);
+  assert.deepEqual(
+    plain.get("401").map((m) => m.channel.id),
+    ["m3u:2"]
+  );
+  assert.equal(picksSignature({}), "");
+  // A team pick: first for this game, and for the team's game next week too,
+  // which the matcher didn't look at yet; never for a game that's off.
+  const settings = pickChange(
+    {},
+    GAME,
+    pickKey("s", sky),
+    sky.id,
+    { forTeam: GAME.away.team },
+    NOW
+  );
+  const matches = new Map([["401", [match(peacock, 90)]]]);
+  applyPicks(matches, events, channels, "s", settings, "en");
+  assert.deepEqual(
+    matches.get("401").map((m) => m.channel.id),
+    ["m3u:1", "m3u:2"]
+  );
+  assert.equal(matches.get("401")[0].picked, true);
+  assert.deepEqual(
+    matches.get("402").map((m) => [m.channel.id, m.score]),
+    [["m3u:1", 150]]
+  );
+  assert.equal(matches.has("403"), false);
+  assert.equal(matches.has("404"), false);
+  // The matcher's cache sees a new pick.
+  assert.notEqual(picksSignature(settings), picksSignature({ ...settings, eventChannels: {} }));
+  // "Not this channel" keeps it out, even as a team pick.
+  const blocked = { ...settings, blocked: ["402|m3u:1"] };
+  const again = applyPicks(new Map(), [later], channels, "s", blocked, "en");
+  assert.equal((again.get("402") || []).length, 0);
 });
 
 test("the channel picker finds names from two letters", () => {
