@@ -8,6 +8,7 @@ import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../
 /* global __NUVIO_APP_VERSION__ */
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
+import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js"; // Live TV (fork)
 
 export function createPlayerScreenMethods01() {
   const {
@@ -343,6 +344,7 @@ export function createPlayerScreenMethods01() {
         };
         PlayerController.video?.addEventListener("ended", this.endedHandler);
         this.setControlsVisible(true, { focus: true });
+        this.sportsOverlay = attachSportsOverlay(this); // Live TV (fork)
       } else {
         this.loadingVisible = false;
         this.updateLoadingVisibility();

@@ -4,3 +4,4 @@
 import "./replays/sportsReplaysExtension.js";
 import "./tables/sportsTables.js";
 import "./gametabs/gameTabs.js";
+import "./overlay/sportsOverlayExtension.js";

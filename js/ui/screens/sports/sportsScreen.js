@@ -60,6 +60,7 @@ import {
   SPORTS_VIDEO_RECTS as VIDEO_SLOTS
 } from "../../../livetv/sports/sportsVideoWindow.js";
 import "./sportsExtensionList.js";
+import { SportsWatchLaunch } from "../../../livetv/sports/sportsWatch.js";
 import { groupCopies } from "../../../livetv/sports/sportsMatcher.js";
 import {
   SPORTS,
@@ -201,6 +202,9 @@ export const SportsScreen = {
       this.container.addEventListener("click", this.clickBound);
     }
     this.returnParams = params;
+    // "Open full game page" from the player's game panel or Multiview: that
+    // game, once it's loaded.
+    this.openOnLoad = SportsWatchLaunch.takeOpenGame() || params?.openEventId || "";
     this.playingEventId = back ? memory.playingEventId || "" : "";
     this.pendingWatch = null;
     video.attach();
@@ -527,6 +531,16 @@ export const SportsScreen = {
       if (this.zone !== "top" && this.zone !== "dialog" && this.zone !== "sidebar")
         this.zone = "page";
     } else if (this.view === "hub") {
+      if (this.openOnLoad) {
+        const wanted = (this.allEvents || []).find((e) => e.id === this.openOnLoad);
+        if (wanted) {
+          this.openOnLoad = "";
+          this.firstFocusDone = true;
+          this.focusedId = wanted.id;
+          this.openGame(wanted);
+          return;
+        }
+      }
       if (!this.firstFocusDone && this.games.length) {
         // Android opens on the first game (the first one on now).
         this.firstFocusDone = true;
@@ -624,6 +638,9 @@ export const SportsScreen = {
       closeDialog: () => screen.closeDialog(),
       notice: (text) => screen.notice(text),
       gameEvent: () => (screen.view === "game" ? screen.gameEvent() : null),
+      // What the video window is playing: { channel, eventId } or null.
+      playing: () =>
+        video.current() ? { channel: video.current(), eventId: screen.playingEventId || "" } : null,
       isLeaving: () => Boolean(screen.destroyed)
     };
   },

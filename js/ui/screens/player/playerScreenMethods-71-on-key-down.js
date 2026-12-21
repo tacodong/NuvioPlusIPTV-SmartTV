@@ -11,6 +11,7 @@ export function createPlayerScreenMethods71() {
       if (this.episodeOptionsDialogVisible) {
         return;
       }
+      if (this.sportsOverlay?.onKeyDown(event)) return; // Live TV (fork)
       const keyCode = Number(event?.keyCode || 0);
       const isBackKey = isBackEvent(event);
       if (this.subtitleSyncPanelVisible) {
