@@ -150,7 +150,7 @@ const NOTICE_MS = 3000;
 export const SportsScreen = {
   container: null,
 
-  async mount(params = {}, _context = {}) {
+  async mount(params = {}, context = {}) {
     this.container = document.getElementById("sports");
     ScreenUtils.show(this.container);
     this.destroyed = false;
@@ -205,7 +205,11 @@ export const SportsScreen = {
       this.clickBound = (event) => this.handleClick(event);
       this.container.addEventListener("click", this.clickBound);
     }
-    this.returnParams = params;
+    // Back from full screen: what played in the window plays there again.
+    this.returnParams =
+      params?.sportsVideoReturn || context?.previousRoute !== "player"
+        ? params
+        : { ...params, sportsVideoReturn: video.returnToken() };
     // "Open full game page" from the player's game panel or Multiview: that
     // game, once it's loaded.
     this.openOnLoad = SportsWatchLaunch.takeOpenGame() || params?.openEventId || "";
@@ -285,6 +289,8 @@ export const SportsScreen = {
     }
     if (SportsRepository.playlist()) {
       this.playlistState = "ready";
+      this.render();
+      this.restoreVideo();
       await SportsRepository.loadPlaylist().catch(() => null);
       this.scheduleRender();
       return;
@@ -1402,11 +1408,17 @@ export const SportsScreen = {
     SportsExtensions.channelInfo.forEach((def) => {
       if (!summary && def.summary) summary = ask(() => def.summary(ev, this.host), null);
     });
-    return `
-      <div class="sports-watch-head">
+    // Three buttons fit beside the heading; more go on their own row.
+    const head =
+      buttons.length > 3
+        ? `<div class="sports-watch-head"><span class="sports-watch-title">YOUR CHANNELS</span></div>
+      <div class="sports-watch-head is-buttons"><span class="sports-watch-buttons">${pills}</span></div>`
+        : `<div class="sports-watch-head">
         <span class="sports-watch-title">YOUR CHANNELS</span>
         <span class="sports-watch-buttons">${pills}</span>
-      </div>
+      </div>`;
+    return `
+      ${head}
       ${summary ? `<div class="sports-check-summary tone-${escapeAttribute(summary.tone || "dim")}"><span class="sports-check-dot"></span>${escapeHtml(summary.text)}</div>` : ""}
       <div class="sports-channels-viewport">${this.renderChannelCards(ev)}</div>
     `;

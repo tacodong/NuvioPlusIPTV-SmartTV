@@ -2119,3 +2119,14 @@
 .sports-game-page > .sports-game-body {
   position: relative;
 }
+
+/* YOUR CHANNELS with more buttons than fit beside it: a row of their own. */
+.sports-watch-head.is-buttons .sports-watch-buttons {
+  -webkit-box-pack: start;
+  -webkit-justify-content: flex-start;
+  justify-content: flex-start;
+}
+
+.sports-watch-head.is-buttons .sports-pill {
+  margin: 0 12px 0 0;
+}

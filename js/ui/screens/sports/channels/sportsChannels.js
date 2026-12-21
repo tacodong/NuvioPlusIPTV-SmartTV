@@ -427,7 +427,7 @@ registerSports("channelInfo", {
     if (v.matches.length && (choice || codes.size > 1)) {
       buttons.push({
         key: "region",
-        label: `🌐 ${regionShortName(choice)}  ▾`,
+        label: `🌐 ${regionShortName(choice)}`,
         press: () =>
           h.openDialog(REGION_DIALOG, {
             codes: v.regionCodes,

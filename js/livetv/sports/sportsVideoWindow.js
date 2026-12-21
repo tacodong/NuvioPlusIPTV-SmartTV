@@ -287,6 +287,12 @@ export const SportsVideoWindow = {
     this.stop();
     return Router.navigate("player", params);
   },
+  // The token for the way back from full screen, when one is waiting. The
+  // router's history return brings Sports back with its old params, so the
+  // screen asks for it when it comes back from the player.
+  returnToken() {
+    return pending ? pending.token : 0;
+  },
   restore(params, target = rect) {
     if (!pending || pending.token !== params?.sportsVideoReturn || channel) return false;
     const request = pending;

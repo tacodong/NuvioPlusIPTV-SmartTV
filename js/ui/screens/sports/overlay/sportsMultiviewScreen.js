@@ -432,7 +432,7 @@ export const SportsMultiviewScreen = {
       .map((item, i) => {
         const focused = this.zone === "bar" && this.barIndex === i;
         if (item.id === "layout")
-          return `<span class="sports-ov-chip sports-mv-layoutbtn${focused ? " focused" : ""}">${layoutIcon(this.layout)}${escapeHtml(item.label)} ▾</span><span class="sports-mv-divider"></span>`;
+          return `<span class="sports-ov-chip sports-mv-layoutbtn${focused ? " focused" : ""}">${layoutIcon(this.layout)}${escapeHtml(item.label)}</span><span class="sports-mv-divider"></span>`;
         return chip(item.label, { focused, disabled: item.disabled, zone: "mv-bar", pos: i });
       })
       .join("");
