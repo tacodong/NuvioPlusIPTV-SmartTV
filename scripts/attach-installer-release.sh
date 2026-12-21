@@ -6,7 +6,7 @@
 set -euo pipefail
 
 tag="${1:?release tag required}"
-repo="${GITHUB_REPOSITORY:-NuvioMedia/NuvioTVSmart}"
+repo="${GITHUB_REPOSITORY:-tacodong/NuvioPlusIPTV-SmartTV}"
 installer_repo="${INSTALLER_REPO:-NuvioMedia/NuvioTVSmart-Installer}"
 prefix="NuvioTVSmart-Installer-"
 

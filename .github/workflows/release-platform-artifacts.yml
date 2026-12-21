@@ -83,7 +83,7 @@ jobs:
           TAG_NAME: ${{ needs.resolve-release-payload.outputs.tag }}
         run: |
           VERSION="${TAG_NAME#v}"
-          set -- space.nuvio.webos_*_all.ipk
+          set -- space.nuvioplusiptv.webos_*_all.ipk
           if [ ! -e "$1" ]; then
             echo "Expected webOS package was not created" >&2
             exit 1
@@ -209,7 +209,7 @@ jobs:
         env:
           TAG_NAME: ${{ needs.resolve-release-payload.outputs.tag }}
         run: |
-          set -- NuvioTV001_*.wgt
+          set -- NuvioIPTV1_*.wgt
           if [ ! -e "$1" ]; then
             echo "Expected Tizen package was not created" >&2
             exit 1

@@ -4,16 +4,19 @@ import { parseWebosPackage } from "./appUpdateService.js";
 import { hasHomebrewChannel, resolveHomebrewInstaller } from "./homebrewUpdateInstaller.js";
 
 const HASH = "ab".repeat(32);
-const update = { webosPackage: { url: "https://github.com/NuvioMedia/x.ipk", sha256: HASH } };
+const update = {
+  webosPackage: { url: "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/x.ipk", sha256: HASH }
+};
 const webos = { isWebOS: () => true };
-const appId = "space.nuvio.webos";
+const appId = "space.nuvioplusiptv.webos";
 const lunaWith = (request, subscribe) => ({ isAvailable: () => true, request, subscribe });
 const rooted = async () => ({ root: true });
 
 test("the package needs the exact asset, a checksum and an official URL", () => {
   const asset = {
     name: "NuvioTV-webOS-1.5.4.ipk",
-    browser_download_url: "https://github.com/NuvioMedia/NuvioWeb/releases/x.ipk",
+    browser_download_url:
+      "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/download/1.5.4/x.ipk",
     digest: `sha256:${HASH}`
   };
   const parse = (patch, tag = "v1.5.4") =>
