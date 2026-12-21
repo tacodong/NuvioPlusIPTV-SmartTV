@@ -380,6 +380,7 @@ export function createPlayerScreenMethods29() {
         }
       }
       syncHtmlSubtitleClearance(this);
+      this.sportsOverlay?.onControls(this.controlsVisible); // Live TV (fork)
     },
     focusPlayerRootForHiddenControls() {
       if (this.isExternalFrameMode() || this.controlsVisible || this.isDialogOpen()) {

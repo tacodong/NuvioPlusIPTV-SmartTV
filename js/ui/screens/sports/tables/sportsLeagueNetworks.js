@@ -1,0 +1,408 @@
+import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
+import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
+import { hasWord, leagueOf, norm, SPORTS } from "../../../../livetv/sports/sportsCatalog.js";
+import { isBanner, networkKey, preferenceRank } from "../../../../livetv/sports/sportsMatcher.js";
+import { channelLogo, formatTime, WEEKDAYS } from "../sportsParts.js";
+import { registerSports } from "../sportsExtensions.js";
+
+const ZONE = "page:leagueNetworks";
+const antenna =
+  "M12 2a10 10 0 0 0-10 10h2a8 8 0 0 1 16 0h2A10 10 0 0 0 12 2zm0 4a6 6 0 0 0-6 6h2a4 4 0 1 1 8 0h2a6 6 0 0 0-6-6zm0 4a2 2 0 0 0-1 3.73V17l-4 4 1.4 1.4 3.6-3.6 3.6 3.6L17 21l-4-4v-3.27A2 2 0 0 0 12 10z";
+const networks = [
+  [
+    "nfl",
+    "football/nfl",
+    "NFL Network",
+    "NFL",
+    "#1c4f9c",
+    ["nfl network"],
+    ["redzone", "red zone"]
+  ],
+  ["redzone", "football/nfl", "NFL RedZone", "RZ", "#a8322d", ["redzone", "red zone"]],
+  ["nbatv", "basketball/nba", "NBA TV", "NBA", "#8a3b1f", ["nba tv"], ["canada"]],
+  ["nbatvca", "basketball/nba", "NBA TV Canada", "NBA", "#5a3a8f", ["nba tv canada"]],
+  ["mlb", "baseball/mlb", "MLB Network", "MLB", "#1d6b5a", ["mlb network"], ["strike zone"]],
+  ["strikezone", "baseball/mlb", "MLB Strike Zone", "SZ", "#4b5870", ["strike zone"]],
+  ["nhl", "hockey/nhl", "NHL Network", "NHL", "#2f5d8a", ["nhl network"]],
+  ["golf", "golf/pga", "Golf Channel", "GC", "#2e7d4f", ["golf channel"]],
+  ["tennis", "tennis/atp", "Tennis Channel", "TC", "#7a8a22", ["tennis channel"]],
+  ["laliga", "soccer/esp.1", "LaLiga TV", "LL", "#b5372e", ["laliga tv", "la liga tv"]],
+  ["ligue1", "soccer/fra.1", "Ligue 1+", "L1", "#2a3f8f", ["ligue 1 plus"]]
+].map(([id, league, name, mark, color, words, not = []]) => ({
+  id,
+  league,
+  name,
+  mark,
+  color,
+  words,
+  not
+}));
+const archives = ["replay", "replays", "24 7", "classic", "vault", "encore", "highlights"];
+const regions = {
+  US: ["us", "usa", "united states"],
+  UK: ["uk", "gb", "united kingdom"],
+  CA: ["ca", "can", "canada"],
+  AU: ["au", "australia"],
+  IE: ["ie", "ireland"],
+  OTHER: ["other"]
+};
+const choices = ["leagueNetworkChannels", "networkChannels", "leagueChannels"];
+const idsFor = (net) => [net.id, networkKey(net.name), net.league];
+const channelId = (ch) => ch.id;
+const quality = (ch) => {
+  const name = norm(ch.name);
+  if (/\b(4k|uhd)\b/.test(name)) return 4;
+  if (/\b(fhd|1080p?)\b/.test(name)) return 3;
+  return /\b(sd|480|576)\b/.test(name) ? 1 : 2;
+};
+
+function find(channels) {
+  const out = new Map();
+  channels.forEach((ch) => {
+    if (isBanner(ch.name)) return;
+    const name = networkKey(ch.name);
+    if (archives.some((word) => hasWord(name, word))) return;
+    networks.forEach((net) => {
+      if (
+        !net.words.some((word) => hasWord(name, word)) ||
+        net.not.some((word) => hasWord(name, word))
+      )
+        return;
+      if (!out.has(net.id)) out.set(net.id, []);
+      out.get(net.id).push(ch);
+    });
+  });
+  return out;
+}
+
+function tiles(host, state) {
+  const channels = host.repo.playlist()?.channels || EMPTY;
+  if (state.channels !== channels) {
+    state.channels = channels;
+    state.found = find(channels);
+    state.byId = new Map(channels.map((ch) => [String(channelId(ch)), ch]));
+  }
+  const settings = host.settings();
+  const region = regions[settings.channelRegion] || [];
+  const rank = preferenceRank(settings);
+  return networks.map((net) => {
+    const matches = state.found.get(net.id) || EMPTY;
+    const scoped = region.length
+      ? matches.filter((ch) =>
+          region.some((word) => hasWord(norm(`${ch.group || ""} ${ch.name}`), word))
+        )
+      : EMPTY;
+    const sorted = (scoped.length ? scoped : matches)
+      .slice()
+      .sort((a, b) => rank(b) - rank(a) || quality(b) - quality(a));
+    const ids = idsFor(net);
+    const saved = choices.map((key, i) => settings[key]?.[ids[i]]);
+    const picked = state.byId.get(String(saved[0])) || state.byId.get(String(saved[1]));
+    const lead = picked || sorted[0];
+    return { net, lead, saved, others: sorted.filter((ch) => ch !== lead) };
+  });
+}
+const EMPTY = [];
+
+function guideLine(channel, now) {
+  const guide = LiveTvGuide.programmesFor(channel) || EMPTY;
+  const on = guide.find((p) => p.start <= now && p.end > now);
+  if (on) return [on.title, true];
+  const next = guide.find((p) => p.start > now);
+  if (!next) return ["No guide info", false];
+  const date = new Date(next.start);
+  const day =
+    date.toDateString() === new Date(now).toDateString() ? "" : `${WEEKDAYS[date.getDay()]} `;
+  return [`Next: ${day}${formatTime(next.start)}`, false];
+}
+
+function render(host, state) {
+  const bySport = new Map();
+  const now = host.now();
+  const all = tiles(host, state);
+  all.forEach((tile) => {
+    const sport = leagueOf(tile.net.league)?.sport || (tile.net.id === "golf" ? "GOLF" : "TENNIS");
+    if (!bySport.has(sport)) bySport.set(sport, []);
+    bySport.get(sport).push(tile);
+  });
+  const guides = all.map((tile) => tile.lead).filter(Boolean);
+  const guideKey = `${Math.floor(now / 300000)}:${guides.map(channelId).join(",")}`;
+  if (guideKey !== state.guideKey) {
+    state.guideKey = guideKey;
+    LiveTvGuide.request(guides);
+  }
+  state.cards = [];
+  let row = -1;
+  const sections = Array.from(bySport, ([sport, group]) => {
+    const sorted = group.filter((t) => t.lead).concat(group.filter((t) => !t.lead));
+    const combined = sorted.length > 1 && sorted.every((t) => !t.lead);
+    const cards = combined ? [{ ...sorted[0], group: sorted }] : sorted;
+    row += 1;
+    return `<h3 class="sports-tables-group">${escapeHtml(SPORTS[sport]?.label || sport)}</h3><div class="sports-networks-row">${cards
+      .map((tile, col) => {
+        const { net, lead, others } = tile;
+        const pos = state.cards.push({ ...tile, row, col }) - 1;
+        const [line, live] = lead
+          ? guideLine(lead, now)
+          : ["Not found. OK to choose a channel", false];
+        const title = tile.group ? tile.group.map((t) => t.net.name).join(" · ") : net.name;
+        return `<div tabindex="-1" class="sports-networks-card focusable${combined ? " is-combined" : ""}" data-zone="${ZONE}" data-pos="${pos}">
+        <div class="sports-networks-logo" style="background:${net.color}">${lead?.logo ? channelLogo(lead) : escapeHtml(net.mark)}</div>
+        <div class="sports-networks-text"><strong>${escapeHtml(title)}${others.length ? ` <small>+${others.length}</small>` : ""}</strong>
+        <span class="${live ? "is-up" : ""}">${escapeHtml(line)}</span>${lead ? `<span>${escapeHtml(lead.name)}</span>` : ""}</div></div>`;
+      })
+      .join("")}</div>`;
+  }).join("");
+  return `<section class="sports-tables-page sports-networks"><div class="sports-tables-msg">Each league's own channel, found in your playlists by name.</div>
+    <div class="sports-tables-rows sports-networks-list">${sections}</div>
+    <footer class="sports-tables-hint">OK: watch · Hold OK: other copies, pick a channel</footer></section>`;
+}
+
+function mark(host, state, index) {
+  const viewport = state.root?.querySelector(".sports-networks-list");
+  const el = viewport?.querySelector(`[data-pos="${index}"]`);
+  if (!el) return;
+  state.index = index;
+  host.mark(el);
+  if (el.offsetTop - 5 < viewport.scrollTop) viewport.scrollTop = el.offsetTop - 5;
+  if (el.offsetTop + el.offsetHeight + 5 > viewport.scrollTop + viewport.clientHeight)
+    viewport.scrollTop = el.offsetTop + el.offsetHeight + 5 - viewport.clientHeight;
+}
+
+function save(host, tile, field, channel) {
+  const key = choices[field];
+  const id = idsFor(tile.net)[field];
+  const values = { ...host.settings()[key] };
+  if (channel) values[id] = channelId(channel);
+  else delete values[id];
+  host.repo.updateSettings({ [key]: values });
+  host.closeDialog();
+  host.notice(
+    channel ? `Saved: ${tile.net.name} uses ${channel.name}` : `${tile.net.name} is automatic again`
+  );
+}
+
+function renderMenu(host, state) {
+  const { tile, mode = "menu", field = 0 } = state.args;
+  const { net, lead, others } = tile;
+  let title = net.name;
+  let sub = lead ? [lead.name, lead.group].filter(Boolean).join(" · ") : "";
+  let items = [];
+  if (mode === "choose") {
+    title = "Choose a channel for…";
+    items = tile.group.map((t) => ({
+      label: t.net.name,
+      run: () => switchMenu(host, state, { tile: t, mode: "pick" })
+    }));
+  } else if (mode === "pick" || mode === "copies") {
+    title =
+      mode === "copies"
+        ? `Other copies of ${net.name}`
+        : `Pick the channel for ${field === 2 ? leagueOf(net.league)?.name || net.name : net.name}`;
+    sub =
+      mode === "copies"
+        ? "OK uses that copy."
+        : "Select Search channels to filter by name or group.";
+    const all = host.repo.playlist()?.channels || EMPTY;
+    const terms = norm(state.query || "")
+      .split(" ")
+      .filter(Boolean);
+    const selected =
+      mode === "copies"
+        ? [lead].concat(others)
+        : all.filter(
+            (ch) =>
+              !isBanner(ch.name) &&
+              terms.every((term) => norm(`${ch.name} ${ch.group || ""}`).indexOf(term) >= 0)
+          );
+    items = selected.map((ch) => ({
+      label: ch.name,
+      detail: ch === lead ? "In use" : ch.group,
+      run: () => save(host, tile, field, ch)
+    }));
+    if (mode === "pick")
+      items.unshift({
+        label: state.query ? `Search: ${state.query}` : "Search channels…",
+        run: () => startSearch(host, state)
+      });
+  } else {
+    if (lead)
+      items.push({
+        label: "Watch full screen",
+        run: () => {
+          host.closeDialog();
+          host.play(lead);
+        }
+      });
+    if (others.length)
+      items.push({
+        label: "Other copies…",
+        detail: String(others.length),
+        run: () => switchMenu(host, state, { mode: "copies" })
+      });
+    items.push({
+      label: "Pick a different channel…",
+      run: () => switchMenu(host, state, { mode: "pick", field: 0 })
+    });
+    items.push({
+      label: "Use a channel for matching broadcasts…",
+      run: () => switchMenu(host, state, { mode: "pick", field: 1 })
+    });
+    items.push({
+      label: `Use a channel for ${leagueOf(net.league)?.name || net.name} games…`,
+      run: () => switchMenu(host, state, { mode: "pick", field: 2 })
+    });
+    tile.saved.forEach((id, i) => {
+      if (id != null)
+        items.push({
+          label: ["Reset to automatic", "Reset matching broadcasts", "Reset league channel"][i],
+          run: () => save(host, tile, i, null)
+        });
+    });
+  }
+  state.items = items;
+  state.index = Math.max(0, Math.min(items.length - 1, state.index));
+  // Window long playlists independently of the screen's asynchronous redraws.
+  const start = Math.max(0, Math.min(items.length - 7, state.index - 3));
+  return `<div class="sports-dialog-title">${escapeHtml(title)}</div>${sub ? `<div class="sports-dialog-sub">${escapeHtml(sub)}</div>` : ""}
+    ${state.editing ? `<input class="sports-networks-search" aria-label="Search channels" value="${escapeAttribute(state.query || "")}">` : ""}
+    <div class="sports-networks-menu">${items
+      .slice(start, start + 7)
+      .map(
+        (item, i) =>
+          `<div tabindex="-1" class="sports-dialog-row focusable" data-zone="dialog" data-pos="${start + i}"><span class="sports-dialog-name">${escapeHtml(item.label)}</span>${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ""}</div>`
+      )
+      .join(
+        ""
+      )}${!items.length || (mode === "pick" && items.length === 1) ? '<p class="sports-tables-msg">No channels found.</p>' : ""}</div>`;
+}
+
+function switchMenu(host, state, change) {
+  state.args = { ...state.args, ...change };
+  state.index = 0;
+  state.query = "";
+  state.editing = false;
+  host.render();
+}
+
+function startSearch(host, state) {
+  state.editing = true;
+  host.render();
+}
+
+const menu = {
+  render: renderMenu,
+  focus(host, state, root) {
+    const input = root.querySelector("input");
+    if (input) {
+      input.oninput = () => {
+        state.query = input.value;
+      };
+      input.onkeydown = (event) => {
+        event.stopPropagation();
+        if (event.keyCode === 13 || event.keyCode === 40 || event.keyCode === 27) {
+          event.preventDefault();
+          state.editing = false;
+          state.index = event.keyCode === 27 ? 0 : 1;
+          host.render();
+        }
+      };
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    } else host.mark(root.querySelector(`[data-pos="${state.index}"]`));
+  },
+  onKey(host, code, state) {
+    if (code === 13) state.items[state.index]?.run();
+    else if (code === 38 || code === 40) {
+      state.index = Math.max(
+        0,
+        Math.min(state.items.length - 1, state.index + (code === 38 ? -1 : 1))
+      );
+      host.render();
+    }
+    return true;
+  },
+  onClick(host, el, state) {
+    state.items[Number(el.dataset.pos)]?.run();
+  }
+};
+
+function activate(host, tile, hold) {
+  if (!tile) return;
+  if (tile.group) host.openDialog(menu, { tile, mode: "choose" });
+  else if (!tile.lead) host.openDialog(menu, { tile, mode: "pick" });
+  else if (hold) host.openDialog(menu, { tile });
+  else host.play(tile.lead);
+}
+
+function cancelHold(state) {
+  clearTimeout(state.hold);
+  state.hold = null;
+}
+
+registerSports("pages", {
+  id: "leagueNetworks",
+  label: "League Networks",
+  icon: antenna,
+  order: 40,
+  zone: ZONE,
+  enter(host, state) {
+    cancelHold(state);
+    state.index = state.index || 0;
+  },
+  render,
+  focus(host, state, root) {
+    state.root = root;
+    mark(host, state, Math.min(state.index, state.cards.length - 1));
+  },
+  onBack(host, state) {
+    cancelHold(state);
+    return false;
+  },
+  onKey(host, code, state, event) {
+    const tile = state.cards[state.index];
+    if (!tile) return false;
+    if (code === 13) {
+      if (!event?.repeat && !state.hold) {
+        const pos = state.index;
+        state.hold = setTimeout(() => {
+          state.hold = null;
+          if (
+            !host.isLeaving() &&
+            state.root?.isConnected &&
+            state.root.querySelector(`[data-pos="${pos}"].focused`)
+          )
+            activate(host, state.cards[pos], true);
+        }, 550);
+      }
+      return true;
+    }
+    cancelHold(state);
+    const vertical = code === 38 || code === 40;
+    if (vertical) {
+      const row = tile.row + (code === 38 ? -1 : 1);
+      if (row < 0) return host.toTopBar();
+      const adjacent = state.cards.filter((card) => card.row === row);
+      if (adjacent.length)
+        mark(host, state, state.cards.indexOf(adjacent[Math.min(tile.col, adjacent.length - 1)]));
+      return true;
+    }
+    if (code === 37 || code === 39) {
+      const next = state.index + (code === 37 ? -1 : 1);
+      if (state.cards[next]?.row === tile.row) mark(host, state, next);
+      return true;
+    }
+    return false;
+  },
+  onKeyUp(host, code, state) {
+    if (code !== 13 || !state.hold) return false;
+    cancelHold(state);
+    activate(host, state.cards[state.index], false);
+    return true;
+  },
+  onClick(host, el, state) {
+    cancelHold(state);
+    mark(host, state, Number(el.dataset.pos));
+    activate(host, state.cards[state.index], false);
+  }
+});

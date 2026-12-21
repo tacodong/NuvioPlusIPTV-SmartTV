@@ -13,6 +13,8 @@ export function createPlayerScreenMethods73() {
       }
     },
     cleanup() {
+      this.sportsOverlay?.detach(); // Live TV (fork)
+      this.sportsOverlay = null; // Live TV (fork)
       this.closeStreamInfo({ restore: false });
       this.stopPlayerStatsHud?.();
       this.stopTrackingBeforeTeardown();
