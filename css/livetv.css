@@ -1,0 +1,84 @@
+/* Live TV (Nuvio + IPTV). Kept out of the shared stylesheets so upstream
+   merges stay clean. */
+
+.livetv-probe-shell {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 48px 64px 48px 160px;
+  color: #f4f4f6;
+  background: #0e0f12;
+  font-size: 22px;
+}
+
+.livetv-probe-header h1 {
+  margin: 0 0 8px;
+  font-size: 40px;
+}
+
+.livetv-probe-header p {
+  margin: 0 0 6px;
+  color: #a9abb3;
+  font-size: 18px;
+  word-break: break-all;
+}
+
+.livetv-probe-body {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  margin-top: 24px;
+  height: 760px;
+}
+
+.livetv-probe-actions {
+  width: 440px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 32px;
+}
+
+.livetv-probe-action {
+  display: block;
+  width: 100%;
+  margin: 0 0 12px;
+  padding: 14px 20px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #1c1e24;
+  color: #f4f4f6;
+  font-size: 22px;
+  text-align: left;
+}
+
+.livetv-probe-action.focused {
+  border-color: #f4f4f6;
+  background: #2c2f38;
+}
+
+.livetv-probe-results {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  overflow: hidden;
+  font-family: monospace;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.livetv-probe-line {
+  margin-bottom: 6px;
+  word-break: break-all;
+}
+
+.livetv-probe-line.is-ok strong {
+  color: #6fdc8c;
+}
+
+.livetv-probe-line.is-fail strong {
+  color: #ff7a7a;
+}
+
+.livetv-probe-stamp,
+.livetv-probe-empty {
+  color: #a9abb3;
+}

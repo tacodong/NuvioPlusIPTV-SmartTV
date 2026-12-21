@@ -4,6 +4,8 @@ favicon.svg
 
 nuvio.env.js
 local.properties
+# Live TV probe settings with provider logins (docs/iptv/probe.md)
+assets/livetv-probe.local.json
 local.example.properties
 node_modules/
 tests/

@@ -52,6 +52,17 @@ export const ROOT_SIDEBAR_ITEMS = [
       '<path fill-rule="evenodd" d="M8 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1ZM5 9v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9H5Z"/>'
   },
   {
+    // Nuvio + IPTV: Live TV (the phase-1 test screen for now).
+    action: "gotoLiveTv",
+    route: "liveTvProbe",
+    labelKey: "nav_live_tv",
+    label: "Live TV",
+    iconType: "svg",
+    viewBox: "0 0 24 24",
+    iconMarkup:
+      '<path d="M8.3 2.3a1 1 0 0 1 1.4 0L12 4.6l2.3-2.3a1 1 0 1 1 1.4 1.4L14.4 5H19a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4.6L8.3 3.7a1 1 0 0 1 0-1.4ZM5 7a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H5Z"/>'
+  },
+  {
     action: "gotoSettings",
     route: "settings",
     labelKey: "sidebar.settings",
