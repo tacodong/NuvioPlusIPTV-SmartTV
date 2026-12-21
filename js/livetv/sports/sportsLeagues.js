@@ -1,8 +1,7 @@
 // Sports (Nuvio + IPTV): every league the Sports page knows, ported from the
 // Android app (SportsCatalog.kt). ESPN's free scoreboard feed covers them
-// (scores, logos, team colours and US networks; no key). The leagues the
-// Android app reads from other feeds (HockeyTech, MiLB, the cricket panel)
-// and the sports it finds only in your guide (darts, snooker…) aren't here yet.
+// (scores, logos, team colours and US networks; no key). Other public feeds
+// and programme-guide leagues are marked explicitly; HockeyTech is not included.
 //
 // The list below is generated from SportsCatalog.kt: keep it in the same order.
 
@@ -589,6 +588,17 @@ export const LEAGUES = [
     regions: ["US"],
     minutes: 220,
     color: "#0a2240"
+  },
+  {
+    id: "cricket/panel",
+    sport: "CRICKET",
+    name: "International Cricket",
+    short: "INTL",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["Test Match", "ODI", "One Day International", "T20 International", "The Ashes"],
+    minutes: 480,
+    color: "#0e5a3a",
+    feed: "cricket"
   },
   {
     id: "australian-football/afl",
@@ -2003,6 +2013,50 @@ export const LEAGUES = [
     color: "#0b5394"
   },
   {
+    id: "milb/11",
+    sport: "BASEBALL",
+    name: "Triple-A",
+    short: "AAA",
+    regions: [],
+    guideWords: ["Triple-A", "MiLB", "Minor League Baseball"],
+    minutes: 170,
+    color: "#0a2240",
+    feed: "milb"
+  },
+  {
+    id: "milb/12",
+    sport: "BASEBALL",
+    name: "Double-A",
+    short: "AA",
+    regions: [],
+    guideWords: ["Double-A", "MiLB"],
+    minutes: 170,
+    color: "#0a2240",
+    feed: "milb"
+  },
+  {
+    id: "milb/13",
+    sport: "BASEBALL",
+    name: "High-A",
+    short: "HIGH-A",
+    regions: [],
+    guideWords: ["High-A", "MiLB"],
+    minutes: 170,
+    color: "#0a2240",
+    feed: "milb"
+  },
+  {
+    id: "milb/14",
+    sport: "BASEBALL",
+    name: "Single-A",
+    short: "A",
+    regions: [],
+    guideWords: ["Single-A", "MiLB"],
+    minutes: 170,
+    color: "#0a2240",
+    feed: "milb"
+  },
+  {
     id: "mma/pfl",
     sport: "FIGHTING",
     name: "PFL",
@@ -2069,6 +2123,67 @@ export const LEAGUES = [
     color: "#d20a0a"
   },
   {
+    id: "guide/boxing",
+    sport: "FIGHTING",
+    name: "Boxing",
+    short: "BOXING",
+    regions: ["US", "UK", "IE", "CA", "AU", "OTHER"],
+    guideWords: ["Boxing"],
+    minutes: 420,
+    color: "#7a1f1f",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "boxing"
+  },
+  {
+    id: "guide/wwe",
+    sport: "WRESTLING",
+    name: "WWE",
+    short: "WWE",
+    regions: ["US", "UK", "IE", "CA", "AU", "OTHER"],
+    guideWords: [
+      "WWE",
+      "SmackDown",
+      "Monday Night Raw",
+      "WWE Raw",
+      "NXT",
+      "WrestleMania",
+      "Royal Rumble",
+      "SummerSlam",
+      "Survivor Series"
+    ],
+    minutes: 120,
+    color: "#1c1c1c",
+    kind: "EVENT",
+    guideOnly: true,
+    liveByDefault: true
+  },
+  {
+    id: "guide/aew",
+    sport: "WRESTLING",
+    name: "AEW",
+    short: "AEW",
+    regions: ["US", "UK", "IE", "CA", "AU", "OTHER"],
+    guideWords: ["AEW", "AEW Dynamite", "AEW Collision", "AEW Rampage", "All Elite Wrestling"],
+    minutes: 120,
+    color: "#8c6d1f",
+    kind: "EVENT",
+    guideOnly: true,
+    liveByDefault: true
+  },
+  {
+    id: "guide/wrestling",
+    sport: "WRESTLING",
+    name: "Wrestling",
+    short: "WRESTLING",
+    regions: ["US", "CA", "UK", "OTHER"],
+    guideWords: ["TNA Wrestling", "TNA iMPACT", "NJPW", "Wrestling"],
+    minutes: 180,
+    color: "#3a3a3a",
+    kind: "EVENT",
+    guideOnly: true
+  },
+  {
     id: "racing/f1",
     sport: "RACING",
     name: "Formula 1",
@@ -2100,6 +2215,19 @@ export const LEAGUES = [
     regions: ["US"],
     minutes: 180,
     color: "#1e1e1e"
+  },
+  {
+    id: "guide/motogp",
+    sport: "RACING",
+    name: "MotoGP",
+    short: "MOTOGP",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["MotoGP"],
+    minutes: 180,
+    color: "#231f20",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "motogp"
   },
   {
     id: "golf/pga",
@@ -2155,5 +2283,96 @@ export const LEAGUES = [
     regions: ["US", "UK", "IE", "CA", "AU", "OTHER"],
     minutes: 600,
     color: "#6a1b9a"
+  },
+  {
+    id: "guide/rugby-union",
+    sport: "RUGBY",
+    name: "Rugby Union",
+    short: "RUGBY",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["Rugby Union"],
+    minutes: 180,
+    color: "#0b4f2e",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "rugby-union"
+  },
+  {
+    id: "guide/rugby-league",
+    sport: "RUGBY",
+    name: "Rugby League",
+    short: "RL",
+    regions: ["UK", "AU", "OTHER"],
+    guideWords: ["Rugby League", "Super League", "NRL", "Challenge Cup", "State of Origin"],
+    minutes: 180,
+    color: "#1d3c8f",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "rugby-league"
+  },
+  {
+    id: "guide/cricket",
+    sport: "CRICKET",
+    name: "Cricket",
+    short: "CRICKET",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["Cricket", "Test Match", "The Ashes", "IPL", "T20", "The Hundred", "ODI"],
+    minutes: 180,
+    color: "#0e5a3a",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "cricket"
+  },
+  {
+    id: "guide/darts",
+    sport: "DARTS",
+    name: "Darts",
+    short: "DARTS",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["Darts"],
+    minutes: 180,
+    color: "#0f3d2e",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "darts"
+  },
+  {
+    id: "guide/snooker",
+    sport: "SNOOKER",
+    name: "Snooker",
+    short: "SNOOKER",
+    regions: ["UK", "IE", "OTHER"],
+    guideWords: ["Snooker"],
+    minutes: 180,
+    color: "#145a32",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "snooker"
+  },
+  {
+    id: "guide/horse-racing",
+    sport: "OTHER",
+    name: "Horse Racing",
+    short: "RACING",
+    regions: ["UK", "IE", "AU", "OTHER"],
+    guideWords: ["Horse Racing", "ITV Racing", "Racing TV", "Live Racing"],
+    minutes: 180,
+    color: "#5d4037",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "horse-racing"
+  },
+  {
+    id: "guide/cycling",
+    sport: "OTHER",
+    name: "Cycling",
+    short: "CYCLING",
+    regions: ["UK", "IE", "OTHER"],
+    guideWords: ["Cycling", "Tour de France", "Giro", "Vuelta"],
+    minutes: 180,
+    color: "#f2c200",
+    kind: "EVENT",
+    guideOnly: true,
+    fixtureSlug: "cycling"
   }
 ];

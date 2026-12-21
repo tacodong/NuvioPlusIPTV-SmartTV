@@ -46,8 +46,20 @@ export function homeFirst(sport) {
 
 const byId = new Map(LEAGUES.map((league) => [league.id, league]));
 
+let dynamic = [];
+let dynamicById = new Map();
+
+export function setScheduleLeagues(leagues) {
+  dynamic = leagues.filter((league) => !byId.has(league.id));
+  dynamicById = new Map(dynamic.map((league) => [league.id, league]));
+}
+
+export function allLeagues() {
+  return LEAGUES.concat(dynamic);
+}
+
 export function leagueOf(id) {
-  return byId.get(id) || null;
+  return byId.get(id) || dynamicById.get(id) || null;
 }
 
 export function sportOf(leagueId) {
@@ -113,7 +125,7 @@ export function isShown(league, settings = {}) {
 }
 
 export function shownLeagues(settings = {}) {
-  return LEAGUES.filter((league) => isShown(league, settings));
+  return allLeagues().filter((league) => isShown(league, settings));
 }
 
 // Leagues in the order the region cares about them.
@@ -144,7 +156,8 @@ export function orderedLeagues(settings = {}) {
     const index = first.indexOf(league.sport);
     return index < 0 ? 100 + SPORT_ORDER.indexOf(league.sport) : index;
   };
-  return LEAGUES.map((league, index) => ({ league, index }))
+  return allLeagues()
+    .map((league, index) => ({ league, index }))
     .sort((a, b) => rank(a.league) - rank(b.league) || a.index - b.index)
     .map((entry) => entry.league);
 }

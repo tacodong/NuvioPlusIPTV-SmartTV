@@ -7,15 +7,37 @@ import { LocalStore } from "../../core/storage/localStore.js";
 import { LiveTvSources } from "../data/liveTvSources.js";
 import { LiveTvRepository } from "../data/liveTvRepository.js";
 import { LiveTvGuide } from "../data/liveTvGuide.js";
-import { shownLeagues } from "./sportsCatalog.js";
+import { leagueOf, isShown, shownLeagues } from "./sportsCatalog.js";
 import { easternDayKey, fetchScoreboard, GameState } from "./sportsFeeds.js";
+import { fetchOtherScoreboard } from "./sportsOtherFeeds.js";
+import {
+  fixStale,
+  stalePre,
+  createScoreDelay,
+  daysToFetch,
+  readFeedDisk,
+  writeFeedDisk,
+  DISK_MAX_AGE,
+  DEFAULT_SCORE_DELAY_SECONDS,
+  SCORE_DELAY_CHOICES,
+  HOUR,
+  MINUTE
+} from "./sportsFeedPolicy.js";
+import { blendListings, guideEvents, guideTitleExcluded, listingAt } from "./sportsListings.js";
+import {
+  decorateSports,
+  getPublicJson,
+  refreshSupplement,
+  supplementEvents
+} from "./sportsSupplement.js";
+import { ADDON_SOURCE, findAddonMatches } from "./sportsAddonSource.js";
 import { candidateChannels, matchChannels } from "./sportsMatcher.js";
 
 const SETTINGS_KEY = "nuvioIptv.sportsSettings.v1";
-const HOUR = 3600000;
+export { SCORE_DELAY_CHOICES, scoreDelayLabel } from "./sportsFeedPolicy.js";
 export const DAYS_BACK = 7;
 export const DAYS_AHEAD = 7;
-const FULL_REFRESH_MS = 15 * 60 * 1000;
+const FULL_REFRESH_MS = 20 * MINUTE;
 const PARALLEL = 6;
 const GUIDE_CHECKS = 16;
 
@@ -23,12 +45,92 @@ let state = {
   days: new Map(), // ESPN day ("yyyyMMdd") -> { leagues: Map(league id -> events), loadedAt }
   loading: new Map(), // ESPN day -> promise
   errors: 0,
+  lastFull: new Map(),
+  liveJob: null,
   version: 0
 };
 let matchState = { key: "", matches: new Map(), at: 0 };
 const listeners = new Set();
+const delay = createScoreDelay();
+const publicSnapshots = new Map();
+const addonMatches = new Map();
+let diskLoaded = false,
+  diskTimer = null,
+  delayTimer = null;
+let guideMemo = { key: "", events: [] };
+let eventMemo = null;
+
+function restoredDisk() {
+  if (diskLoaded) return;
+  diskLoaded = true;
+  readFeedDisk().forEach((row) => {
+    const league = leagueOf(row.league);
+    if (
+      !league ||
+      row.events.some((e) => !e || e.leagueId !== row.league || !Number.isFinite(e.startMs))
+    )
+      return;
+    publicSnapshots.set(`${row.day}|${row.league}`, row);
+    const day = state.days.get(row.day) || { leagues: new Map(), loadedAt: 0, signature: "" };
+    day.leagues.set(
+      row.league,
+      row.events.filter((e) => !stalePre(e, Date.now()))
+    );
+    state.days.set(row.day, day);
+  });
+}
+
+function saveDay(day, league, events) {
+  const at = Date.now();
+  publicSnapshots.set(`${day}|${league}`, { day, league, events, at });
+  if (diskTimer) return;
+  diskTimer = setTimeout(() => {
+    diskTimer = null;
+    publicSnapshots.forEach((r, k) => {
+      if (at - r.at > DISK_MAX_AGE) publicSnapshots.delete(k);
+    });
+    const today = easternDayKey(at);
+    const rows = Array.from(publicSnapshots.values()).sort(
+      (a, b) => Number(b.day === today) - Number(a.day === today) || b.at - a.at
+    );
+    writeFeedDisk(rows);
+  }, 1000);
+}
+
+function fetchLeague(league, day, now) {
+  return league.id.indexOf("cricket/") === 0 || league.feed === "milb"
+    ? fetchOtherScoreboard(league, day, getPublicJson, now)
+    : fetchScoreboard(league, day, day);
+}
+function offsetsFor(offset, now) {
+  // The local day can straddle two ESPN dates. Use each Eastern date once.
+  const first = easternDayKey(dayStart(offset, now));
+  const last = easternDayKey(dayStart(offset + 1, now) - 1);
+  return first === last ? [first] : [first, last];
+}
+function publicEvents() {
+  const byId = new Map();
+  state.days.forEach((day, key) =>
+    day.leagues.forEach((list) =>
+      list.forEach((ev) => {
+        if (!byId.has(ev.id) || easternDayKey(ev.startMs) === key) byId.set(ev.id, ev);
+      })
+    )
+  );
+  return Array.from(byId.values());
+}
+function auxiliary(now, force) {
+  return refreshSupplement({ now, force, events: publicEvents(), runLimited, onChange: notify });
+}
+function scoreLeagues(settings) {
+  return shownLeagues(settings).filter((l) => !l.guideOnly && l.feed !== "tsdb");
+}
+function sameDateKey(now) {
+  return String(dayStart(0, now));
+}
 
 function notify() {
+  eventMemo = null;
   state.version += 1;
   listeners.forEach((listener) => {
     try {
@@ -37,11 +139,6 @@ function notify() {
       // A page that went away shouldn't stop the rest.
     }
   });
-}
-
-// ESPN's day for a day on this TV (its middle, so time zones line up).
-function dayKeyOf(offset) {
-  return easternDayKey(dayStart(offset) + 12 * HOUR);
 }
 
 export function dayStart(offset, now = Date.now()) {
@@ -70,118 +167,228 @@ async function runLimited(items, limit, task) {
 
 export const SportsRepository = {
   settings() {
-    const saved = LocalStore.get(SETTINGS_KEY, null);
-    return saved && typeof saved === "object" ? saved : {};
+    const saved = typeof localStorage === "undefined" ? null : LocalStore.get(SETTINGS_KEY, null);
+    return {
+      scoreDelaySeconds: DEFAULT_SCORE_DELAY_SECONDS,
+      ...(saved && typeof saved === "object" ? saved : {})
+    };
   },
 
   updateSettings(change) {
     const next = { ...this.settings(), ...change };
+    if (SCORE_DELAY_CHOICES.indexOf(Number(next.scoreDelaySeconds)) === -1)
+      next.scoreDelaySeconds = DEFAULT_SCORE_DELAY_SECONDS;
     LocalStore.set(SETTINGS_KEY, next);
     matchState.key = "";
+    guideMemo.key = "";
     notify();
     return next;
   },
 
   subscribe(listener) {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size && delayTimer) {
+        clearTimeout(delayTimer);
+        delayTimer = null;
+        eventMemo = null;
+      }
+    };
   },
 
   version() {
     return state.version;
   },
-
   isLoading() {
     return state.loading.size > 0;
   },
-
   dayLoaded(offset) {
-    return Boolean(state.days.get(dayKeyOf(offset))?.loadedAt);
+    const now = Date.now();
+    const sig = scoreLeagues(this.settings())
+      .map((l) => l.id)
+      .join("|");
+    return offsetsFor(offset, now).every(
+      (key) => state.days.get(key)?.signature === sig && state.days.get(key)?.loadedAt
+    );
   },
-
   failedAll() {
     return state.loading.size === 0 && state.errors > 0 && this.events().length === 0;
   },
 
-  // Every game known, each once (the latest answer wins).
-  events() {
-    const byId = new Map();
-    Array.from(state.days.keys())
-      .sort()
-      .forEach((key) =>
-        state.days.get(key).leagues.forEach((list) => list.forEach((ev) => byId.set(ev.id, ev)))
+  events(now = Date.now()) {
+    restoredDisk();
+    const settings = this.settings();
+    const data = this.playlist();
+    const source = this.source();
+    const dateKey = sameDateKey(now);
+    const guideKey = `${data?.sourceId || ""}|${data?.loadedAt || 0}|${guideVersion}|${dateKey}`;
+    const key = `${state.version}|${Math.floor(now / MINUTE)}|${guideKey}`;
+    if (eventMemo?.key === key && (eventMemo.next == null || now < eventMemo.next))
+      return eventMemo.events;
+    if (guideMemo.key !== guideKey) {
+      guideMemo = {
+        key: guideKey,
+        events:
+          data?.sourceId && data.sourceId === source?.id
+            ? guideEvents(
+                data.channels,
+                (ch) => LiveTvGuide.programmesFor(ch),
+                shownLeagues(settings),
+                settings,
+                dayStart(-1, now),
+                dayStart(2, now),
+                now
+              )
+            : []
+      };
+    }
+    const visible = (e) =>
+      e.leagueId === "guide/other" ||
+      (leagueOf(e.leagueId) && isShown(leagueOf(e.leagueId), settings));
+    const publicList = publicEvents().filter(visible);
+    const schedule = supplementEvents()
+      .filter(visible)
+      .filter((e) => !stalePre(e, now))
+      .map((e) => listingAt(e, now));
+    const guide = guideMemo.events.map((e) => listingAt(e, now));
+    const scored = [...publicList, ...schedule.filter((ev) => ev.home && ev.away)];
+    const named = schedule.filter((ev) => !ev.home || !ev.away);
+    const blended = blendListings(scored, named, guide, settings);
+    const unique = Array.from(new Map(blended.map((e) => [e.id, e])).values());
+    const active = decorateSports(
+      unique.map((e) => fixStale(e, now)),
+      settings,
+      now
+    );
+    const { events, nextChangeAt } = delay(active, Number(settings.scoreDelaySeconds) * 1000, now);
+    if (delayTimer) {
+      clearTimeout(delayTimer);
+      delayTimer = null;
+    }
+    if (listeners.size && nextChangeAt != null)
+      delayTimer = setTimeout(
+        () => {
+          delayTimer = null;
+          notify();
+        },
+        Math.max(1, nextChangeAt - Date.now())
       );
-    return Array.from(byId.values());
+    eventMemo = { key, events, next: nextChangeAt };
+    return events;
   },
 
-  // The shown leagues for these days (offsets from today), a request a league
-  // a day: ESPN turns down a range of days. Today goes first.
   loadDays(offsets, { force = false } = {}) {
-    const leagues = shownLeagues(this.settings());
-    const jobs = [];
-    offsets.forEach((offset) => {
-      const key = dayKeyOf(offset);
+    restoredDisk();
+    const now = Date.now();
+    const keys = new Set();
+    offsets.forEach((offset) => offsetsFor(offset, now).forEach((k) => keys.add(k)));
+    return Promise.all([this.loadKeys(Array.from(keys), { force, now }), auxiliary(now, force)]);
+  },
+
+  async loadKeys(keys, { force = false, now = Date.now(), allowed = null } = {}) {
+    const leagues = scoreLeagues(this.settings());
+    const signature = leagues.map((l) => l.id).join("|");
+    const jobs = [],
+      existing = [],
+      owned = [];
+    keys.forEach((key) => {
       if (state.loading.has(key)) {
-        jobs.push(state.loading.get(key));
+        existing.push(state.loading.get(key));
         return;
       }
-      const day = state.days.get(key);
-      if (!force && day?.loadedAt && Date.now() - day.loadedAt < FULL_REFRESH_MS) return;
-      const entry = day || { leagues: new Map(), loadedAt: 0 };
+      const entry = state.days.get(key) || { leagues: new Map(), loadedAt: 0, signature: "" };
+      if (!force && entry.signature === signature && now - entry.loadedAt < FULL_REFRESH_MS) return;
       state.days.set(key, entry);
-      const promise = runLimited(leagues, PARALLEL, async (league) => {
+      const needed = leagues.filter((league) => !allowed || allowed(key, league));
+      if (!needed.length && allowed) return;
+      owned.push({ key, entry, needed });
+      needed.forEach((league) => jobs.push({ key, entry, league }));
+    });
+    if (owned.length) {
+      // One pool for the entire day window; the current day is passed first.
+      const pending = runLimited(jobs, PARALLEL, async ({ key, entry, league }) => {
         try {
-          entry.leagues.set(league.id, await fetchScoreboard(league, key, key));
+          const fresh = await fetchLeague(league, key, now);
+          entry.leagues.set(league.id, fresh);
+          saveDay(key, league.id, fresh);
         } catch (_) {
           state.errors += 1;
         }
         notify();
-      }).then(() => {
-        const shown = new Set(leagues.map((league) => league.id));
-        Array.from(entry.leagues.keys()).forEach((id) => {
-          if (!shown.has(id)) entry.leagues.delete(id);
+      }).finally(() => {
+        owned.forEach(({ key, entry, needed }) => {
+          if (needed.length === leagues.length) {
+            entry.signature = signature;
+            entry.loadedAt = Date.now();
+          }
+          state.loading.delete(key);
         });
-        entry.loadedAt = Date.now();
-        state.loading.delete(key);
+        const oldest = easternDayKey(dayStart(-DAYS_BACK - 2, now));
+        state.days.forEach((_, k) => {
+          if (k < oldest && !state.loading.has(k)) state.days.delete(k);
+        });
         notify();
       });
-      state.loading.set(key, promise);
-      jobs.push(promise);
-    });
-    return Promise.all(jobs);
+      owned.forEach(({ key }) => state.loading.set(key, pending));
+      existing.push(pending);
+    }
+    await Promise.all(existing);
   },
 
-  // Yesterday, today and tomorrow, as Android loads them first.
   load({ force = false } = {}) {
     state.errors = 0;
     return this.loadDays([0, -1, 1], { force });
   },
 
-  // Today's scoreboard again for leagues with a game on or about to start.
-  async refreshLive(now = Date.now()) {
-    const key = easternDayKey(now);
-    const today = state.days.get(key);
-    if (!today || state.loading.has(key)) return;
-    const busy = [];
-    this.events().forEach((ev) => {
-      const soon =
-        ev.state === GameState.PRE && ev.startMs <= now + 15 * 60000 && ev.startMs > now - 6 * HOUR;
-      if ((ev.state === GameState.LIVE || soon) && busy.indexOf(ev.leagueId) === -1)
-        busy.push(ev.leagueId);
-    });
-    if (!busy.length) return;
-    const leagues = shownLeagues(this.settings()).filter(
-      (league) => busy.indexOf(league.id) !== -1
+  refreshLive(now = Date.now()) {
+    if (state.liveJob) return state.liveJob;
+    this.requestGuideSports(this.playlist());
+    const today = easternDayKey(now);
+    const d = (offset) => easternDayKey(now + offset * 24 * HOUR);
+    const all = [d(-1), today, d(1)];
+    const games = publicEvents();
+    const busyDays = new Map();
+    const busy = new Set(
+      games
+        .filter(
+          (e) =>
+            fixStale(e, now).state === GameState.LIVE ||
+            (e.state === GameState.PRE &&
+              e.startMs >= now - 15 * MINUTE &&
+              e.startMs <= now + 10 * MINUTE)
+        )
+        .map((e) => {
+          const keys = busyDays.get(e.leagueId) || new Set();
+          keys.add(easternDayKey(e.startMs));
+          busyDays.set(e.leagueId, keys);
+          return e.leagueId;
+        })
     );
-    await runLimited(leagues, PARALLEL, async (league) => {
-      try {
-        today.leagues.set(league.id, await fetchScoreboard(league, key, key));
-      } catch (_) {
-        // Keep the last scores; the next round tries again.
-      }
-    });
-    matchState.key = "";
-    notify();
+    const fullDays = new Set();
+    const isDue = (key, l) => {
+      const haveData = all.every((k) => state.days.get(k)?.leagues.has(l.id));
+      const fullAt =
+        state.lastFull.get(l.id) || Math.min(...all.map((k) => state.days.get(k)?.loadedAt || 0));
+      const isBusy = busy.has(l.id);
+      if (!isBusy && now - fullAt < FULL_REFRESH_MS) return false;
+      const days = daysToFetch(all, isBusy, haveData, fullAt, now);
+      if (days.length === all.length) fullDays.add(l.id);
+      return days.indexOf(key) !== -1 || Boolean(busyDays.get(l.id)?.has(key));
+    };
+    state.liveJob = Promise.all([
+      this.loadKeys([today, all[0], all[2]], { force: true, now, allowed: isDue }),
+      auxiliary(now, false)
+    ])
+      .then((result) => {
+        fullDays.forEach((id) => state.lastFull.set(id, now));
+        return result;
+      })
+      .finally(() => {
+        state.liveJob = null;
+        notify();
+      });
+    return state.liveJob;
   },
 
   // ---- your channels --------------------------------------------------------
@@ -199,25 +406,66 @@ export const SportsRepository = {
     const source = this.source();
     if (!source) return null;
     const data = await LiveTvRepository.load(source);
-    if (data) LiveTvGuide.attach(source, data);
+    if (data && this.source()?.id === source.id) {
+      LiveTvGuide.attach(source, data);
+      this.requestGuideSports(data);
+    }
+    guideMemo.key = "";
     matchState.key = "";
+    notify();
     return data;
+  },
+
+  requestGuideSports(data) {
+    if (LiveTvGuide.status()?.kind !== "xtream" || !data?.channels?.length) return;
+    // Xtream only exposes a per-channel short EPG. Warm the clearly sports
+    // channels in its existing bounded queue; never crawl an entire provider.
+    const seen = new Set();
+    const sports =
+      /\b(sports?|espn\d*|bein|dazn|tnt|tsn\d*|supersport|willow|eurosport|wwe|darts|snooker|rugby|cricket)\b/i;
+    const picks = data.channels.filter((ch) => {
+      if (ch.streamId == null || !sports.test(`${ch.name} ${ch.group || ""}`)) return false;
+      const base = String(ch.name)
+        .replace(/\b(fhd|uhd|hd|sd|4k|hevc|backup|vip)\b/gi, "")
+        .trim()
+        .toLowerCase();
+      if (seen.has(base)) return false;
+      seen.add(base);
+      return true;
+    });
+    LiveTvGuide.request(picks.slice(0, 48));
   },
 
   // Channels for every game in the search window, best first (kept until
   // the games, the playlist or the guide change).
   matches(now = Date.now()) {
     const data = this.playlist();
-    if (!data?.channels?.length) return new Map();
+    const settings = this.settings();
     const guide = LiveTvGuide.status();
-    const key = `${state.version}|${data.loadedAt}|${guide?.status || ""}|${guideVersion}`;
+    const key = `${state.version}|${data?.loadedAt}|${guide?.status || ""}|${guideVersion}`;
     if (matchState.key === key && now - matchState.at < 60000) return matchState.matches;
     const matches = matchChannels({
-      events: this.events(),
-      channels: data.channels,
-      programmesFor: (channel) => LiveTvGuide.programmesFor(channel),
-      settings: this.settings(),
+      events: this.events(now),
+      channels: data?.channels || [],
+      programmesFor: (channel) => {
+        const programmes = LiveTvGuide.programmesFor(channel);
+        const excluded = settings.excludedGuideTitles;
+        return excluded?.length
+          ? programmes?.filter((p) => !guideTitleExcluded(p.title, excluded))
+          : programmes;
+      },
+      settings,
       now
+    });
+    const blocked = new Set(settings.blocked || []);
+    addonMatches.forEach((entry, id) => {
+      if (!entry.list || now - entry.at >= 2 * MINUTE) return;
+      const extra = entry.list.filter((m) => !blocked.has(`${id}|${m.channel.id}`));
+      if (extra.length)
+        matches.set(
+          id,
+          [...(matches.get(id) || []), ...extra].sort((a, b) => b.score - a.score)
+        );
     });
     matchState = { key, matches, at: now };
     return matches;
@@ -227,17 +475,57 @@ export const SportsRepository = {
   // this game, so the next search can tell what they have on.
   checkGuide(event) {
     const data = this.playlist();
-    if (!event || !data?.channels?.length) return;
-    LiveTvGuide.request(candidateChannels(event, data.channels).slice(0, GUIDE_CHECKS));
+    if (!event) return;
+    if (data?.channels?.length)
+      LiveTvGuide.request(candidateChannels(event, data.channels).slice(0, GUIDE_CHECKS));
+    if (listeners.size) void this.loadAddonMatches(event);
+  },
+
+  loadAddonMatches(event) {
+    if (!event) return Promise.resolve([]);
+    const now = Date.now();
+    const current = addonMatches.get(event.id);
+    if (current?.job) return current.job;
+    if (current && now - current.at < 90000) return Promise.resolve(current.list);
+    if (addonMatches.size > 50) addonMatches.delete(addonMatches.keys().next().value);
+    const entry = { at: now, list: current?.list || [], job: null };
+    entry.job = findAddonMatches(event, now)
+      .catch(() => [])
+      .then((list) => {
+        const changed = list.length || entry.list.length;
+        entry.list = list;
+        entry.job = null;
+        if (changed) notify();
+        return list;
+      });
+    addonMatches.set(event.id, entry);
+    return entry.job;
   },
 
   playbackParams(channel) {
+    if (channel?.sourceId === ADDON_SOURCE) {
+      const params = LiveTvRepository.playbackParams({ id: ADDON_SOURCE, type: "m3u" }, channel, {
+        returnRoute: "sports"
+      });
+      if (params && channel.requestHeaders)
+        params.streamCandidates[0].behaviorHints = {
+          proxyHeaders: { request: channel.requestHeaders }
+        };
+      return params;
+    }
     return LiveTvRepository.playbackParams(this.source(), channel, { returnRoute: "sports" });
   }
 };
 
 // The guide changes a channel at a time; matching waits for a quiet moment.
 let guideVersion = 0;
+let guideNotify = null;
 LiveTvGuide.subscribe(() => {
   guideVersion += 1;
+  // Batch per-channel Xtream arrivals instead of rescanning the playlist on each one.
+  if (listeners.size && !guideNotify)
+    guideNotify = setTimeout(() => {
+      guideNotify = null;
+      notify();
+    }, 250);
 });

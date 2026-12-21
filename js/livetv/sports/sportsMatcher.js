@@ -1002,6 +1002,12 @@ export function matchChannels({
     wanted.push(e);
   });
   if (!wanted.length) return out;
+  wanted.forEach((ev) =>
+    (ev.guideHits || []).forEach(({ channelId, programme }) => {
+      if (!blocked.has(channelId))
+        add(ev.id, byId.get(channelId), 110, `Guide: ${programme.title}`, programme);
+    })
+  );
   const terms = new Map(wanted.map((ev) => [ev.id, termsFor(ev)]));
   const multi = wanted.filter((ev) => noStart.has(ev.id));
 

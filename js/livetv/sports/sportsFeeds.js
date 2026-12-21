@@ -12,22 +12,16 @@ const MINUTE = 60000;
 
 export const GameState = { PRE: "PRE", LIVE: "LIVE", POST: "POST", OFF: "OFF" };
 
-// ESPN's days are US Eastern days ("yyyyMMdd").
+// ESPN uses US Eastern days. US daylight-saving rules have been stable
+// since 2007; the Sports window only asks for dates around today.
 export function easternDayKey(ms) {
-  try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit"
-    }).formatToParts(new Date(ms));
-    const get = (type) => parts.find((part) => part.type === type)?.value || "";
-    const key = `${get("year")}${get("month")}${get("day")}`;
-    if (/^\d{8}$/.test(key)) return key;
-  } catch (_) {
-    // Old TVs without time zones: UTC minus five hours is close enough.
-  }
-  const d = new Date(ms - 5 * HOUR);
+  const year = new Date(ms).getUTCFullYear();
+  const march = new Date(Date.UTC(year, 2, 1)).getUTCDay();
+  const november = new Date(Date.UTC(year, 10, 1)).getUTCDay();
+  const summer =
+    ms >= Date.UTC(year, 2, 8 + ((7 - march) % 7), 7) &&
+    ms < Date.UTC(year, 10, 1 + ((7 - november) % 7), 6);
+  const d = new Date(ms - (summer ? 4 : 5) * HOUR);
   const pad = (n) => (n < 10 ? `0${n}` : String(n));
   return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}`;
 }
@@ -42,7 +36,9 @@ export async function fetchScoreboard(league, fromDay, toDay) {
     headers: { Accept: "application/json" },
     timeoutMs: 20000
   });
-  return parseScoreboard(league, JSON.parse(text));
+  const root = JSON.parse(text);
+  if (!Array.isArray(root?.events)) throw new Error("Invalid ESPN scoreboard");
+  return parseScoreboard(league, root);
 }
 
 function str(object, name) {
@@ -383,6 +379,9 @@ export function parseEvent(league, ev, now = Date.now()) {
       score: scoreOf(co, state),
       record: str((co.records || [])[0], "summary"),
       winner: Boolean(co.winner),
+      linescores: Array.isArray(co.linescores)
+        ? co.linescores.map((line) => str(line, "displayValue") || str(line, "value"))
+        : [],
       home: str(co, "homeAway") === "home",
       collegeRank:
         league.id === "football/college-football" &&
@@ -430,6 +429,7 @@ export function parseScoreboard(league, root, now = Date.now()) {
     try {
       const parsed = parseEvent(league, ev, now);
       if (parsed) {
+        parsed.source = "ESPN";
         if (leagueLogo) parsed.leagueLogo = leagueLogo;
         out.push(parsed);
       }

@@ -32,7 +32,8 @@ export function buildSportsPage({
   dayStartOf
 }) {
   const active = new Set(shownLeagues(settings).map((league) => league.id));
-  const inDay = (ev, from, to) => active.has(ev.leagueId) && onDay(ev, from, to, now);
+  const inDay = (ev, from, to) =>
+    (active.has(ev.leagueId) || ev.leagueId === "guide/other") && onDay(ev, from, to, now);
   const dayEvents = events.filter((ev) => inDay(ev, query.dayStart, query.dayEnd));
   const order = sportsOrder(settings);
   const allSports = [];
