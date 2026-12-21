@@ -63,6 +63,17 @@ export const ROOT_SIDEBAR_ITEMS = [
       '<path d="M8.3 2.3a1 1 0 0 1 1.4 0L12 4.6l2.3-2.3a1 1 0 1 1 1.4 1.4L14.4 5H19a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4.6L8.3 3.7a1 1 0 0 1 0-1.4ZM5 7a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H5Z"/>'
   },
   {
+    // Live TV (fork): Sports, after Live TV as on Android (its trophy icon).
+    action: "gotoSports",
+    route: "sports",
+    labelKey: "nav_sports",
+    label: "Sports",
+    iconType: "svg",
+    viewBox: "0 0 24 24",
+    iconMarkup:
+      '<path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2ZM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8Zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1Z"/>'
+  },
+  {
     action: "gotoSettings",
     route: "settings",
     labelKey: "sidebar.settings",
