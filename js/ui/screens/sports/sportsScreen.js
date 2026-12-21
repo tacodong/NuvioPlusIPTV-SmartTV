@@ -414,6 +414,9 @@ export const SportsScreen = {
     this.dialogIndex = 0;
     this.dialogTop = 0;
     this.firstFocusDone = back;
+    // Until you move, the highlight stays on the first game while more
+    // leagues arrive (Android focuses the first row once the day is in).
+    this.pinFirst = !back;
     this.playlistState = "";
     this.sidebarProfile = null;
     memory.view = "";
@@ -542,7 +545,9 @@ export const SportsScreen = {
     this.sections.forEach((section) => section.events.forEach((ev) => this.games.push(ev)));
     // The list: the leagues bar, then the games. Keep the highlight on its game.
     const at = this.games.findIndex((ev) => ev.id === this.focusedId);
-    if (at >= 0) this.listIndex = at + 1;
+    if (this.pinFirst && this.view === "hub" && this.zone === "list" && this.games.length)
+      this.listIndex = 1;
+    else if (at >= 0) this.listIndex = at + 1;
     else this.listIndex = clamp(this.listIndex, 0, this.games.length);
     this.focusedId = this.games[this.listIndex - 1]?.id || "";
     this.sportChoices = [null].concat(this.page.allSports);
@@ -605,8 +610,12 @@ export const SportsScreen = {
       onSelectedAction: () => this.focusMain(),
       onExpandSidebar: () => this.focusSidebar()
     });
+    // A redraw puts rows and lists where they belong without sliding them
+    // in from the start (they're new elements).
+    this.placing = true;
     this.applyFocus();
     this.placeRows();
+    this.placing = false;
     this.scheduleGuideCheck();
   },
 
@@ -863,6 +872,7 @@ export const SportsScreen = {
   },
 
   openLeagueDialog() {
+    this.pinFirst = false;
     this.dialogOpen = true;
     this.dialogIndex = 0;
     this.dialogTop = 0;
@@ -1090,6 +1100,7 @@ export const SportsScreen = {
 
   openGame(ev) {
     if (!ev) return;
+    this.pinFirst = false;
     this.view = "game";
     this.gameId = ev.id;
     this.channelIndex = 0;
@@ -1199,8 +1210,21 @@ export const SportsScreen = {
     const inner = row.firstElementChild;
     if (!inner || Number(row.dataset.shift || 0) === shift) return;
     row.dataset.shift = String(shift);
-    inner.style.webkitTransform = `translateX(${-shift}px)`;
-    inner.style.transform = `translateX(${-shift}px)`;
+    this.moveTo(inner, `translateX(${-shift}px)`);
+  },
+
+  moveTo(node, transform) {
+    if (this.placing) {
+      node.style.webkitTransition = "none";
+      node.style.transition = "none";
+    }
+    node.style.webkitTransform = transform;
+    node.style.transform = transform;
+    if (this.placing) {
+      void node.offsetWidth;
+      node.style.webkitTransition = "";
+      node.style.transition = "";
+    }
   },
 
   // The list moves under a still highlight (Android: the row's centre near 42%).
@@ -1243,8 +1267,7 @@ export const SportsScreen = {
       if (!list || !viewport) return;
       const height = viewport.clientHeight || 600;
       const top = Math.max(0, target.offsetTop + target.offsetHeight + 16 - height);
-      list.style.webkitTransform = `translateY(${-top}px)`;
-      list.style.transform = `translateY(${-top}px)`;
+      this.moveTo(list, `translateY(${-top}px)`);
       return;
     }
     const row = target.parentNode?.parentNode;
@@ -1387,6 +1410,7 @@ export const SportsScreen = {
   },
 
   moveList(delta) {
+    this.pinFirst = false;
     const count = this.games.length;
     const next = clamp(this.listIndex + delta, 0, count);
     if (next === this.listIndex) return;
@@ -1402,6 +1426,7 @@ export const SportsScreen = {
   async handleClick(event) {
     const target = event?.target?.closest?.("[data-zone]");
     if (!target || !this.container?.contains(target)) return;
+    this.pinFirst = false;
     const zone = target.dataset.zone;
     const index = Number(target.dataset.pos || 0);
     if (zone === "top") {
