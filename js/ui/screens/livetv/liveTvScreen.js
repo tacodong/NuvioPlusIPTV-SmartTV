@@ -31,6 +31,7 @@ import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.j
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { LiveTvSetupSync } from "../../../livetv/sync/liveTvSetupSyncService.js";
+import { SportsVideoWindow as video } from "../../../livetv/sports/sportsVideoWindow.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
 import {
   DARKNESS,
@@ -137,7 +138,9 @@ const memory = {
   channelIndex: 0,
   panelIndex: -1,
   zone: "",
-  playedId: ""
+  playedId: "",
+  // The channel in the preview window, to bring back after full screen.
+  preview: null
 };
 
 const USE_12_HOUR = (() => {
@@ -327,6 +330,8 @@ export const LiveTvScreen = {
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
     this.refreshUnsubscribe = LiveTvRepository.onRefresh((data) => this.onPlaylistRefreshed(data));
     this.syncUnsubscribe = LiveTvSetupSync.subscribe((status) => this.onSetupSync(status));
+    video.attach();
+    this.videoUnsubscribe = video.subscribe(() => this.updatePreviewNote());
     void LiveTvSetupSync.syncOnOpen();
     this.clockTimer = setInterval(() => this.onClockTick(), CLOCK_MS);
     if (this.data) LiveTvGuide.attach(this.source, this.data);
@@ -352,6 +357,9 @@ export const LiveTvScreen = {
     this.refreshUnsubscribe = null;
     this.syncUnsubscribe?.();
     this.syncUnsubscribe = null;
+    this.videoUnsubscribe?.();
+    this.videoUnsubscribe = null;
+    video.stop();
     this.rememberPosition();
     if (this.container && this.clickBound) {
       this.container.removeEventListener("click", this.clickBound);
@@ -588,8 +596,11 @@ export const LiveTvScreen = {
     if (this.isGuideView()) {
       this.setShellState();
       this.updateGuide();
+      this.placePreview();
+      this.resumePreview();
       return;
     }
+    this.placePreview();
     this.applyFocus();
   },
 
@@ -643,6 +654,7 @@ export const LiveTvScreen = {
           <div class="livetv-hero-actions">
             <div class="livetv-round-button focusable" data-zone="hero" data-row="0" title="Guide display">${GEAR_ICON}</div>
           </div>
+          ${this.previewOn() ? `<div class="livetv-preview" id="liveTvPreview"><p class="livetv-preview-note" id="liveTvPreviewNote">${escapeHtml(this.previewNote())}</p></div>` : ""}
         </section>
         ${this.gearOpen ? this.renderGear() : ""}
         <div class="livetv-body">
@@ -1187,12 +1199,97 @@ export const LiveTvScreen = {
 
   // ---- guide actions ----------------------------------------------------
 
+  // With the preview window on, OK plays a channel there and OK on the same
+  // channel again goes full screen (Android); otherwise straight to full screen.
   play(channel = this.currentChannel()) {
     const params = LiveTvRepository.playbackParams(this.source, channel);
     if (!params) return;
+    if (this.previewOn() && !this.isPreviewing(channel)) {
+      const rect = this.previewRect();
+      if (rect && video.play(channel, { rect, params })) {
+        memory.preview = { sourceId: this.source.id, id: channel.id, name: channel.name };
+        this.updatePreviewNote();
+        return;
+      }
+    }
+    memory.preview = this.isPreviewing(channel)
+      ? { sourceId: this.source.id, id: channel.id, name: channel.name }
+      : null;
+    video.stop();
     memory.playedId = channel.id;
     this.rememberPosition();
     Router.navigate("player", params);
+  },
+
+  // ---- preview window ---------------------------------------------------
+
+  previewOn() {
+    const display = LiveTvGuideDisplay.get();
+    return display.showPreview && display.showInfo && this.mode === "browse" && Boolean(this.data);
+  },
+
+  isPreviewing(channel) {
+    const current = video.current();
+    return Boolean(
+      current && channel && current.id === channel.id && current.name === channel.name
+    );
+  },
+
+  previewRect() {
+    const slot = this.container?.querySelector("#liveTvPreview");
+    const app = document.getElementById("app");
+    if (!slot || !app) return null;
+    const r = slot.getBoundingClientRect();
+    const a = app.getBoundingClientRect();
+    if (!r.width || !a.width) return null;
+    const scale = a.width / (app.offsetWidth || a.width);
+    return {
+      x: (r.left - a.left) / scale,
+      y: (r.top - a.top) / scale,
+      width: r.width / scale,
+      height: r.height / scale
+    };
+  },
+
+  previewNote() {
+    if (!video.current()) return "Press OK on a channel to preview";
+    if (video.state === "starting") return "Loading…";
+    if (video.state === "error")
+      return "This channel didn't play here. Press OK again for full screen.";
+    return "";
+  },
+
+  updatePreviewNote() {
+    const note = this.container?.querySelector("#liveTvPreviewNote");
+    if (note) note.textContent = this.previewNote();
+  },
+
+  // After each redraw the picture follows its slot; no slot, no picture.
+  placePreview() {
+    if (!video.current()) return;
+    const rect = this.gearOpen ? null : this.previewRect();
+    if (rect) video.move(rect);
+    else this.stopPreview({ keep: this.gearOpen });
+  },
+
+  stopPreview({ keep = false } = {}) {
+    if (!keep) memory.preview = null;
+    if (video.current()) video.stop();
+    this.updatePreviewNote();
+  },
+
+  // Back from full screen, or the gear closed: the same channel again.
+  resumePreview() {
+    const wanted = memory.preview;
+    if (!wanted || !this.previewOn() || this.gearOpen || video.current()) return;
+    if (wanted.sourceId !== this.source?.id) return;
+    const channel = (this.data?.channels || []).find(
+      (entry) => entry.id === wanted.id && entry.name === wanted.name
+    );
+    const rect = this.previewRect();
+    const params = channel && LiveTvRepository.playbackParams(this.source, channel);
+    if (!rect || !params || !video.play(channel, { rect, params })) memory.preview = null;
+    this.updatePreviewNote();
   },
 
   openSearch() {
@@ -1708,13 +1805,19 @@ export const LiveTvScreen = {
         rows: [
           [
             {
+              id: "preview",
+              label: "Preview window",
+              note: display.showInfo ? "Small live video" : "Shown in the info panel",
+              on: display.showPreview
+            },
+            {
               id: "smallHeader",
               label: "Smaller top",
               note: "More channels fit",
               on: display.smallHeader
-            },
-            { id: "clock24", label: "24-hour clock", on: !use12HourClock() }
+            }
           ],
+          [{ id: "clock24", label: "24-hour clock", on: !use12HourClock() }],
           [
             { id: "size", label: "Guide size", value: SIZE_LABELS[display.size] },
             { id: "darkness", label: "Guide darkness", value: DARKNESS_LABELS[display.darkness] }
@@ -1816,7 +1919,10 @@ export const LiveTvScreen = {
     }
     if (item.id.indexOf("part:") === 0) LiveTvGuideDisplay.togglePart(item.id.slice(5));
     else if (item.id === "showInfo") LiveTvGuideDisplay.update({ showInfo: !display.showInfo });
-    else if (item.id === "smallHeader") {
+    else if (item.id === "preview") {
+      LiveTvGuideDisplay.update({ showPreview: !display.showPreview });
+      if (display.showPreview) this.stopPreview();
+    } else if (item.id === "smallHeader") {
       LiveTvGuideDisplay.update({ smallHeader: !display.smallHeader });
     } else if (item.id === "clock24") {
       LiveTvGuideDisplay.update({ use24HourClock: use12HourClock() });
