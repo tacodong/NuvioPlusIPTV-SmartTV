@@ -214,6 +214,25 @@ function splitLiveTag(title) {
   return match ? { live: true, title: title.slice(match[0].length) } : { live: false, title };
 }
 
+// True when the Nuvio theme's accent is white or grey (the default "White"
+// theme). The guide then marks the date in TiviMate's light blue, so it
+// stands apart from the times on the ruler.
+function isNeutralAccent() {
+  try {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(
+      "--secondary-color-rgb-legacy"
+    );
+    const parts = String(value || "")
+      .split(",")
+      .map((part) => Number(part.trim()))
+      .filter((part) => !isNaN(part));
+    if (parts.length < 3) return true;
+    return Math.max(parts[0], parts[1], parts[2]) - Math.min(parts[0], parts[1], parts[2]) < 40;
+  } catch (_) {
+    return true;
+  }
+}
+
 export const LiveTvScreen = {
   container: null,
 
@@ -427,7 +446,7 @@ export const LiveTvScreen = {
     else if (this.mode === "playlists") main = this.renderPlaylists();
     else main = this.isGuideView() ? this.renderGuide() : this.renderBrowseMessage();
     this.container.innerHTML = `
-      <div class="home-shell home-screen-shell livetv-shell${this.isGuideView() ? " livetv-guide-mode" : ""}">
+      <div class="home-shell home-screen-shell livetv-shell${this.isGuideView() ? " livetv-guide-mode" : ""}${isNeutralAccent() ? " livetv-neutral-accent" : ""}">
         ${renderRootSidebar({
           selectedRoute: ROUTE,
           profile: this.sidebarProfile,
