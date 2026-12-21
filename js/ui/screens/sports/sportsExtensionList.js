@@ -2,3 +2,4 @@
 // itself; see sportsExtensions.js). One import per feature.
 
 import "./replays/sportsReplaysExtension.js";
+import "./tables/sportsTables.js";
