@@ -2013,6 +2013,19 @@ export const SportsScreen = {
     if (!this.container) return;
     const code = Number(event?.keyCode || 0);
 
+    // Typing in a feature's search box: the box gets its keys (only Up, Down
+    // and OK move on from it; Back stays the app's).
+    const typing = event?.target;
+    if (
+      typing &&
+      (typing.tagName === "INPUT" || typing.tagName === "TEXTAREA") &&
+      this.container.contains(typing) &&
+      code !== KEY.UP &&
+      code !== KEY.DOWN &&
+      code !== KEY.ENTER
+    )
+      return;
+
     if (this.layoutPrefs?.modernSidebar && !this.sidebarExpanded) {
       if (code === KEY.DOWN) {
         this.pillIconOnly = true;
