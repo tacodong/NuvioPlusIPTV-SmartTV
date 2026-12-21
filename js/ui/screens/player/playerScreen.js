@@ -1,5 +1,6 @@
 import { StreamInfoMethods } from "./streamInfoOverlay.js";
 import { PlayerStatsHudMethods } from "./playerStatsHud.js";
+import { PlayerSleepTimerMethods } from "./playerSleepTimer.js"; // Live TV (fork)
 import { createPlayerScreenMethods01 } from "./playerScreenMethods-01-mount.js";
 import { createPlayerScreenMethods02 } from "./playerScreenMethods-02-get-post-play-state.js";
 import { createPlayerScreenMethods03 } from "./playerScreenMethods-03-render-post-play-manual-dialog.js";
@@ -83,6 +84,7 @@ export * from "./playerScreenContext.js";
 export const PlayerScreen = {
   ...StreamInfoMethods,
   ...PlayerStatsHudMethods,
+  ...PlayerSleepTimerMethods, // Live TV (fork): sleep timer
   ...createPlayerScreenMethods01(),
   ...createPlayerScreenMethods02(),
   ...createPlayerScreenMethods03(),

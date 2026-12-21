@@ -265,7 +265,8 @@ export function createPlayerScreenMethods68() {
         this.controlFocusZone = "buttons";
         this.controlFocusIndex = Math.max(
           0,
-          this.getControlDefinitions().findIndex((entry) => ["speed", "aspect", "streamInfo"].includes(entry.action))
+          // Live TV (fork): sleepTimer
+          this.getControlDefinitions().findIndex((entry) => ["speed", "aspect", "sleepTimer", "streamInfo"].includes(entry.action))
         );
         this.renderControlButtons();
         return;
@@ -287,6 +288,12 @@ export function createPlayerScreenMethods68() {
 
       if (action === "aspect") {
         this.cycleAspectMode();
+        return;
+      }
+
+      // Live TV (fork)
+      if (action === "sleepTimer") {
+        this.cycleSleepTimer();
         return;
       }
     }
