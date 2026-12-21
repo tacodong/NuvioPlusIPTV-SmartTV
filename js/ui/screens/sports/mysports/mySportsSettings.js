@@ -22,7 +22,7 @@ import { openArrange } from "./mySportsEditor.js";
 import { openMySports } from "./mySportsPage.js";
 
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
-const ROW_STEP = 104;
+const KEEP_ABOVE = 120;
 
 function regionName(code) {
   const found = REGIONS.find((r) => r[0] === code);
@@ -194,10 +194,8 @@ export const SETTINGS_DIALOG = {
     const list = rows(host);
     const stops = focusables(list);
     state.index = clamp(state.index || 0, 0, stops.length - 1);
-    const at = stops[state.index];
     const settings = host.settings();
-    // The highlighted row stays in the dialog (a few rows above it show).
-    const top = Math.max(0, (at - 4) * ROW_STEP);
+    const top = state.top || 0;
     const html = list.map((row, i) => {
       if (row.kind === "heading")
         return `<div class="sports-dialog-heading">${escapeHtml(row.title)}</div>`;
@@ -246,7 +244,23 @@ export const SETTINGS_DIALOG = {
   focus(host, state, root) {
     root?.classList?.add("mysports-dialog", "is-wide");
     const target = root?.querySelector(`[data-zone="dialog"][data-pos="${state.index || 0}"]`);
-    if (target) host.mark(target);
+    if (!target) return;
+    host.mark(target);
+    // The highlighted row stays in view, with a little of what's above it.
+    const list = root.querySelector(".sports-dialog-list");
+    const viewport = root.querySelector(".sports-dialog-viewport");
+    if (!list || !viewport) return;
+    let top = state.top || 0;
+    const y = target.offsetTop;
+    if (y - top < KEEP_ABOVE) top = Math.max(0, y - KEEP_ABOVE);
+    else if (y + target.offsetHeight - top > viewport.clientHeight - 24)
+      top = y + target.offsetHeight - viewport.clientHeight + 24;
+    if (state.index === 0) top = 0;
+    if (top !== (state.top || 0)) {
+      state.top = top;
+      list.style.webkitTransform = `translateY(${-top}px)`;
+      list.style.transform = `translateY(${-top}px)`;
+    }
   },
   onClose(host, state) {
     // A new region: its leagues for the days already open.

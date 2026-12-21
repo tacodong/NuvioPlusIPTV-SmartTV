@@ -172,9 +172,8 @@ function showReminder(ev, heading) {
     title: gameName(ev) || ev.title || "Game",
     subtitle: lines.join("\n"),
     panelClassName: "mysports-reminder",
-    content: () => bandsNode(ev),
+    content: orderedSides(ev).length === 2 ? () => bandsNode(ev) : null,
     buttons,
-    suppressEnterUntilKeyUp: true,
     onDismiss: () => {
       // Back: as Dismiss (the dialog closes itself).
       if (!reminder) return;
@@ -202,7 +201,7 @@ function showCountdown(ev, match) {
     title: gameName(ev) || ev.title || "Game",
     subtitle: text(),
     panelClassName: "mysports-reminder",
-    content: () => bandsNode(ev),
+    content: orderedSides(ev).length === 2 ? () => bandsNode(ev) : null,
     buttons: [
       { key: "switch", label: "Switch now", onAction: () => switchNow(ev, match) },
       {
@@ -215,7 +214,6 @@ function showCountdown(ev, match) {
         }
       }
     ],
-    suppressEnterUntilKeyUp: true,
     onDismiss: () => {
       if (!countdown) return;
       clearInterval(countdown.timer);
