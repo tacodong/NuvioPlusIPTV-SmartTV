@@ -3573,6 +3573,11 @@
     <string name="tracking_ratings_trakt_description">Rate movies, shows and episodes.</string>
 
     <string name="nav_calendar">Calendar</string>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="nav_sports">Sports</string>
+    <string name="player_sleep_timer">Sleep timer</string>
+    <string name="player_sleep_timer_off">Sleep timer off</string>
+    <string name="player_sleep_timer_set">Sleep timer: %1$s</string>
     <string name="calendar_title">Calendar</string>
     <string name="calendar_today">Today</string>
     <string name="calendar_tomorrow">Tomorrow</string>

@@ -65,6 +65,8 @@
         ? "nuvio"
         : existing.SIMKL_APP_NAME,
     PREMIUMIZE_CLIENT_ID:
-      typeof existing.PREMIUMIZE_CLIENT_ID === "undefined" ? "" : existing.PREMIUMIZE_CLIENT_ID
+      typeof existing.PREMIUMIZE_CLIENT_ID === "undefined" ? "" : existing.PREMIUMIZE_CLIENT_ID,
+    // Live TV (fork)
+    LIVETV_SYNC_URL: typeof existing.LIVETV_SYNC_URL === "undefined" ? "" : existing.LIVETV_SYNC_URL
   };
 })();

@@ -1,0 +1,195 @@
+.sports-replay-head {
+  padding-top: 20px;
+}
+
+.sports-replay-empty {
+  color: #8b90a0;
+  font-size: 24px;
+  padding: 0 12px 8px;
+}
+
+.sports-replay-list {
+  box-sizing: border-box;
+  min-height: 0;
+  max-height: 340px;
+  padding: 8px 12px;
+  overflow: auto;
+}
+
+.sports-replay-list::-webkit-scrollbar {
+  display: none;
+}
+
+.sports-replay-line {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 100%;
+  min-height: 76px;
+  box-sizing: border-box;
+  margin: 0 0 8px;
+  padding: 16px 24px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+}
+
+.sports-replay-line.focused,
+.sports-replay-search-button.focused,
+.sports-replay-search:focus {
+  background: rgba(48, 48, 48, 0.25);
+  border-color: rgb(var(--focus-color-rgb-legacy));
+  box-shadow: 0 0 0 2px rgb(var(--focus-color-rgb-legacy));
+  outline: none;
+}
+
+.sports-replay-swatch {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  width: 68px;
+  height: 44px;
+  margin-right: 20px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.sports-replay-swatch span {
+  width: 50%;
+}
+
+.sports-replay-name {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 0px;
+  flex: 1 1 0px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 28px;
+  font-weight: 600;
+}
+
+.sports-replay-line.focused.is-long .sports-replay-name span {
+  display: inline-block;
+  -webkit-animation: sports-replay-marquee 8s linear infinite;
+  animation: sports-replay-marquee 8s linear infinite;
+}
+
+@-webkit-keyframes sports-replay-marquee {
+  0%,
+  15%,
+  100% {
+    -webkit-transform: translateX(0);
+  }
+  75%,
+  90% {
+    -webkit-transform: translateX(var(--sports-replay-marquee-x));
+  }
+}
+
+@keyframes sports-replay-marquee {
+  0%,
+  15%,
+  100% {
+    transform: translateX(0);
+  }
+  75%,
+  90% {
+    transform: translateX(var(--sports-replay-marquee-x));
+  }
+}
+
+.sports-replay-detail {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  max-width: 52%;
+  margin-left: 20px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8b90a0;
+  font-size: 22px;
+}
+
+.sports-replay-picker-results {
+  min-height: 0;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-orient: vertical;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+}
+
+.sports-replay-picker-list {
+  max-height: none;
+}
+
+.sports-replay-channel-logo {
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-right: 20px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.sports-replay-channel-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.sports-replay-search-wrap {
+  position: relative;
+  margin: 18px 0 0;
+}
+
+.sports-replay-search-button,
+.sports-replay-search {
+  box-sizing: border-box;
+  width: 100%;
+  height: 56px;
+  padding: 0 24px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 28px;
+  background: rgba(30, 33, 44, 0.678);
+  color: #fff;
+  font: inherit;
+  font-size: 24px;
+  text-align: left;
+}
+
+.sports-replay-search:not(:focus) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sports-replay-search {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.sports-replay-media {
+  background: #000;
+  width: 100%;
+  height: 56vh;
+  text-align: center;
+}
+
+.sports-replay-media video,
+.sports-replay-media iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}

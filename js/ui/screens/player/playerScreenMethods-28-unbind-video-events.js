@@ -139,6 +139,8 @@ export function createPlayerScreenMethods28() {
                 title: t("player_more_aspect_ratio", {}, "Aspect Ratio")
               }
             ]),
+        // Live TV (fork): Android's sleep timer, for channels and titles alike.
+        ...(typeof this.getSleepTimerControl === "function" ? [this.getSleepTimerControl()] : []),
         {
           action: "streamInfo",
           icon: "assets/icons/ic_player_info.svg",

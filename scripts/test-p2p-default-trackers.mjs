@@ -53,7 +53,7 @@ test("a Tizen stream with its own file index still announces the default tracker
         return false;
       }
     },
-    application: { getCurrentApplication: () => ({ appInfo: { packageId: "NuvioTV001" } }) }
+    application: { getCurrentApplication: () => ({ appInfo: { packageId: "NuvioIPTV1" } }) }
   };
   const { TizenStreamingServerResolver } =
     await import("../js/core/p2p/tizenStreamingServerResolver.js");

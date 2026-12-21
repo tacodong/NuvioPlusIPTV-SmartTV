@@ -12,7 +12,7 @@ var path = require("path");
 var urlModule = require("url");
 var trustedCa = require("./trustedCa");
 
-var APP_ID = "space.nuvio.webos";
+var APP_ID = "space.nuvioplusiptv.webos";
 var MAX_IPK_BYTES = 64 * 1024 * 1024;
 var DOWNLOAD_IDLE_TIMEOUT_MS = 45000;
 var MAX_REDIRECTS = 5;
@@ -35,7 +35,7 @@ function isValidReleaseUrl(value) {
   }
   if (parsed.port && parsed.port !== "443") return false;
   if (parsed.search || parsed.hash) return false;
-  return /^\/NuvioMedia\/NuvioTVSmart\/releases\/download\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+\.ipk$/.test(
+  return /^\/tacodong\/NuvioPlusIPTV-SmartTV\/releases\/download\/[A-Za-z0-9._~-]+\/[A-Za-z0-9._~-]+\.ipk$/.test(
     parsed.pathname || ""
   );
 }

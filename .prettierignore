@@ -11,3 +11,6 @@ services/**/runtime
 .claude
 .opencode
 .orchestration
+
+# Copied byte for byte from nuvio-fork-features by its tools/vendor.mjs.
+shared/nuvio-fork-features

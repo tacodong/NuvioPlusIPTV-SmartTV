@@ -29,7 +29,10 @@ const update = {
   tag: "1.7.1",
   title: "Nuvio 1.7.1",
   notes: "Release notes",
-  webosPackage: { url: "https://github.com/NuvioMedia/x.ipk", sha256: "a".repeat(64) }
+  webosPackage: {
+    url: "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/x.ipk",
+    sha256: "a".repeat(64)
+  }
 };
 
 test("webOS automatic update preference persists and notifies listeners", () => {

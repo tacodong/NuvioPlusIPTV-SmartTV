@@ -1,3 +1,19 @@
+# Nuvio + IPTV for Samsung and LG TVs
+
+> **Work in progress, not an official Nuvio app.** This is a community build that adds the [Nuvio + IPTV](https://github.com/homelessbrian/NuvioPlusIPTV) Live TV features to Samsung Tizen and LG webOS TVs.
+>
+> **Built on [NuvioTVSmart](https://github.com/NuvioMedia/NuvioTVSmart)** by NuvioMedia and its contributors. Nearly everything here is their work: the app, the TV players, sync, addons and packaging. Thank you.
+>
+> **Please report bugs in this build here, not to NuvioMedia.** If the same problem happens in official Nuvio, report it to them instead.
+>
+> It installs as its own app ("Nuvio + IPTV", its own app IDs) and updates from this repository's releases, so it never replaces official Nuvio on your TV.
+>
+> **License:** GPL-3.0, like NuvioTVSmart. This is a modified version of NuvioTVSmart; changes since the fork on 20 December 2026 are in this repository's history, and the Live TV plan is in [`docs/iptv/`](docs/iptv/phase1-plan.md).
+>
+> The original NuvioTVSmart README follows. Its download and install links are for **official Nuvio**, not this build.
+
+---
+
 <div align="center">
 
   <img src="assets/brand/app_logo_wordmark.png" alt="Nuvio" width="300" />
@@ -37,6 +53,7 @@ On Tizen 5+ and LG webOS, torrent/P2P uses only the bundled local companion serv
 - [Nuvio TV Installer for Android](https://github.com/NuvioMedia/NuvioTVSmart/releases/latest) as an APK for phones and tablets
 
 Each release carries the latest [Nuvio TV Installer](https://github.com/NuvioMedia/NuvioTVSmart-Installer/releases/latest), which has its own versions and updates itself.
+
 - [Samsung Tizen WGT](https://github.com/NuvioMedia/NuvioTVSmart/releases/latest) for manual installation
 - [LG webOS Homebrew repository](https://raw.githubusercontent.com/NuvioMedia/NuvioTVWebOS/main/webosbrew/apps.json)
 - [LG webOS IPK](https://github.com/NuvioMedia/NuvioTVSmart/releases/latest) for manual installation

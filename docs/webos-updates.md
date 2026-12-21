@@ -4,20 +4,20 @@ This note records how Nuvio TV updates itself on LG webOS without requiring Home
 
 ## Self-update path used by Nuvio TV
 
-`space.nuvio.webos.service` exposes two private-app commands:
+`space.nuvioplusiptv.webos.service` exposes two private-app commands:
 
 - `appUpdateStatus` — returns the in-memory state (`idle`, `downloading`, `verifying`, `installing`, `installed`, `failed`), progress 0–100 and an optional error.
-- `startAppUpdate` — accepts `{ url, sha256 }` only from the app itself (`space.nuvio.webos`).
+- `startAppUpdate` — accepts `{ url, sha256 }` only from the app itself (`space.nuvioplusiptv.webos`).
 
 The service then:
 
-1. accepts only `https://github.com/NuvioMedia/NuvioTVSmart/releases/download/<tag>/<name>.ipk` URLs without query or credentials;
+1. accepts only `https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/download/<tag>/<name>.ipk` URLs without query or credentials;
 2. follows HTTPS redirects only to `github.com` and `*.githubusercontent.com`, with the bundled Mozilla CA roots (`services/plugin-ca.pem`);
 3. downloads into `/media/developer/temp` (falling back to `/tmp`), creates the file with mode `0644`, and enforces a 64 MiB cap;
 4. computes SHA-256 while streaming and refuses a mismatch;
 5. starts a detached `/bin/sh` helper that runs:
-   `luna-send-pub -i -w 300000 luna://com.webos.appInstallService/dev/install` with `{"id":"space.nuvio.webos","ipkUrl":"<staged file>","subscribe":true}`;
-6. watches for `"state":"installed"` or a failure, removes the staged file, and reopens `space.nuvio.webos` through `luna://com.webos.applicationManager/launch` when installation succeeded.
+   `luna-send-pub -i -w 300000 luna://com.webos.appInstallService/dev/install` with `{"id":"space.nuvioplusiptv.webos","ipkUrl":"<staged file>","subscribe":true}`;
+6. watches for `"state":"installed"` or a failure, removes the staged file, and reopens `space.nuvioplusiptv.webos` through `luna://com.webos.applicationManager/launch` when installation succeeded.
 
 The helper is detached because webOS kills the running app and its services while replacing the package (webOS 4+). Staging in `/media/developer/temp` avoids newer firmware where `appinstalld` cannot read `/tmp`; older firmware also accepts `/tmp`.
 

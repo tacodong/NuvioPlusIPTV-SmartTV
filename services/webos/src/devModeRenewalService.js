@@ -2,8 +2,8 @@
 
 var devModeRenewal = require("./devModeRenewal");
 
-var SERVICE_ID = "space.nuvio.webos.service";
-var APP_ID = "space.nuvio.webos";
+var SERVICE_ID = "space.nuvioplusiptv.webos.service";
+var APP_ID = "space.nuvioplusiptv.webos";
 var ACTIVITY_NAME = SERVICE_ID + ".devmode-renewal";
 var ACTIVITY_TIMEOUT_MS = 10000;
 

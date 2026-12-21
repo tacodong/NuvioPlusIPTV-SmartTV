@@ -29,6 +29,8 @@ import { FolderDetailScreen } from "../screens/collection/folderDetailScreen.js"
 import { CollectionsScreen } from "../screens/collection/collectionsScreen.js";
 import { CollectionEditorScreen } from "../screens/collection/collectionEditorScreen.js";
 import { PartyScreen } from "../screens/party/partyScreen.js";
+import { LiveTvScreen } from "../screens/livetv/liveTvScreen.js";
+import { SportsScreen } from "../screens/sports/sportsScreen.js"; // Live TV (fork): Sports
 import { Platform } from "../../platform/index.js";
 import { TizenCapabilities } from "../../platform/tizen/tizenCapabilities.js";
 import { markBootTiming } from "../../core/diagnostics/bootTiming.js";
@@ -208,7 +210,9 @@ Object.assign(Router, {
     folderDetail: FolderDetailScreen,
     collections: CollectionsScreen,
     collectionEditor: CollectionEditorScreen,
-    watchParty: PartyScreen
+    watchParty: PartyScreen,
+    liveTv: LiveTvScreen,
+    sports: SportsScreen // Live TV (fork)
   },
   ...createRouterMethods01(),
   ...createRouterMethods02(),

@@ -26,7 +26,7 @@ test("direct webOS update streams progress through the companion service", async
   const progress = [];
   let clock = 0;
   await installWebOsDirectUpdate(
-    { url: "https://github.com/NuvioMedia/x.ipk", sha256: "a".repeat(64) },
+    { url: "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/x.ipk", sha256: "a".repeat(64) },
     (value) => progress.push(value),
     {
       request: request.request,
@@ -40,7 +40,7 @@ test("direct webOS update streams progress through the companion service", async
   assert.deepEqual(request.calls[0], {
     method: "startAppUpdate",
     parameters: {
-      url: "https://github.com/NuvioMedia/x.ipk",
+      url: "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/x.ipk",
       sha256: "a".repeat(64)
     },
     timeoutMs: 8000
@@ -70,7 +70,7 @@ test("direct webOS update reports refusal and failed installation errors", async
   await assert.rejects(
     () =>
       installWebOsDirectUpdate(
-        { url: "https://github.com/NuvioMedia/x.ipk", sha256: "a".repeat(64) },
+        { url: "https://github.com/tacodong/NuvioPlusIPTV-SmartTV/x.ipk", sha256: "a".repeat(64) },
         () => {},
         { request: failed.request, pollIntervalMs: 1, sleepFn: async () => {} }
       ),

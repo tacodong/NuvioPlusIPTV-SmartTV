@@ -8,6 +8,8 @@ import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../
 /* global __NUVIO_APP_VERSION__ */
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
+import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js"; // Live TV (fork)
+import { attachSleepTimerScreen } from "./playerSleepTimer.js"; // Live TV (fork)
 
 export function createPlayerScreenMethods01() {
   const {
@@ -62,6 +64,7 @@ export function createPlayerScreenMethods01() {
       this.shuffleNextCache = null;
       this.shuffleRemoteWatched = new Set();
       this.playerRouteActive = true;
+      attachSleepTimerScreen(this); // Live TV (fork): a running sleep timer closes this player
       this.webOsClockLocaleInfo = null;
       this.webOsClockSettingsSubscription?.cancel?.();
       this.webOsClockSettingsSubscription = null;
@@ -343,6 +346,7 @@ export function createPlayerScreenMethods01() {
         };
         PlayerController.video?.addEventListener("ended", this.endedHandler);
         this.setControlsVisible(true, { focus: true });
+        this.sportsOverlay = attachSportsOverlay(this); // Live TV (fork)
       } else {
         this.loadingVisible = false;
         this.updateLoadingVisibility();

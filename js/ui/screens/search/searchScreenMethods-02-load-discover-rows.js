@@ -137,6 +137,8 @@ export function createSearchScreenMethods02() {
       controllers?.forEach((controller) => controller.abort());
     },
     async searchRows(query, { token = this.loadToken, onRowsPublished = null } = {}) {
+      const liveTvOnly = this.liveTvOnlyRows?.(); // Live TV (fork): opened from the guide, Live TV only
+      if (liveTvOnly) return liveTvOnly;
       const addons = await addonRepository.getInstalledAddons({ includeMediaServers: true });
       if (token !== this.loadToken) return [];
       const searchableCatalogs = buildSearchTargets(addons);
@@ -292,6 +294,7 @@ export function createSearchScreenMethods02() {
     }
   };
   function renderRowHtml(screen, row = {}, rowIndex = 0) {
+    if (row.liveTv && screen.renderLiveTvRow) return screen.renderLiveTvRow(row, rowIndex); // Live TV (fork)
     const rowKey = row.stateKey || buildRowStateKey(row, rowIndex);
     const seeAllLabel = t("action_see_all", {}, "See All");
     const seeAllArrowClass = I18n.isRtl() ? " is-rtl" : "";

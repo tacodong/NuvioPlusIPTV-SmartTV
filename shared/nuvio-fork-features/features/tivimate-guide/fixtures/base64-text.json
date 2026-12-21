@@ -1,0 +1,90 @@
+{
+  "feature": "tivimate-guide",
+  "subject": "Strict base64 decoding of Xtream guide text",
+  "spec": "../spec.md#guide-text-from-xtream",
+  "source": [
+    "NuvioPlusIPTV-SmartTV js/livetv/data/xtreamClient.js decodeBase64Text"
+  ],
+  "cases": [
+    {
+      "input": "TW9ybmluZyBKb2U=",
+      "expected": "Morning Joe"
+    },
+    {
+      "input": "Q2Fmw6kgU29jaWV0eQ==",
+      "expected": "Café Society"
+    },
+    {
+      "input": "44OL44Ol44O844K5",
+      "expected": "ニュース"
+    },
+    {
+      "input": "8J+TuiBMaXZlIHRvbmlnaHQ=",
+      "expected": "📺 Live tonight"
+    },
+    {
+      "input": "  TW9ybmluZyBKb2U=  ",
+      "expected": "Morning Joe"
+    },
+    {
+      "input": "QQ==",
+      "expected": "A"
+    },
+    {
+      "input": "Morning Joe",
+      "expected": "Morning Joe"
+    },
+    {
+      "input": "Business",
+      "expected": "Business"
+    },
+    {
+      "input": "Deadline",
+      "expected": "Deadline"
+    },
+    {
+      "input": "News",
+      "expected": "News"
+    },
+    {
+      "input": "Game",
+      "expected": "Game"
+    },
+    {
+      "input": "Test",
+      "expected": "Test"
+    },
+    {
+      "input": "Sport",
+      "expected": "Sport"
+    },
+    {
+      "input": "FOX & Friends",
+      "expected": "FOX & Friends"
+    },
+    {
+      "input": "AAAA",
+      "expected": "AAAA"
+    },
+    {
+      "input": "abc=",
+      "expected": "abc="
+    },
+    {
+      "input": "SGVsbG8gV29ybGQ",
+      "expected": "SGVsbG8gV29ybGQ"
+    },
+    {
+      "input": "SGVsbG8=",
+      "expected": "Hello"
+    },
+    {
+      "input": "TGluZQFCcmVhaw==",
+      "expected": "TGluZQFCcmVhaw=="
+    },
+    {
+      "input": "",
+      "expected": ""
+    }
+  ]
+}

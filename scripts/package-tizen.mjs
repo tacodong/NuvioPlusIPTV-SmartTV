@@ -23,10 +23,10 @@ const requireConfiguredRuntimeEnv = /^(1|true|yes|on)$/i.test(
 );
 const requireFromRoot = createRequire(import.meta.url);
 
-const appName = "Nuvio";
-const defaultTizenPackageId = "NuvioTV001";
-const defaultTizenAppId = "NuvioTV001.NuvioTV";
-const defaultWidgetUri = "https://nuvio.tv";
+const appName = "Nuvio + IPTV";
+const defaultTizenPackageId = "NuvioIPTV1";
+const defaultTizenAppId = "NuvioIPTV1.NuvioIPTV";
+const defaultWidgetUri = "https://github.com/tacodong/NuvioPlusIPTV-SmartTV";
 const tizenEngineFsServiceRelativePath = "services/tizen/enginefs-service.js";
 const tizenEngineFsRuntimeDirRelativePath = "services/tizen/runtime";
 const tizenPluginServiceRelativePath = "services/tizen/plugin-service.js";
@@ -143,7 +143,7 @@ function buildConfigXml({
 <widget xmlns:tizen="http://tizen.org/ns/widgets" xmlns="http://www.w3.org/ns/widgets" id="${defaultWidgetUri}" version="${version}" viewmodes="maximized">
   <access origin="*" subdomains="true"/>
   <tizen:application id="${appId}" package="${packageId}" required_version="${compatibilityPolicy.tizenInstallMinimumVersion}"/>
-  <author href="${defaultWidgetUri}">Nuvio</author>
+  <author href="${defaultWidgetUri}">Nuvio + IPTV</author>
   <content src="index.html"/>
   <feature name="http://tizen.org/feature/screen.size.all"/>
 ${serviceFeature}  <icon src="icon.png"/>

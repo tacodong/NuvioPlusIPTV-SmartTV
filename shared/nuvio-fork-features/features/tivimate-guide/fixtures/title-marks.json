@@ -1,0 +1,258 @@
+{
+  "feature": "tivimate-guide",
+  "subject": "Programme title LIVE / NEW marks",
+  "spec": "../spec.md#title-marks",
+  "source": [
+    "NuvioPlusIPTV app/src/main/java/com/nuvio/tv/livetv/ui/LiveTvComponents.kt titleMarks",
+    "NuvioPlusIPTV app/src/main/java/com/nuvio/tv/livetv/ui/LiveTvSearch.kt smallWords",
+    "NuvioPlusIPTV-SmartTV js/livetv/data/titleMarks.js"
+  ],
+  "titleMarks": [
+    {
+      "input": "Squawk Box ᴸᶦᵛᵉ",
+      "expected": {
+        "title": "Squawk Box",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "Morning Call ᴺᴱᵂ",
+      "expected": {
+        "title": "Morning Call",
+        "live": false,
+        "isNew": true
+      }
+    },
+    {
+      "input": "Game ʟɪᴠᴇ",
+      "expected": {
+        "title": "Game",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "Show ᴸᴵⱽᴱ ᴴᴰ",
+      "expected": {
+        "title": "Show ᴸᴵⱽᴱ ᴴᴰ",
+        "live": false,
+        "isNew": false
+      },
+      "note": "Raised runs separated only by spaces read as one word (\"livehd\"), so this is not a LIVE mark. Kept as Android has it."
+    },
+    {
+      "input": "Match ᴴᴰ",
+      "expected": {
+        "title": "Match ᴴᴰ",
+        "live": false,
+        "isNew": false
+      }
+    },
+    {
+      "input": "ᴺᴱᵂ",
+      "expected": {
+        "title": "ᴺᴱᵂ",
+        "live": false,
+        "isNew": true
+      },
+      "note": "Nothing left after the marks: the title stays as it was."
+    },
+    {
+      "input": "LIVE: NFL Football",
+      "expected": {
+        "title": "NFL Football",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "Live - Premier League",
+      "expected": {
+        "title": "Premier League",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "LIVE | Match of the Day",
+      "expected": {
+        "title": "Match of the Day",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "LIVE– Boxing",
+      "expected": {
+        "title": "Boxing",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "live:lowercase",
+      "expected": {
+        "title": "lowercase",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "Frasier (NEW)",
+      "expected": {
+        "title": "Frasier",
+        "live": false,
+        "isNew": true
+      }
+    },
+    {
+      "input": "[NEW] Bluey",
+      "expected": {
+        "title": "Bluey",
+        "live": false,
+        "isNew": true
+      }
+    },
+    {
+      "input": "NEW: The Simpsons",
+      "expected": {
+        "title": "The Simpsons",
+        "live": false,
+        "isNew": true
+      }
+    },
+    {
+      "input": "New Girl",
+      "expected": {
+        "title": "New Girl",
+        "live": false,
+        "isNew": false
+      }
+    },
+    {
+      "input": "News at Ten",
+      "expected": {
+        "title": "News at Ten",
+        "live": false,
+        "isNew": false
+      }
+    },
+    {
+      "input": "Live and Kicking",
+      "expected": {
+        "title": "Live and Kicking",
+        "live": false,
+        "isNew": false
+      }
+    },
+    {
+      "input": "LIVE: NEW: Final",
+      "expected": {
+        "title": "Final",
+        "live": true,
+        "isNew": true
+      }
+    },
+    {
+      "input": "NEW: Show (NEW)",
+      "expected": {
+        "title": "Show",
+        "live": false,
+        "isNew": true
+      },
+      "note": "Every NEW mark comes off (Android). Smart TV before claude/shared-fixtures kept \"(NEW)\"."
+    },
+    {
+      "input": "Old  Spacing (NEW)",
+      "expected": {
+        "title": "Old Spacing",
+        "live": false,
+        "isNew": true
+      },
+      "note": "After NEW marks come off, runs of spaces become one (Smart TV). Android before the library kept both spaces."
+    },
+    {
+      "input": "Nightly News (NEW)",
+      "expected": {
+        "title": "Nightly News",
+        "live": false,
+        "isNew": true
+      },
+      "note": "No-break and other Unicode spaces count as spaces (JavaScript \\s)."
+    },
+    {
+      "input": "LIVE:",
+      "expected": {
+        "title": "LIVE:",
+        "live": true,
+        "isNew": false
+      }
+    },
+    {
+      "input": "  LIVE:  Spaced  Title  ",
+      "expected": {
+        "title": "Spaced  Title  ",
+        "live": true,
+        "isNew": false
+      },
+      "note": "A LIVE mark alone does not tidy spaces (both apps)."
+    },
+    {
+      "input": "",
+      "expected": {
+        "title": "",
+        "live": false,
+        "isNew": false
+      }
+    }
+  ],
+  "smallWords": [
+    {
+      "input": "Game ᴴᴰ ᴸᴵⱽᴱ",
+      "expected": [
+        "hdlive"
+      ]
+    },
+    {
+      "input": "Squawk Box ᴸᶦᵛᵉ",
+      "expected": [
+        "live"
+      ]
+    },
+    {
+      "input": "Plain title",
+      "expected": []
+    },
+    {
+      "input": "Score ¹²³",
+      "expected": [
+        "123"
+      ]
+    },
+    {
+      "input": "ᴺᴱᵂ ᴱᴾ",
+      "expected": [
+        "newep"
+      ]
+    }
+  ],
+  "withoutSmallMarks": [
+    {
+      "input": "Game ʟɪᴠᴇ",
+      "expected": "Game"
+    },
+    {
+      "input": "Monday Night Football ᴸᴵⱽᴱ",
+      "expected": "Monday Night Football"
+    },
+    {
+      "input": "Plain title",
+      "expected": "Plain title"
+    },
+    {
+      "input": "A ᴴᴰ  B",
+      "expected": "A B"
+    }
+  ]
+}

@@ -32,6 +32,7 @@ export function createSearchScreenMethods06() {
       if (action === "runRecentSearch") void this.runRecentSearchFromNode(node);
       if (action === "clearSearchHistory") this.clearSearchHistory();
       if (action === "removeRecentSearch") this.removeRecentSearchFromNode(node);
+      if (action === "playLiveTvChannel") this.playLiveTvChannelFromNode?.(node); // Live TV (fork)
     },
     ensureVoiceRecognition() {
       if (this.voiceRecognition || !this.voiceSearchSupported) {
@@ -302,7 +303,8 @@ export function createSearchScreenMethods06() {
         action === "runRecentSearch" ||
         action === "clearSearchQuery" ||
         action === "clearSearchHistory" ||
-        action === "removeRecentSearch"
+        action === "removeRecentSearch" ||
+        action === "playLiveTvChannel" // Live TV (fork)
       ) {
         this.activateActionNode(current);
       }
@@ -368,6 +370,7 @@ export function createSearchScreenMethods06() {
     cleanup() {
       this.loadToken = (this.loadToken || 0) + 1;
       this.cancelActiveSearchRequests();
+      this.stopLiveTvSearch?.(); // Live TV (fork)
       resetDpadRepeat(this);
       this.cancelScheduledRender();
       this.cancelPendingPosterHold();
