@@ -371,12 +371,12 @@ export const SportsScreen = {
     return `
       <header class="sports-top">
         <div class="sports-top-pages">
-          <button type="button" class="sports-pill is-selected focusable" data-zone="top" data-index="0">
+          <button type="button" class="sports-pill is-selected focusable" data-zone="top" data-pos="0">
             All Events${live ? `<span class="sports-pill-badge">${live}</span>` : ""}
           </button>
         </div>
         <div class="sports-top-actions">
-          <button type="button" class="sports-pill focusable" data-zone="top" data-index="1">${scoresLabel}</button>
+          <button type="button" class="sports-pill focusable" data-zone="top" data-pos="1">${scoresLabel}</button>
           <span class="sports-clock">${escapeHtml(formatTime(Date.now()))}</span>
         </div>
       </header>
@@ -388,7 +388,7 @@ export const SportsScreen = {
     for (let offset = -DAYS_BACK; offset <= DAYS_AHEAD; offset += 1) {
       const index = offset + DAYS_BACK;
       tabs.push(
-        `<button type="button" class="sports-day focusable${offset === this.day ? " is-selected" : ""}" data-zone="days" data-index="${index}">${escapeHtml(dayTabLabel(offset))}</button>`
+        `<button type="button" class="sports-day focusable${offset === this.day ? " is-selected" : ""}" data-zone="days" data-pos="${index}">${escapeHtml(dayTabLabel(offset))}</button>`
       );
     }
     return `<div class="sports-days">${tabs.join("")}</div>`;
@@ -400,7 +400,7 @@ export const SportsScreen = {
       const info = sport ? SPORTS[sport] : null;
       const label = info ? `${info.icon} ${info.label}` : "All";
       const selected = (sport || null) === (this.page.sport || null);
-      return `<button type="button" class="sports-chip focusable${selected ? " is-selected" : ""}" data-zone="sports" data-index="${index}">${escapeHtml(label)}</button>`;
+      return `<button type="button" class="sports-chip focusable${selected ? " is-selected" : ""}" data-zone="sports" data-pos="${index}">${escapeHtml(label)}</button>`;
     });
     return `<div class="sports-chips">${chips.join("")}</div>`;
   },
@@ -410,7 +410,7 @@ export const SportsScreen = {
     const chips = this.leagueChoices.map((id, index) => {
       const label = id ? leagueOf(id)?.name || id : "All";
       const selected = (id || null) === (this.page.league || null);
-      return `<button type="button" class="sports-chip focusable${selected ? " is-selected" : ""}" data-zone="leagues" data-index="${index}">${escapeHtml(label)}</button>`;
+      return `<button type="button" class="sports-chip focusable${selected ? " is-selected" : ""}" data-zone="leagues" data-pos="${index}">${escapeHtml(label)}</button>`;
     });
     return `<div class="sports-chips sports-league-chips">${chips.join("")}</div>`;
   },
@@ -478,7 +478,7 @@ export const SportsScreen = {
     const current = index === this.listIndex;
     const focused = current && this.zone === "list";
     return `
-      <div class="sports-game focusable${current ? " is-current" : ""}${focused ? " focused" : ""}${ev.state === "LIVE" ? " is-live" : ""}" data-zone="list" data-index="${index}">
+      <div class="sports-game focusable${current ? " is-current" : ""}${focused ? " focused" : ""}${ev.state === "LIVE" ? " is-live" : ""}" data-zone="list" data-pos="${index}">
         <div class="sports-game-status">${statusHtml(ev, hideScores)}</div>
         <div class="sports-game-main">${middle}</div>
         <div class="sports-game-side">
@@ -569,7 +569,7 @@ export const SportsScreen = {
         group.length > 1 ? `<span class="sports-copies">+${group.length - 1}</span>` : "";
       const focused = this.zone === "channels" && index === this.channelIndex;
       return `
-        <div class="sports-channel focusable${focused ? " focused" : ""}" data-zone="channels" data-index="${index}">
+        <div class="sports-channel focusable${focused ? " focused" : ""}" data-zone="channels" data-pos="${index}">
           <span class="sports-channel-logo">${channelLogo(m.channel)}</span>
           <span class="sports-channel-text">
             <span class="sports-channel-name">${escapeHtml(m.channel.name)}${copies}</span>
@@ -605,7 +605,7 @@ export const SportsScreen = {
               : this.zone === "channels"
                 ? this.channelIndex
                 : this.listIndex;
-    return main.querySelector(`[data-zone="${this.zone}"][data-index="${index}"]`);
+    return main.querySelector(`[data-zone="${this.zone}"][data-pos="${index}"]`);
   },
 
   applyFocus() {
@@ -839,7 +839,7 @@ export const SportsScreen = {
     const target = event?.target?.closest?.("[data-zone]");
     if (!target || !this.container?.contains(target)) return;
     const zone = target.dataset.zone;
-    const index = Number(target.dataset.index || 0);
+    const index = Number(target.dataset.pos || 0);
     if (zone === "top") {
       this.topIndex = index;
       this.activateTop();
