@@ -30,6 +30,8 @@ import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
+import { LiveTvSetupSync } from "../../../livetv/sync/liveTvSetupSyncService.js";
+import { SportsVideoWindow as video } from "../../../livetv/sports/sportsVideoWindow.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
 import {
   DARKNESS,
@@ -136,7 +138,9 @@ const memory = {
   channelIndex: 0,
   panelIndex: -1,
   zone: "",
-  playedId: ""
+  playedId: "",
+  // The channel in the preview window, to bring back after full screen.
+  preview: null
 };
 
 const USE_12_HOUR = (() => {
@@ -324,10 +328,17 @@ export const LiveTvScreen = {
       this.container.addEventListener("input", this.inputBound);
     }
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
+    this.refreshUnsubscribe = LiveTvRepository.onRefresh((data) => this.onPlaylistRefreshed(data));
+    this.syncUnsubscribe = LiveTvSetupSync.subscribe((status) => this.onSetupSync(status));
+    video.attach();
+    this.videoUnsubscribe = video.subscribe(() => this.updatePreviewNote());
+    void LiveTvSetupSync.syncOnOpen();
     this.clockTimer = setInterval(() => this.onClockTick(), CLOCK_MS);
     if (this.data) LiveTvGuide.attach(this.source, this.data);
     this.render();
     if (this.source && !this.data) void this.loadChannels();
+    // Already in memory: this only starts a background refresh once it's a day old.
+    else if (this.source) void LiveTvRepository.load(this.source).catch(() => {});
   },
 
   cleanup() {
@@ -342,6 +353,13 @@ export const LiveTvScreen = {
     clearInterval(this.clockTimer);
     this.guideUnsubscribe?.();
     this.guideUnsubscribe = null;
+    this.refreshUnsubscribe?.();
+    this.refreshUnsubscribe = null;
+    this.syncUnsubscribe?.();
+    this.syncUnsubscribe = null;
+    this.videoUnsubscribe?.();
+    this.videoUnsubscribe = null;
+    video.stop();
     this.rememberPosition();
     if (this.container && this.clickBound) {
       this.container.removeEventListener("click", this.clickBound);
@@ -395,6 +413,60 @@ export const LiveTvScreen = {
         }
       }
     }
+  },
+
+  // Setup Sync finished or changed state. When it changed this TV's playlists,
+  // follow them: the playlist in use may have gone, or this TV had none yet.
+  onSetupSync(status) {
+    if (this.destroyed) return;
+    if (status.state === "ok" && status.changedHere) {
+      const active = LiveTvSources.getActive();
+      if (active?.id !== this.source?.id) {
+        if (active) {
+          this.useSource(active);
+        } else {
+          LiveTvRepository.forget();
+          LiveTvGuide.forget();
+          this.source = null;
+          this.data = null;
+          this.mode = "playlists";
+          this.zone = "list";
+          this.listIndex = 0;
+          this.render();
+        }
+        return;
+      }
+    }
+    if (this.mode === "playlists") this.render();
+  },
+
+  // A background refresh replaced the saved list: keep the same group and
+  // channel highlighted where they still exist.
+  onPlaylistRefreshed(data) {
+    if (this.destroyed || !data || data.sourceId !== this.source?.id || !this.data) return;
+    const groupId = this.data.groups?.[this.groupIndex]?.id;
+    const current = this.currentChannel();
+    this.data = data;
+    const oldGroupIndex = this.groupIndex;
+    const groupIndex = data.groups.findIndex((group) => group.id === groupId);
+    this.groupIndex = groupIndex >= 0 ? groupIndex : 0;
+    if (this.panelIndex === oldGroupIndex + 1) this.panelIndex = this.groupIndex + 1;
+    this.panelIndex = clamp(this.panelIndex, 0, data.groups.length);
+    this.refreshGroupChannels();
+    // M3U IDs follow the list's order, so the name has to match too.
+    const channelIndex = current
+      ? this.groupChannels.findIndex(
+          (channel) => channel.id === current.id && channel.name === current.name
+        )
+      : -1;
+    this.channelIndex = clamp(
+      channelIndex >= 0 ? channelIndex : this.channelIndex,
+      0,
+      Math.max(0, this.groupChannels.length - 1)
+    );
+    this.keepRowInView();
+    LiveTvGuide.attach(this.source, data);
+    if (this.mode === "browse") this.render();
   },
 
   refreshGroupChannels() {
@@ -524,8 +596,11 @@ export const LiveTvScreen = {
     if (this.isGuideView()) {
       this.setShellState();
       this.updateGuide();
+      this.placePreview();
+      this.resumePreview();
       return;
     }
+    this.placePreview();
     this.applyFocus();
   },
 
@@ -579,6 +654,7 @@ export const LiveTvScreen = {
           <div class="livetv-hero-actions">
             <div class="livetv-round-button focusable" data-zone="hero" data-row="0" title="Guide display">${GEAR_ICON}</div>
           </div>
+          ${this.previewOn() ? `<div class="livetv-preview" id="liveTvPreview"><p class="livetv-preview-note" id="liveTvPreviewNote">${escapeHtml(this.previewNote())}</p></div>` : ""}
         </section>
         ${this.gearOpen ? this.renderGear() : ""}
         <div class="livetv-body">
@@ -889,6 +965,7 @@ export const LiveTvScreen = {
 
   playlistRows() {
     const rows = LiveTvSources.list().map((source) => ({ kind: "source", source }));
+    if (LiveTvSetupSync.available()) rows.push({ kind: "sync" });
     rows.push({ kind: "add", type: "xtream", label: "+ Add an Xtream login" });
     rows.push({ kind: "add", type: "m3u", label: "+ Add an M3U playlist link" });
     if (this.source) {
@@ -896,6 +973,22 @@ export const LiveTvScreen = {
       rows.push({ kind: "back", label: "Back to the guide" });
     }
     return rows;
+  },
+
+  syncStatusText() {
+    if (!LiveTvSetupSync.enabled()) {
+      return "Playlists stay on this TV. Turn on to share them with your Nuvio account's other devices.";
+    }
+    const status = LiveTvSetupSync.status;
+    if (status.state === "syncing") return "Syncing…";
+    if (status.state === "error") return status.message;
+    if (status.lastSyncAt) {
+      const minutes = Math.floor((Date.now() - status.lastSyncAt) / 60000);
+      const when =
+        minutes < 1 ? "just now" : minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
+      return `Playlists synced with your Nuvio account · ${when}`;
+    }
+    return "Playlists sync with your Nuvio account's other devices.";
   },
 
   renderPlaylists() {
@@ -913,6 +1006,16 @@ export const LiveTvScreen = {
                 <span class="livetv-muted">${escapeHtml(kind)}${source.id === activeId ? " · in use" : ""}</span>
               </div>
               <div class="livetv-list-button livetv-remove-button focusable${removing ? " is-warning" : ""}" data-zone="list" data-row="${index}" data-col="1">${removing ? "Press OK again to remove" : "Remove"}</div>
+            </div>`;
+        }
+        if (row.kind === "sync") {
+          const on = LiveTvSetupSync.enabled();
+          return `<div class="livetv-playlist-row">
+              <div class="livetv-list-button focusable" data-zone="list" data-row="${index}" data-col="0">
+                <span class="livetv-playlist-name">${on ? "Sync now" : "Setup Sync is off"}</span>
+                <span class="livetv-muted">${escapeHtml(this.syncStatusText())}</span>
+              </div>
+              <div class="livetv-list-button livetv-remove-button focusable" data-zone="list" data-row="${index}" data-col="1">${on ? "Turn off" : "Turn on"}</div>
             </div>`;
         }
         return `<div class="livetv-playlist-row">
@@ -1096,12 +1199,97 @@ export const LiveTvScreen = {
 
   // ---- guide actions ----------------------------------------------------
 
+  // With the preview window on, OK plays a channel there and OK on the same
+  // channel again goes full screen (Android); otherwise straight to full screen.
   play(channel = this.currentChannel()) {
     const params = LiveTvRepository.playbackParams(this.source, channel);
     if (!params) return;
+    if (this.previewOn() && !this.isPreviewing(channel)) {
+      const rect = this.previewRect();
+      if (rect && video.play(channel, { rect, params })) {
+        memory.preview = { sourceId: this.source.id, id: channel.id, name: channel.name };
+        this.updatePreviewNote();
+        return;
+      }
+    }
+    memory.preview = this.isPreviewing(channel)
+      ? { sourceId: this.source.id, id: channel.id, name: channel.name }
+      : null;
+    video.stop();
     memory.playedId = channel.id;
     this.rememberPosition();
     Router.navigate("player", params);
+  },
+
+  // ---- preview window ---------------------------------------------------
+
+  previewOn() {
+    const display = LiveTvGuideDisplay.get();
+    return display.showPreview && display.showInfo && this.mode === "browse" && Boolean(this.data);
+  },
+
+  isPreviewing(channel) {
+    const current = video.current();
+    return Boolean(
+      current && channel && current.id === channel.id && current.name === channel.name
+    );
+  },
+
+  previewRect() {
+    const slot = this.container?.querySelector("#liveTvPreview");
+    const app = document.getElementById("app");
+    if (!slot || !app) return null;
+    const r = slot.getBoundingClientRect();
+    const a = app.getBoundingClientRect();
+    if (!r.width || !a.width) return null;
+    const scale = a.width / (app.offsetWidth || a.width);
+    return {
+      x: (r.left - a.left) / scale,
+      y: (r.top - a.top) / scale,
+      width: r.width / scale,
+      height: r.height / scale
+    };
+  },
+
+  previewNote() {
+    if (!video.current()) return "Press OK on a channel to preview";
+    if (video.state === "starting") return "Loading…";
+    if (video.state === "error")
+      return "This channel didn't play here. Press OK again for full screen.";
+    return "";
+  },
+
+  updatePreviewNote() {
+    const note = this.container?.querySelector("#liveTvPreviewNote");
+    if (note) note.textContent = this.previewNote();
+  },
+
+  // After each redraw the picture follows its slot; no slot, no picture.
+  placePreview() {
+    if (!video.current()) return;
+    const rect = this.gearOpen ? null : this.previewRect();
+    if (rect) video.move(rect);
+    else this.stopPreview({ keep: this.gearOpen });
+  },
+
+  stopPreview({ keep = false } = {}) {
+    if (!keep) memory.preview = null;
+    if (video.current()) video.stop();
+    this.updatePreviewNote();
+  },
+
+  // Back from full screen, or the gear closed: the same channel again.
+  resumePreview() {
+    const wanted = memory.preview;
+    if (!wanted || !this.previewOn() || this.gearOpen || video.current()) return;
+    if (wanted.sourceId !== this.source?.id) return;
+    const channel = (this.data?.channels || []).find(
+      (entry) => entry.id === wanted.id && entry.name === wanted.name
+    );
+    const rect = this.previewRect();
+    const params = channel && LiveTvRepository.playbackParams(this.source, channel);
+    if (!rect || !params || !video.play(channel, { rect, params })) memory.preview = null;
+    this.updatePreviewNote();
   },
 
   openSearch() {
@@ -1617,13 +1805,19 @@ export const LiveTvScreen = {
         rows: [
           [
             {
+              id: "preview",
+              label: "Preview window",
+              note: display.showInfo ? "Small live video" : "Shown in the info panel",
+              on: display.showPreview
+            },
+            {
               id: "smallHeader",
               label: "Smaller top",
               note: "More channels fit",
               on: display.smallHeader
-            },
-            { id: "clock24", label: "24-hour clock", on: !use12HourClock() }
+            }
           ],
+          [{ id: "clock24", label: "24-hour clock", on: !use12HourClock() }],
           [
             { id: "size", label: "Guide size", value: SIZE_LABELS[display.size] },
             { id: "darkness", label: "Guide darkness", value: DARKNESS_LABELS[display.darkness] }
@@ -1725,7 +1919,10 @@ export const LiveTvScreen = {
     }
     if (item.id.indexOf("part:") === 0) LiveTvGuideDisplay.togglePart(item.id.slice(5));
     else if (item.id === "showInfo") LiveTvGuideDisplay.update({ showInfo: !display.showInfo });
-    else if (item.id === "smallHeader") {
+    else if (item.id === "preview") {
+      LiveTvGuideDisplay.update({ showPreview: !display.showPreview });
+      if (display.showPreview) this.stopPreview();
+    } else if (item.id === "smallHeader") {
       LiveTvGuideDisplay.update({ smallHeader: !display.smallHeader });
     } else if (item.id === "clock24") {
       LiveTvGuideDisplay.update({ use24HourClock: use12HourClock() });
@@ -1817,6 +2014,18 @@ export const LiveTvScreen = {
       this.openBrowse();
       return;
     }
+    if (row.kind === "sync") {
+      if (this.listColumn === 1) {
+        LiveTvSetupSync.setEnabled(!LiveTvSetupSync.enabled());
+        this.listColumn = 0;
+      } else if (LiveTvSetupSync.enabled()) {
+        void LiveTvSetupSync.syncNow();
+      } else {
+        LiveTvSetupSync.setEnabled(true);
+      }
+      this.render();
+      return;
+    }
     if (row.kind === "reload") {
       this.mode = "browse";
       this.zone = "grid";
@@ -1830,6 +2039,7 @@ export const LiveTvScreen = {
         return;
       }
       LiveTvSources.remove(row.source.id);
+      LiveTvRepository.removeSaved(row.source.id);
       this.confirmRemoveId = "";
       if (this.source?.id === row.source.id) {
         LiveTvRepository.forget();
@@ -1968,7 +2178,7 @@ export const LiveTvScreen = {
     const row = rows[this.listIndex];
     if (code === KEY.UP || code === KEY.DOWN) {
       this.listIndex = clamp(this.listIndex + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
-      if (rows[this.listIndex]?.kind !== "source") this.listColumn = 0;
+      if (!["source", "sync"].includes(rows[this.listIndex]?.kind)) this.listColumn = 0;
       if (this.confirmRemoveId) {
         this.confirmRemoveId = "";
         this.render();
@@ -1977,7 +2187,11 @@ export const LiveTvScreen = {
       }
       return true;
     }
-    if (code === KEY.RIGHT && row?.kind === "source" && this.listColumn === 0) {
+    if (
+      code === KEY.RIGHT &&
+      (row?.kind === "source" || row?.kind === "sync") &&
+      this.listColumn === 0
+    ) {
       this.listColumn = 1;
       this.applyFocus();
       return true;

@@ -10,15 +10,64 @@ import {
   xtreamLogin,
   xtreamShortEpg
 } from "./xtreamClient.js";
+import { LiveTvChannelCache } from "./liveTvChannelCache.js";
 
 export const ALL_CHANNELS_GROUP = "__all__";
 const UNGROUPED_LABEL = "Other";
 const EPG_CACHE_MS = 5 * 60 * 1000;
 const EPG_CACHE_LIMIT = 60;
+// Android's default "update playlists every" setting: a saved list older than
+// this is shown at once and replaced in the background.
+export const PLAYLIST_REFRESH_MS = 24 * 60 * 60 * 1000;
 
 let loaded = null; // { sourceId, channels, groups, account, loadedAt }
 let loading = null; // { sourceId, promise }
 const epgCache = new Map();
+let refreshing = null; // sourceId being refreshed in the background
+const refreshListeners = new Set();
+
+function fromRecord(record) {
+  return {
+    channels: record.channels,
+    groups: record.groups,
+    account: record.account || null,
+    epgUrl: record.epgUrl || ""
+  };
+}
+
+function saveLater(source, result) {
+  // After the guide has drawn: writing a big list takes a moment on a TV.
+  const timer = setTimeout(() => {
+    void LiveTvChannelCache.write(source, result).catch(() => {});
+  }, 1500);
+  timer?.unref?.();
+}
+
+// Downloads the playlist again behind a saved list and swaps it in.
+function refreshInBackground(source) {
+  if (refreshing === source.id) return;
+  refreshing = source.id;
+  loadSource(source).then(
+    (result) => {
+      if (refreshing === source.id) refreshing = null;
+      if (loaded?.sourceId !== source.id) return;
+      loaded = { sourceId: source.id, loadedAt: Date.now(), savedAt: Date.now(), ...result };
+      epgCache.clear();
+      saveLater(source, result);
+      refreshListeners.forEach((listener) => {
+        try {
+          listener(loaded);
+        } catch (_) {
+          // A screen's own problem; the next one still hears about it.
+        }
+      });
+    },
+    () => {
+      // Keep showing the saved list; the next opening tries again.
+      if (refreshing === source.id) refreshing = null;
+    }
+  );
+}
 
 function buildGroups(channels, groupOrder = []) {
   const counts = new Map();
@@ -69,22 +118,46 @@ export const LiveTvRepository = {
 
   async load(source, { force = false } = {}) {
     if (!source) return null;
-    if (!force && loaded?.sourceId === source.id) return loaded;
+    if (!force && loaded?.sourceId === source.id) {
+      if (Date.now() - (loaded.savedAt || loaded.loadedAt) > PLAYLIST_REFRESH_MS) {
+        refreshInBackground(source);
+      }
+      return loaded;
+    }
     if (!force && loading?.sourceId === source.id) return loading.promise;
     // Let the previous playlist go before loading the next one.
     loaded = null;
     epgCache.clear();
-    const promise = loadSource(source).then(
-      (result) => {
-        if (loading?.promise === promise) loading = null;
-        loaded = { sourceId: source.id, loadedAt: Date.now(), ...result };
-        return loaded;
-      },
-      (error) => {
-        if (loading?.promise === promise) loading = null;
-        throw error;
-      }
-    );
+    const saved = force ? Promise.resolve(null) : LiveTvChannelCache.read(source).catch(() => null);
+    const promise = saved
+      .then((record) => {
+        if (record) return { record };
+        return loadSource(source).then((result) => ({ result }));
+      })
+      .then(
+        ({ record, result }) => {
+          if (loading?.promise === promise) loading = null;
+          if (record) {
+            // The saved list: shown now, refreshed behind it once it's a day old.
+            loaded = {
+              sourceId: source.id,
+              loadedAt: Date.now(),
+              savedAt: Number(record.savedAt) || 0,
+              fromCache: true,
+              ...fromRecord(record)
+            };
+            if (Date.now() - loaded.savedAt > PLAYLIST_REFRESH_MS) refreshInBackground(source);
+          } else {
+            loaded = { sourceId: source.id, loadedAt: Date.now(), savedAt: Date.now(), ...result };
+            saveLater(source, result);
+          }
+          return loaded;
+        },
+        (error) => {
+          if (loading?.promise === promise) loading = null;
+          throw error;
+        }
+      );
     loading = { sourceId: source.id, promise };
     return promise;
   },
@@ -107,7 +180,19 @@ export const LiveTvRepository = {
   forget() {
     loaded = null;
     loading = null;
+    refreshing = null;
     epgCache.clear();
+  },
+
+  // A playlist was removed: drop its saved channels too.
+  removeSaved(sourceId) {
+    void LiveTvChannelCache.remove(sourceId).catch(() => {});
+  },
+
+  // Called with the new list when a background refresh replaces the shown one.
+  onRefresh(listener) {
+    refreshListeners.add(listener);
+    return () => refreshListeners.delete(listener);
   },
 
   channelsInGroup(groupId) {

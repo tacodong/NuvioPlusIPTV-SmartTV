@@ -235,8 +235,9 @@ export const SportsVideoWindow = {
       active?.fail();
     }
   },
-  play(next, { rect: target = rect } = {}) {
-    const params = next && SportsRepository.playbackParams(next);
+  // params: Live TV (fork) passes its own playback params; Sports' are looked up.
+  play(next, { rect: target = rect, params: given = null } = {}) {
+    const params = given || (next && SportsRepository.playbackParams(next));
     if (!params?.streamUrl || !host) return false;
     pending = null;
     if (active && next.id === channel.id) {

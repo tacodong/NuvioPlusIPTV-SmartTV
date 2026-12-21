@@ -329,7 +329,9 @@ export function isUnknownAudioTrackLanguageValue(value) {
     return false;
   }
   const normalizedCode = normalizeTrackLanguageCode(normalized);
-  const baseCode = String(normalizedCode || "").split("-")[0];
+  // Nuvio+IPTV Smart TV port: LANGUAGE_CODE_ALIASES maps "und" to "", so also
+  // test the raw code; otherwise an undetermined track is labelled "Und".
+  const baseCode = String(normalizedCode || normalized).split("-")[0];
   return ["und", "unk", "zxx"].includes(baseCode) || ["unknown", "unknown language", "undetermined", "undefined"].includes(normalized);
 }
 

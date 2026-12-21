@@ -1051,3 +1051,36 @@
 .livetv-size-large .livetv-group-tile {
   font-size: 32px;
 }
+
+/* Live TV (fork): the preview window at the right of the info panel (Android's
+   "Preview window"). The video itself is a layer over this spot
+   (sportsVideoWindow.js); this is its frame and the note shown under it. */
+.livetv-preview {
+  position: relative;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  height: 100%;
+  width: 378px;
+  margin-left: 20px;
+  border-radius: 20px;
+  background: #000;
+  overflow: hidden;
+}
+
+.livetv-info-small .livetv-preview {
+  width: 250px;
+}
+
+.livetv-preview-note {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  top: 50%;
+  margin: 0;
+  -webkit-transform: translateY(-50%);
+  transform: translateY(-50%);
+  color: #aaabac;
+  font-size: 22px;
+  line-height: 30px;
+  text-align: center;
+}

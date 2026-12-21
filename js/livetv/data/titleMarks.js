@@ -9,6 +9,8 @@ const PLAIN = "abdeghijklmnoprtuvwabcdefghijklmnoprstuvwxyzilnuabcdefghijklmnopr
 const SMALL_RUN = new RegExp(`[${SMALL}]+(?:\\s*[${SMALL}]+)*`, "g");
 const LIVE_MARK = /^\s*live\s*[:\-–|]\s*/i;
 const NEW_MARK = /^\s*new\s*[:\-–|]\s*|\s*[([]\s*new\s*[)\]]\s*/i;
+// Every NEW mark comes off ("NEW: Show (NEW)" -> "Show"), as on Android.
+const NEW_MARKS = new RegExp(NEW_MARK.source, "gi");
 const CACHE_LIMIT = 4096;
 
 const cache = new Map();
@@ -62,7 +64,7 @@ function workOut(title) {
   const live = LIVE_MARK.test(text) || smallLive;
   if (live) text = text.replace(LIVE_MARK, "");
   const isNew = NEW_MARK.test(text) || smallNew;
-  if (isNew) text = tidy(text.replace(NEW_MARK, " "));
+  if (isNew) text = tidy(text.replace(NEW_MARKS, " "));
   return { title: text || title, live, isNew };
 }
 

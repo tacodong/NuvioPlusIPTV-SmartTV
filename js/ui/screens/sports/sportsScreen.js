@@ -54,6 +54,7 @@ import {
   timeParts
 } from "./sportsParts.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
+import { LiveTvSetupSync } from "../../../livetv/sync/liveTvSetupSyncService.js";
 import { SportsExtensions, ask } from "./sportsExtensions.js";
 import {
   SportsVideoWindow as video,
@@ -282,6 +283,10 @@ export const SportsScreen = {
   // ---- data -------------------------------------------------------------
 
   async loadPlaylist() {
+    // Live TV (fork): a TV with no playlist yet may get one from Setup Sync.
+    const synced = LiveTvSetupSync.syncOnOpen();
+    if (!SportsRepository.source() && synced) await synced;
+    if (this.destroyed) return;
     if (!SportsRepository.source()) {
       this.playlistState = "none";
       this.scheduleRender();

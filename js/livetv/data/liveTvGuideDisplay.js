@@ -18,6 +18,8 @@ const DEFAULTS = {
   showInfo: true,
   hiddenParts: [],
   smallHeader: false,
+  // Android's "Preview window" (on there); off here until you turn it on.
+  showPreview: false,
   // null: the TV's own clock setting.
   use24HourClock: null,
   darkness: "darker",
@@ -32,9 +34,11 @@ let cached = null;
 function clean(value) {
   const stored = value && typeof value === "object" ? value : {};
   const settings = { ...DEFAULTS };
-  ["showInfo", "smallHeader", "showNumbers", "showLogos", "showNames"].forEach((key) => {
-    if (typeof stored[key] === "boolean") settings[key] = stored[key];
-  });
+  ["showInfo", "smallHeader", "showPreview", "showNumbers", "showLogos", "showNames"].forEach(
+    (key) => {
+      if (typeof stored[key] === "boolean") settings[key] = stored[key];
+    }
+  );
   if (typeof stored.use24HourClock === "boolean") settings.use24HourClock = stored.use24HourClock;
   if (Array.isArray(stored.hiddenParts)) {
     settings.hiddenParts = stored.hiddenParts.filter((part) => INFO_PARTS.indexOf(part) >= 0);
