@@ -55,12 +55,16 @@ import {
 } from "./sportsParts.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { SportsExtensions, ask } from "./sportsExtensions.js";
+import {
+  SportsVideoWindow as video,
+  SPORTS_VIDEO_RECTS as VIDEO_SLOTS
+} from "../../../livetv/sports/sportsVideoWindow.js";
 import "./sportsExtensionList.js";
 import { groupCopies } from "../../../livetv/sports/sportsMatcher.js";
-import { LEAGUES } from "../../../livetv/sports/sportsLeagues.js";
 import {
   SPORTS,
   homeFirst,
+  allLeagues,
   isShown,
   leagueOf,
   orderedSides,
@@ -91,13 +95,27 @@ const MAX_STRIP = 30;
 const LIST_FOCUS_Y = 312;
 // Every league, a sport at a time (the Edit League List order).
 const SPORT_KEYS = Object.keys(SPORTS);
-const LEAGUES_BY_SPORT = LEAGUES.map((league, index) => ({ league, index }))
-  .sort(
-    (a, b) =>
-      SPORT_KEYS.indexOf(a.league.sport) - SPORT_KEYS.indexOf(b.league.sport) || a.index - b.index
-  )
-  .map((entry) => entry.league);
+// Asked each time: leagues from schedules arrive after the start.
+function leaguesBySport() {
+  return allLeagues()
+    .map((league, index) => ({ league, index }))
+    .sort(
+      (a, b) =>
+        SPORT_KEYS.indexOf(a.league.sport) - SPORT_KEYS.indexOf(b.league.sport) || a.index - b.index
+    )
+    .map((entry) => entry.league);
+}
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
+
+// The remote's Play/Pause keys (webOS 415/19, Tizen 10252, keyboards 179).
+function mediaKey(event) {
+  const key = String(event?.key || "");
+  const code = Number(event?.originalKeyCode || event?.keyCode || 0);
+  if (key === "MediaPlayPause" || code === 179 || code === 10252) return "toggle";
+  if (key === "MediaPlay" || code === 415) return "play";
+  if (key === "MediaPause" || code === 19) return "pause";
+  return "";
+}
 
 // Where you were, kept across a trip to the player.
 const memory = {
@@ -127,7 +145,7 @@ const NOTICE_MS = 3000;
 export const SportsScreen = {
   container: null,
 
-  async mount(_params = {}, _context = {}) {
+  async mount(params = {}, _context = {}) {
     this.container = document.getElementById("sports");
     ScreenUtils.show(this.container);
     this.destroyed = false;
@@ -144,6 +162,7 @@ export const SportsScreen = {
     this.gameId = this.view === "game" ? memory.eventId : "";
     this.pageId = back ? memory.pageId : "";
     this.gameFrom = back ? memory.gameFrom : null;
+    this.pageFrom = back ? memory.pageFrom || null : null;
     this.tabId = back ? memory.tabId || "overview" : "overview";
     if (this.view === "game") this.zone = memory.gameZone || "channels";
     else if (this.view === "page") this.zone = "page";
@@ -181,6 +200,11 @@ export const SportsScreen = {
       this.clickBound = (event) => this.handleClick(event);
       this.container.addEventListener("click", this.clickBound);
     }
+    this.returnParams = params;
+    this.playingEventId = back ? memory.playingEventId || "" : "";
+    this.pendingWatch = null;
+    video.attach();
+    this.videoUnsubscribe = video.subscribe(() => this.scheduleRender());
     this.repoUnsubscribe = SportsRepository.subscribe(() => this.scheduleRender());
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleRender());
     this.clockTimer = setInterval(() => this.scheduleRender(), CLOCK_MS);
@@ -205,6 +229,9 @@ export const SportsScreen = {
     this.holdTimer = null;
     this.repoUnsubscribe?.();
     this.guideUnsubscribe?.();
+    this.videoUnsubscribe?.();
+    this.videoUnsubscribe = null;
+    video.stop();
     this.repoUnsubscribe = null;
     this.guideUnsubscribe = null;
     if (this.container && this.clickBound)
@@ -224,7 +251,9 @@ export const SportsScreen = {
     memory.channelIndex = this.channelIndex;
     memory.pageId = this.pageId;
     memory.gameFrom = this.gameFrom;
+    memory.pageFrom = this.pageFrom;
     memory.tabId = this.tabId;
+    memory.playingEventId = this.playingEventId;
   },
 
   // ---- data -------------------------------------------------------------
@@ -250,6 +279,168 @@ export const SportsScreen = {
       this.playlistState = "error";
     }
     this.scheduleRender();
+    this.restoreVideo();
+  },
+
+  // ---- the video window (Android VideoSlot) ----------------------------------
+
+  // Games play in a window beside the list (setting videoWindow, on unless
+  // turned off), once there's a playlist.
+  windowInUse() {
+    return this.settings.videoWindow !== false && this.playlistState === "ready";
+  },
+
+  // Back from full screen: the same channel carries on in the window.
+  restoreVideo() {
+    if (this.destroyed || !this.windowInUse() || !this.returnParams?.sportsVideoReturn) return;
+    const params = this.returnParams;
+    this.returnParams = null;
+    video.restore(params, this.slotRect() || VIDEO_SLOTS[this.view === "game" ? "game" : "hub"]);
+  },
+
+  // Where the window's slot is, in the app's 1920 x 1080 pixels.
+  slotRect() {
+    const slot = this.container?.querySelector(".sports-video-slot");
+    const app = document.getElementById("app");
+    if (!slot || !app) return null;
+    const r = slot.getBoundingClientRect();
+    const a = app.getBoundingClientRect();
+    if (!r.width || !a.width) return null;
+    const scale = a.width / (app.offsetWidth || a.width);
+    return {
+      x: (r.left - a.left) / scale,
+      y: (r.top - a.top) / scale,
+      width: r.width / scale,
+      height: r.height / scale
+    };
+  },
+
+  // After each redraw: the picture follows its slot; no slot, no picture.
+  placeVideo() {
+    if (!video.current()) return;
+    const rect = this.slotRect();
+    if (rect) video.move(rect);
+    else {
+      video.stop();
+      this.playingEventId = "";
+    }
+  },
+
+  playInWindow(channel, ev) {
+    const rect = this.slotRect() || VIDEO_SLOTS[this.view === "game" ? "game" : "hub"];
+    if (!video.play(channel, { rect })) return false;
+    this.playingEventId = ev?.id || "";
+    this.render();
+    return true;
+  },
+
+  // OK on the playing channel again: full screen (Android).
+  fullScreen(channel) {
+    this.rememberPosition();
+    if (!video.goFullScreen(channel)) this.play(channel);
+  },
+
+  // Holding OK on a game when no channel has it yet: it starts once one does
+  // (up to 10 minutes; Android).
+  checkPendingWatch() {
+    const want = this.pendingWatch;
+    if (!want) return;
+    if (Date.now() > want.until || !this.windowInUse()) {
+      this.pendingWatch = null;
+      return;
+    }
+    const ev = (this.allEvents || []).find((e) => e.id === want.id);
+    const best = ev && this.gameGroups(ev)[0]?.[0];
+    if (!best) return;
+    this.pendingWatch = null;
+    this.playInWindow(best.channel, ev);
+  },
+
+  videoSlotInner() {
+    const state = video.state;
+    if (video.current() && (state === "playing" || state === "paused"))
+      return state === "paused" ? `<div class="sports-video-paused">❚❚</div>` : "";
+    if (video.current() && state === "starting")
+      return `<div class="sports-video-idle"><div class="sports-video-idle-title">Starting ${escapeHtml(video.current().name || "")}…</div></div>`;
+    if (state === "error")
+      return `<div class="sports-video-idle"><div class="sports-video-idle-title">Couldn't play this channel</div><div class="sports-video-idle-note">Try another of the game's channels.</div></div>`;
+    return `
+      <div class="sports-video-idle">
+        <div class="sports-video-idle-icon">▶</div>
+        <div class="sports-video-idle-title">Pick a game to watch here</div>
+        <div class="sports-video-idle-note">Hold OK on a game, or open it and pick a channel</div>
+      </div>`;
+  },
+
+  // The hub's right side with the window (Android VideoSlot + NowPlayingPanel).
+  renderVideoSide() {
+    const playing = video.current();
+    const ev = playing && (this.allEvents || []).find((e) => e.id === this.playingEventId);
+    let panel;
+    if (playing && ev) {
+      const others = this.gameGroups(ev)
+        .map((group) => group[0].channel)
+        .filter((c) => c.id !== playing.id)
+        .slice(0, 2)
+        .map((c) => c.name);
+      panel = `
+        ${scoreboard(ev, Boolean(this.settings.hideScores), this.now, false)}
+        <div class="sports-card-box sports-watching">
+          <div class="sports-watching-label">WATCHING ON</div>
+          <div class="sports-watching-name">${escapeHtml(playing.name)}</div>
+          ${others.length ? `<div class="sports-watching-also">Also on ${escapeHtml(others.join(", "))}</div>` : ""}
+        </div>`;
+    } else {
+      const text = playing
+        ? "Playing a channel that isn't showing a game from this page."
+        : "Hold OK on a game to watch it here while you browse. OK opens the game info.";
+      panel = `<div class="sports-card-box sports-now-playing">${escapeHtml(text)}</div>`;
+    }
+    return `
+      <div class="sports-video-slot">${this.videoSlotInner()}</div>
+      ${panel}`;
+  },
+
+  // The game page's top left with the window: the picture and the teams small
+  // beside it (Android GamePreviewHeader).
+  renderGameVideo(ev) {
+    const hide = Boolean(this.settings.hideScores);
+    const sides = orderedSides(ev);
+    const score = showsScore(ev, hide);
+    const teams = sides
+      .map(
+        (side) => `
+        <div class="sports-mini-team">
+          ${teamLogo(side.team, 44, "sports-mini-logo")}
+          <span class="sports-mini-text">
+            <span class="sports-mini-name">${escapeHtml(side.team.abbr && side.team.abbr.length <= 5 ? side.team.abbr : side.team.name)}</span>
+            ${side.record && !hide ? `<span class="sports-mini-record">${escapeHtml(side.record)}</span>` : ""}
+          </span>
+          ${score && side.score != null ? `<span class="sports-mini-score">${escapeHtml(side.score)}</span>` : ""}
+        </div>`
+      )
+      .join("");
+    let state;
+    if (ev.state === "LIVE")
+      state = `<div class="sports-mini-state is-live">● ${escapeHtml(hide ? "LIVE" : ev.status || "LIVE")}</div>`;
+    else if (ev.state === "POST")
+      state = `<div class="sports-mini-state">${escapeHtml(hide ? "Over" : "Final")}</div>`;
+    else
+      state = `<div class="sports-mini-state">${escapeHtml(ev.hasTime ? formatTime(ev.startMs) : ev.note || "")}</div>`;
+    return `
+      <div class="sports-game-top">
+        <div class="sports-video-slot is-game">${this.videoSlotInner()}</div>
+        <div class="sports-mini-teams">${sides.length ? teams : `<div class="sports-mini-name">${escapeHtml(ev.title)}</div>`}${state}</div>
+      </div>`;
+  },
+
+  // The two teams' colours across the top of the game page (Android TeamColourWash).
+  renderWash(ev) {
+    const sides = orderedSides(ev);
+    if (sides.length !== 2) return "";
+    const a = bandColor(teamColor(sides[0].team)).join(",");
+    const b = bandColor(teamColor(sides[1].team)).join(",");
+    return `<div class="sports-wash" style="background:-webkit-linear-gradient(left, rgba(${a},0.78), rgba(${a},0.3) 38%, rgba(${b},0.3) 62%, rgba(${b},0.78));background:linear-gradient(90deg, rgba(${a},0.78), rgba(${a},0.3) 38%, rgba(${b},0.3) 62%, rgba(${b},0.78))"></div>`;
   },
 
   // Days further out are asked for when you open them.
@@ -375,7 +566,9 @@ export const SportsScreen = {
     this.applyFocus();
     this.placeRows();
     this.placing = false;
+    this.placeVideo();
     this.scheduleGuideCheck();
+    if (this.pendingWatch) setTimeout(() => this.checkPendingWatch(), 0);
   },
 
   // ---- All Events ----------------------------------------------------------
@@ -393,7 +586,7 @@ export const SportsScreen = {
           </section>
           <aside class="sports-side">${this.renderSide()}</aside>
         </div>
-        <div class="sports-hint">OK: game info  ·  Hold OK: watch it</div>
+        <div class="sports-hint">OK: game info  ·  Hold OK: watch it${this.windowInUse() ? " in the window" : ""}</div>
         ${this.renderStatus()}
       </div>
     `;
@@ -486,6 +679,17 @@ export const SportsScreen = {
 
   openPage(id) {
     this.pinFirst = false;
+    // Opened from a game (its Table tab…): Back returns to that game.
+    this.pageFrom =
+      this.view === "game"
+        ? {
+            gameId: this.gameId,
+            gameFrom: this.gameFrom,
+            zone: this.zone,
+            tabId: this.tabId,
+            tabIndex: this.tabIndex
+          }
+        : null;
     if (this.view === "game") this.gameId = "";
     if (id === "allEvents") {
       this.view = "hub";
@@ -512,6 +716,21 @@ export const SportsScreen = {
         ${this.renderStatus()}
       </div>
     `;
+  },
+
+  backToGame() {
+    const from = this.pageFrom;
+    this.pageFrom = null;
+    const ev = (this.allEvents || []).find((e) => e.id === from.gameId);
+    if (!ev) return this.toTopBar();
+    this.view = "game";
+    this.gameId = from.gameId;
+    this.gameFrom = from.gameFrom;
+    this.tabId = from.tabId;
+    this.tabIndex = from.tabIndex;
+    this.zone = from.zone;
+    this.render();
+    return true;
   },
 
   toTopBar() {
@@ -640,8 +859,8 @@ export const SportsScreen = {
   },
 
   renderList() {
-    const shown = LEAGUES_BY_SPORT.filter((league) => isShown(league, this.settings)).length;
-    const regionLeagues = LEAGUES_BY_SPORT.filter(
+    const shown = leaguesBySport().filter((league) => isShown(league, this.settings)).length;
+    const regionLeagues = leaguesBySport().filter(
       (league) => league.regions.indexOf(regionOf(this.settings)) !== -1
     );
     const hidden = regionLeagues.filter((league) => !isShown(league, this.settings)).length;
@@ -731,6 +950,7 @@ export const SportsScreen = {
   // The right side when there's no video window (Android HubIdlePanel): the
   // highlighted game's scoreboard and the channels it's on.
   renderSide() {
+    if (this.windowInUse()) return this.renderVideoSide();
     const ev = this.focusedEvent() || this.games[0];
     if (!ev) {
       return `
@@ -785,8 +1005,8 @@ export const SportsScreen = {
 
   dialogLeagues() {
     const region = regionOf(this.settings);
-    const inRegion = LEAGUES_BY_SPORT.filter((l) => l.regions.indexOf(region) !== -1);
-    const others = LEAGUES_BY_SPORT.filter((l) => l.regions.indexOf(region) === -1);
+    const inRegion = leaguesBySport().filter((l) => l.regions.indexOf(region) !== -1);
+    const others = leaguesBySport().filter((l) => l.regions.indexOf(region) === -1);
     return inRegion.concat(others);
   },
 
@@ -872,11 +1092,12 @@ export const SportsScreen = {
       .join(" · ");
     return `
       <div class="sports-page sports-game-page">
+        ${this.windowInUse() ? this.renderWash(ev) : ""}
         ${this.strip.length ? this.renderStrip(ev) : ""}
         <div class="sports-crumb"><span class="sports-crumb-back">‹  Sports</span><span class="sports-crumb-path">${escapeHtml(crumbs)}</span></div>
         <div class="sports-game-body">
           <section class="sports-game-left">
-            ${scoreboard(ev, hide, this.now, true)}
+            ${this.windowInUse() ? this.renderGameVideo(ev) : scoreboard(ev, hide, this.now, true)}
             ${this.renderActions(ev)}
             ${this.renderTabs(ev)}
             <div class="sports-tab-body">${this.renderTabBody(ev)}</div>
@@ -1052,7 +1273,17 @@ export const SportsScreen = {
 
   watchBest(ev) {
     const best = this.gameGroups(ev)[0]?.[0];
-    if (best) this.play(best.channel);
+    if (best) this.watchChannel(best.channel, ev);
+  },
+
+  // A channel from the game page: into the window, OK again: full screen.
+  watchChannel(channel, ev) {
+    if (!this.windowInUse() || ev.state === "POST") {
+      this.play(channel);
+      return;
+    }
+    if (video.current()?.id === channel.id && video.state !== "error") this.fullScreen(channel);
+    else this.playInWindow(channel, ev);
   },
 
   recheck(ev) {
@@ -1141,6 +1372,8 @@ export const SportsScreen = {
           ? `<span class="sports-channel-progress" style="width:${Math.round(((now - p.start) / (p.end - p.start)) * 100)}%"></span>`
           : "";
       const focused = this.zone === "channels" && index === this.channelIndex;
+      if (video.current()?.id === m.channel.id)
+        badge = `<span class="sports-chip-badge is-playing">▶ PLAYING</span>`;
       return `
         <div class="sports-channel-card focusable${info.dim ? " is-dim" : ""}${focused ? " focused" : ""}" data-zone="channels" data-pos="${index}">
           <span class="sports-channel-tile">${channelLogo(m.channel)}</span>
@@ -1527,9 +1760,23 @@ export const SportsScreen = {
 
   watchGame(ev) {
     if (!ev) return;
-    const best = this.channelGroups(ev)[0]?.[0];
-    if (best && ev.state !== "POST") this.play(best.channel);
-    else this.openGame(ev);
+    const best = this.gameGroups(ev)[0]?.[0];
+    if (ev.state === "POST") {
+      // Over: pick a channel on its page (Android).
+      this.openGame(ev);
+      return;
+    }
+    if (!this.windowInUse()) {
+      if (best) this.play(best.channel);
+      else this.openGame(ev);
+      return;
+    }
+    if (best) {
+      this.playInWindow(best.channel, ev);
+      return;
+    }
+    this.pendingWatch = { id: ev.id, until: Date.now() + 10 * 60000 };
+    this.notice(`Looking for a channel for ${ev.title}…`);
   },
 
   moveList(delta) {
@@ -1539,9 +1786,9 @@ export const SportsScreen = {
     if (next === this.listIndex) return;
     this.listIndex = next;
     if (next > 0) this.focusedId = this.games[next - 1].id;
-    // Only the panel changes with the highlight.
+    // Only the panel changes with the highlight (the window's side doesn't).
     const side = this.container.querySelector(".sports-side");
-    if (side) side.innerHTML = this.renderSide();
+    if (side && !this.windowInUse()) side.innerHTML = this.renderSide();
     this.applyFocus();
     this.scheduleGuideCheck();
   },
@@ -1638,10 +1885,11 @@ export const SportsScreen = {
   },
 
   playChannel() {
-    const group = this.gameGroups(this.gameEvent())[this.channelIndex];
+    const ev = this.gameEvent();
+    const group = this.gameGroups(ev)[this.channelIndex];
     if (group) {
       this.zone = "channels";
-      this.play(group[0].channel);
+      this.watchChannel(group[0].channel, ev);
     }
   },
 
@@ -1671,6 +1919,7 @@ export const SportsScreen = {
     if (this.view === "page") {
       const page = this.currentPage();
       if (page && ask(() => page.onBack?.(this.host, this.pageState(page.id)), false)) return true;
+      if (this.pageFrom && this.zone !== "top") return this.backToGame();
       return this.toTopBar();
     }
     this.listTop = 0;
@@ -1729,6 +1978,15 @@ export const SportsScreen = {
       return;
     }
 
+    // Play/Pause: the window's picture (Android).
+    const media = mediaKey(event);
+    if (media && video.current() && this.zone !== "dialog") {
+      event?.preventDefault?.();
+      if (media === "toggle" ? video.state === "paused" : media === "play") video.resume();
+      else video.pause();
+      return;
+    }
+
     if (
       [KEY.LEFT, KEY.UP, KEY.RIGHT, KEY.DOWN].includes(code) &&
       !allowDpadRepeat(this, event, { horizontalMs: 120, verticalMs: 70 })
@@ -1755,6 +2013,16 @@ export const SportsScreen = {
 
   onKeyUp(event) {
     const code = Number(event?.keyCode || 0);
+    if (this.zone === "page") {
+      const page = this.currentPage();
+      if (
+        page?.onKeyUp &&
+        ask(() => page.onKeyUp(this.host, code, this.pageState(page.id), event), false)
+      ) {
+        event?.preventDefault?.();
+        return;
+      }
+    }
     if ([KEY.LEFT, KEY.UP, KEY.RIGHT, KEY.DOWN].includes(code)) resetDpadRepeat(this);
     if (code === KEY.ENTER && this.holdTimer) {
       // A short press: the game's page.
