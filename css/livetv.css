@@ -1,84 +1,408 @@
 /* Live TV (Nuvio + IPTV). Kept out of the shared stylesheets so upstream
-   merges stay clean. */
+   merges stay clean. Plain px and prefixed flex only: the oldest TVs run
+   Chrome 38 (no gap, min() or grid). Canvas is 1920 x 1080. */
 
-.livetv-probe-shell {
-  box-sizing: border-box;
-  height: 100%;
-  padding: 48px 64px 48px 160px;
-  color: #f4f4f6;
-  background: #0e0f12;
-  font-size: 22px;
+.livetv-shell {
+  width: 100vw;
+  height: var(--app-screen-height, 100vh);
+  overflow: hidden;
 }
 
-.livetv-probe-header h1 {
-  margin: 0 0 8px;
-  font-size: 40px;
+.livetv-shell .livetv-main {
+  padding: 0 64px 0 72px;
+  overflow: hidden;
+  color: var(--text-color, #ffffff);
 }
 
-.livetv-probe-header p {
-  margin: 0 0 6px;
-  color: #a9abb3;
-  font-size: 18px;
-  word-break: break-all;
-}
+/* ---- header ---- */
 
-.livetv-probe-body {
+.livetv-header {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  margin-top: 24px;
-  height: 760px;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 150px;
+  padding-top: 24px;
+  box-sizing: border-box;
 }
 
-.livetv-probe-actions {
-  width: 440px;
-  -webkit-flex-shrink: 0;
-  flex-shrink: 0;
-  margin-right: 32px;
-}
-
-.livetv-probe-action {
-  display: block;
-  width: 100%;
-  margin: 0 0 12px;
-  padding: 14px 20px;
-  border: 2px solid transparent;
-  border-radius: 12px;
-  background: #1c1e24;
-  color: #f4f4f6;
-  font-size: 22px;
-  text-align: left;
-}
-
-.livetv-probe-action.focused {
-  border-color: #f4f4f6;
-  background: #2c2f38;
-}
-
-.livetv-probe-results {
+.livetv-header-text {
   -webkit-box-flex: 1;
   -webkit-flex: 1;
   flex: 1;
+  min-width: 0;
+}
+
+.livetv-title {
+  margin: 0;
+  font-size: 48px;
+  line-height: 60px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.livetv-subtitle {
+  margin: 6px 0 0;
+  font-size: 24px;
+  color: var(--text-secondary, #b3b3b3);
+  white-space: nowrap;
   overflow: hidden;
-  font-family: monospace;
-  font-size: 17px;
-  line-height: 1.4;
+  text-overflow: ellipsis;
 }
 
-.livetv-probe-line {
+.livetv-header-actions {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.livetv-header-button {
+  margin-left: 16px;
+  padding: 14px 32px;
+  border: 0;
+  border-radius: 40px;
+  background: var(--card-bg, #222222);
+  color: var(--text-color, #ffffff);
+  font-size: 24px;
+  font-family: inherit;
+}
+
+.livetv-header-button.focused {
+  background: var(--text-color, #ffffff);
+  color: var(--bg-color, #0d0d0d);
+}
+
+/* ---- browse ---- */
+
+.livetv-body {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  height: 880px;
+}
+
+.livetv-groups {
+  width: 400px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 24px;
+  overflow: hidden;
+}
+
+.livetv-channels {
+  width: 680px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 32px;
+  overflow: hidden;
+}
+
+.livetv-details {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 32px;
+  border-radius: 24px;
+  background: var(--bg-elevated, #1a1a1a);
+  box-sizing: border-box;
+  height: 800px;
+  overflow: hidden;
+}
+
+.livetv-group-row,
+.livetv-channel-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-bottom: 8px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  color: var(--text-secondary, #b3b3b3);
+}
+
+.livetv-group-row {
+  height: 64px;
+  padding: 0 24px;
+  font-size: 26px;
+}
+
+.livetv-group-name {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.livetv-group-count {
+  margin-left: 16px;
+  font-size: 22px;
+  color: var(--text-tertiary, #808080);
+}
+
+.livetv-group-row.is-selected,
+.livetv-channel-row.is-selected {
+  color: var(--text-color, #ffffff);
+  background: var(--card-bg, #222222);
+}
+
+.livetv-channel-row {
+  height: 72px;
+  padding: 0 20px;
+  font-size: 28px;
+}
+
+.livetv-group-row.focused,
+.livetv-channel-row.focused {
+  background: var(--text-color, #ffffff);
+  color: var(--bg-color, #0d0d0d);
+}
+
+.livetv-group-row.focused .livetv-group-count,
+.livetv-channel-row.focused .livetv-channel-number {
+  color: var(--bg-color, #0d0d0d);
+}
+
+.livetv-channel-number {
+  width: 76px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  font-size: 24px;
+  color: var(--text-tertiary, #808080);
+}
+
+.livetv-channel-logo {
+  width: 72px;
+  height: 48px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 20px;
+  object-fit: contain;
+}
+
+.livetv-channel-name {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.livetv-badge {
+  margin-left: 12px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 18px;
+  background: rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.livetv-channel-row.focused .livetv-badge {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.livetv-details-head {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-bottom: 32px;
+}
+
+.livetv-details-logo {
+  width: 160px;
+  height: 100px;
+  margin-right: 28px;
+  object-fit: contain;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.livetv-details-name {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 50px;
   margin-bottom: 6px;
-  word-break: break-all;
 }
 
-.livetv-probe-line.is-ok strong {
-  color: #6fdc8c;
+.livetv-programme {
+  margin-bottom: 28px;
 }
 
-.livetv-probe-line.is-fail strong {
-  color: #ff7a7a;
+.livetv-programme-label {
+  font-size: 22px;
+  color: var(--text-tertiary, #808080);
+  margin-bottom: 6px;
 }
 
-.livetv-probe-stamp,
-.livetv-probe-empty {
-  color: #a9abb3;
+.livetv-programme-title {
+  font-size: 30px;
+  line-height: 40px;
+}
+
+.livetv-programme.is-now .livetv-programme-title {
+  font-size: 34px;
+  font-weight: 600;
+}
+
+.livetv-progress {
+  height: 6px;
+  margin: 14px 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.livetv-progress-bar {
+  height: 100%;
+  background: var(--text-color, #ffffff);
+}
+
+.livetv-programme-description {
+  font-size: 24px;
+  line-height: 34px;
+  color: var(--text-secondary, #b3b3b3);
+  max-height: 136px;
+  overflow: hidden;
+}
+
+.livetv-muted {
+  margin: 0;
+  font-size: 22px;
+  color: var(--text-tertiary, #808080);
+}
+
+.livetv-hint {
+  margin: 24px 0 0;
+  font-size: 22px;
+  color: var(--text-secondary, #b3b3b3);
+}
+
+.livetv-empty,
+.livetv-message {
+  padding: 40px 0;
+  font-size: 28px;
+  color: var(--text-secondary, #b3b3b3);
+}
+
+.livetv-error {
+  color: #ff8a80;
+}
+
+/* ---- playlists and form ---- */
+
+.livetv-playlists,
+.livetv-form {
+  width: 1100px;
+}
+
+.livetv-playlist-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  margin-bottom: 12px;
+}
+
+.livetv-list-button,
+.livetv-form-row {
+  border-radius: 16px;
+  background: var(--card-bg, #222222);
+  color: var(--text-color, #ffffff);
+  font-size: 28px;
+  box-sizing: border-box;
+}
+
+.livetv-list-button {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 22px 28px;
+}
+
+.livetv-playlist-name {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.livetv-remove-button {
+  -webkit-box-flex: 0;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  margin-left: 12px;
+  color: var(--text-secondary, #b3b3b3);
+}
+
+.livetv-remove-button.is-warning {
+  color: #ff8a80;
+}
+
+.livetv-list-button.focused,
+.livetv-form-row.focused {
+  background: var(--text-color, #ffffff);
+  color: var(--bg-color, #0d0d0d);
+}
+
+.livetv-list-button.focused .livetv-muted {
+  color: var(--bg-color, #0d0d0d);
+}
+
+.livetv-form-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-bottom: 12px;
+  padding: 14px 28px;
+}
+
+.livetv-form-label {
+  width: 300px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.livetv-form-input {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: var(--bg-color, #0d0d0d);
+  color: var(--text-color, #ffffff);
+  font-size: 26px;
+  font-family: inherit;
+}
+
+.livetv-form-row.focused .livetv-form-input {
+  border-color: var(--bg-color, #0d0d0d);
+}
+
+.livetv-form-button {
+  display: inline-block;
+  width: 260px;
+  margin-right: 12px;
+  text-align: center;
+  padding: 20px 28px;
+}
+
+.livetv-form-status {
+  margin: 16px 0 0;
+  font-size: 24px;
+  color: var(--text-secondary, #b3b3b3);
 }

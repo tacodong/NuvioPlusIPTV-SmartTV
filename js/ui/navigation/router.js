@@ -29,7 +29,7 @@ import { FolderDetailScreen } from "../screens/collection/folderDetailScreen.js"
 import { CollectionsScreen } from "../screens/collection/collectionsScreen.js";
 import { CollectionEditorScreen } from "../screens/collection/collectionEditorScreen.js";
 import { PartyScreen } from "../screens/party/partyScreen.js";
-import { LiveTvProbeScreen } from "../screens/livetv/liveTvProbeScreen.js";
+import { LiveTvScreen } from "../screens/livetv/liveTvScreen.js";
 import { Platform } from "../../platform/index.js";
 import { TizenCapabilities } from "../../platform/tizen/tizenCapabilities.js";
 import { markBootTiming } from "../../core/diagnostics/bootTiming.js";
@@ -126,7 +126,6 @@ const TIZEN_ROUTE_RETURN_BACK_GUARD_MS = 700;
 const WEBOS_NON_RESTORABLE_ROUTES = new Set([
   ...NON_BACKSTACK_ROUTES,
   "debugConsole",
-  "liveTvProbe",
   "plugin",
   "plugins",
   "catalogOrder",
@@ -211,7 +210,7 @@ Object.assign(Router, {
     collections: CollectionsScreen,
     collectionEditor: CollectionEditorScreen,
     watchParty: PartyScreen,
-    liveTvProbe: LiveTvProbeScreen
+    liveTv: LiveTvScreen
   },
   ...createRouterMethods01(),
   ...createRouterMethods02(),
