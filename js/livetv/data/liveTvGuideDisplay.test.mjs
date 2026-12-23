@@ -14,10 +14,11 @@ test("guide display starts on the Android defaults", () => {
   const display = LiveTvGuideDisplay.get();
   assert.equal(display.showInfo, true);
   assert.equal(display.smallHeader, false);
-  // Optional here (Android has it on): live video in the guide is opt-in on a TV.
-  assert.equal(display.showPreview, false);
+  assert.equal(display.showPreview, true);
+  assert.equal(display.showTimes, false);
   assert.equal(LiveTvGuideDisplay.update({ showPreview: true }).showPreview, true);
   assert.equal(LiveTvGuideDisplay.update({ showPreview: false }).showPreview, false);
+  assert.match([...store.values()].join(""), /"showPreview":false/);
   assert.equal(display.size, "standard");
   assert.equal(display.darkness, "darker");
   assert.equal(display.use24HourClock, null);

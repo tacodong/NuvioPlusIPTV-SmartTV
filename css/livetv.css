@@ -62,23 +62,21 @@
   padding: 14px 32px;
   border: 0;
   border-radius: 40px;
-  background: var(--card-bg, #222222);
+  background: var(--mui-card, #242424);
   color: var(--text-color, #ffffff);
   font-size: 24px;
   font-family: inherit;
 }
 
 .livetv-header-button.focused {
-  background: var(--text-color, #ffffff);
-  color: var(--bg-color, #0d0d0d);
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 3px var(--secondary-color, #fff);
 }
 
-/* ---- guide: around the grid, the Android layout (header card, group
-   column, theme backdrop); the grid itself, TiviMate's flat timeline.
-   9 rows of 72px at a 78px pitch. ---- */
+/* Android Guide and Channels */
 
 .livetv-shell.livetv-guide-mode .livetv-main {
-  padding: 43px 45px 6px;
+  padding: 43px 40px 6px 4px;
   box-sizing: border-box;
   height: var(--app-screen-height, 100vh);
 }
@@ -95,57 +93,64 @@
 /* ---- header card ---- */
 
 .livetv-hero {
-  display: -webkit-box;
-  display: -webkit-flex;
-  display: flex;
-  height: 250px;
+  position: relative;
+  height: 221px;
+  margin: 6px 0 8px;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  margin-top: 13px;
-  padding: 20px 24px;
-  box-sizing: border-box;
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  border-radius: 32px;
-  background: #242424;
 }
-
-.livetv-hero-info {
-  display: -webkit-box;
+.livetv-hero-info,
+.livetv-hero-title-row,
+.livetv-hero-channel {
   display: -webkit-flex;
   display: flex;
-  -webkit-box-flex: 1;
-  -webkit-flex: 1;
-  flex: 1;
-  min-width: 0;
-}
-
-.livetv-hero-poster {
-  display: -webkit-box;
-  display: -webkit-flex;
-  display: flex;
-  -webkit-box-align: center;
   -webkit-align-items: center;
   align-items: center;
-  -webkit-box-pack: center;
+}
+.livetv-hero-info {
+  height: 100%;
+  -webkit-align-items: flex-start;
+  align-items: flex-start;
+}
+.livetv-hero-info:empty,
+.livetv-info-off .livetv-hero-info,
+.livetv-hero-off .livetv-hero {
+  display: none;
+}
+.livetv-has-preview .livetv-hero-info {
+  margin-right: 511px;
+}
+.livetv-hero-poster {
+  position: relative;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
   -webkit-justify-content: center;
   justify-content: center;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  width: 144px;
-  height: 212px;
-  margin-right: 32px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  border-radius: 24px;
-  box-sizing: border-box;
-  background: rgba(var(--bg-color-rgb-legacy, 13, 13, 13), 0.66);
+  width: 147px;
+  height: 100%;
+  margin-right: 28px;
+  border-radius: 17px;
+  overflow: hidden;
+  background: var(--mui-raised, #2d2d2d);
 }
-
+.livetv-hero-poster > img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .livetv-hero-poster-logo {
   display: block;
-  width: 104px;
-  height: 104px;
+  width: 82%;
+  height: 76px;
+  text-align: center;
 }
-
 .livetv-hero-poster-logo img,
 .livetv-hero-channel-logo img,
 .livetv-row-logo img {
@@ -154,95 +159,66 @@
   height: 100%;
   object-fit: contain;
 }
-
 .livetv-hero-text {
-  -webkit-box-flex: 1;
   -webkit-flex: 1;
   flex: 1;
   min-width: 0;
+  max-height: 100%;
+  overflow: hidden;
 }
-
 .livetv-hero-channel {
-  display: -webkit-box;
-  display: -webkit-flex;
-  display: flex;
-  -webkit-box-align: center;
-  -webkit-align-items: center;
-  align-items: center;
-  height: 36px;
-  font-size: 26px;
-  font-weight: 500;
-  color: var(--text-secondary, #b3b3b3);
-  white-space: nowrap;
+  height: 32px;
+  font-size: 18px;
+  text-transform: uppercase;
+  color: #949494;
 }
-
 .livetv-hero-channel-logo {
   display: block;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  width: 56px;
-  height: 34px;
-  margin-right: 16px;
+  width: 31px;
+  height: 31px;
+  margin-right: 11px;
 }
-
 .livetv-hero-channel-logo.is-empty {
   display: none;
 }
-
-.livetv-hero-channel-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.livetv-hero-dot {
-  margin: 0 14px;
-}
-
-.livetv-hero-title {
-  margin: 6px 0 0;
-  font-size: 39px;
-  line-height: 51px;
-  font-weight: 800;
-  color: var(--text-color, #ffffff);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
+.livetv-hero-channel-name,
+.livetv-hero-title,
 .livetv-hero-meta {
-  font-size: 26px;
-  line-height: 34px;
-  color: var(--text-secondary, #b3b3b3);
-  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
+.livetv-hero-title {
+  margin: 3px 0 5px;
+  font-size: 37px;
+  line-height: 43px;
+}
+.livetv-hero-meta {
+  font-size: 21px;
+  line-height: 27px;
+  color: rgba(255, 255, 255, 0.82);
+}
 .livetv-hero-progress {
-  width: 520px;
-  height: 8px;
-  margin-top: 8px;
+  width: 425px;
+  max-width: 100%;
+  height: 6px;
+  margin-top: 3px;
   border-radius: 4px;
   overflow: hidden;
-  background: var(--border-color, #333333);
+  background: var(--mui-track, #444444);
 }
-
 .livetv-hero-progress > span {
   display: block;
   height: 100%;
-  background: var(--secondary-color, #f5f5f5);
+  background: var(--secondary-color, #fff);
 }
-
 .livetv-hero-description {
-  margin: 8px 0 0;
-  font-size: 24px;
-  line-height: 32px;
-  max-height: 64px;
-  overflow: hidden;
-  color: var(--text-secondary, #b3b3b3);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  margin: 7px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+  color: #949494;
 }
 
 .livetv-digits {
@@ -294,7 +270,7 @@
 .livetv-list-button,
 .livetv-form-row {
   border-radius: 16px;
-  background: var(--card-bg, #222222);
+  background: var(--mui-card, #242424);
   color: var(--text-color, #ffffff);
   font-size: 28px;
   box-sizing: border-box;
@@ -327,12 +303,12 @@
 
 .livetv-list-button.focused,
 .livetv-form-row.focused {
-  background: var(--text-color, #ffffff);
-  color: var(--bg-color, #0d0d0d);
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 3px var(--secondary-color, #fff);
 }
 
 .livetv-list-button.focused .livetv-muted {
-  color: var(--bg-color, #0d0d0d);
+  color: #ccc;
 }
 
 .livetv-form-row {
@@ -367,7 +343,7 @@
 }
 
 .livetv-form-row.focused .livetv-form-input {
-  border-color: var(--bg-color, #0d0d0d);
+  border-color: var(--secondary-color, #fff);
 }
 
 .livetv-form-button {
@@ -385,269 +361,248 @@
   color: var(--text-secondary, #b3b3b3);
 }
 
-/* ---- guide display (the gear panel, after Android's GuideGearPanel) ---- */
-
-.livetv-gear {
+/* Live TV display drawer */
+.livetv-display-layer {
+  background: rgba(0, 0, 0, 0.63);
+}
+.livetv-gear.mui-drawer {
+  width: 878px;
+  padding: 40px 31px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+}
+.livetv-gear-head {
+  position: relative;
+  padding: 0 9px;
+  margin-bottom: 23px;
+}
+.livetv-gear-title,
+.livetv-gear-hint {
+  display: block;
+  font-size: 31px;
+}
+.livetv-gear-hint {
+  font-size: 22px;
+  color: #949494;
+}
+.livetv-drawer-close.mui-round {
   position: absolute;
   top: 0;
   right: 0;
-  bottom: 24px;
-  z-index: 10;
-  width: 940px;
-  padding: 20px 24px 24px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
-  border-radius: 32px;
-  box-sizing: border-box;
-  background: #18191b;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  width: 65px;
+  height: 65px;
+  margin: 0;
+  border: 0;
+  color: #fff;
+  font-size: 32px;
 }
-
-.livetv-gear-list {
-  position: absolute;
-  top: 74px;
-  right: 24px;
-  bottom: 16px;
-  left: 24px;
-  overflow: hidden;
-}
-
-.livetv-gear-head {
-  display: -webkit-box;
+.livetv-display-tabs {
   display: -webkit-flex;
   display: flex;
-  -webkit-box-align: baseline;
-  -webkit-align-items: baseline;
-  align-items: baseline;
-  padding: 0 12px 6px;
+  margin: 0 0 14px;
 }
-
-.livetv-gear-title {
-  -webkit-box-flex: 1;
+.livetv-display-tabs .mui-pill {
+  height: 51px;
+  min-width: 0;
+  padding: 0 17px;
+  margin-right: 8px;
+  font-size: 21px;
+  border: 0;
+}
+.livetv-display-tabs .focused,
+.livetv-gear .livetv-drawer-close.focused {
+  box-shadow: 0 0 0 3px var(--secondary-color, #fff);
+}
+.livetv-gear-list {
   -webkit-flex: 1;
   flex: 1;
-  font-size: 30px;
-  font-weight: 700;
-  color: var(--text-color, #ffffff);
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px;
 }
-
-.livetv-gear-hint {
-  font-size: 22px;
-  color: #8c8e91;
-}
-
 .livetv-gear-heading {
-  padding: 14px 20px 6px;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: 1px;
+  padding: 14px 0 8px;
+  font-size: 16px;
   text-transform: uppercase;
-  color: #8c8e91;
+  color: #949494;
 }
-
-.livetv-gear-divider {
-  height: 2px;
-  margin: 12px 8px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
 .livetv-gear-row {
-  display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  margin-bottom: 8px;
+  margin-bottom: 11px;
 }
-
 .livetv-gear-item {
-  display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  -webkit-box-align: center;
   -webkit-align-items: center;
   align-items: center;
-  -webkit-box-flex: 1;
   -webkit-flex: 1;
   flex: 1;
   min-width: 0;
-  height: 72px;
-  padding: 0 20px;
-  border-radius: 16px;
-  box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-color, #ffffff);
+  height: 82px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 17px;
+  text-align: left;
+  background: var(--mui-raised, #2d2d2d);
+  color: #fff;
 }
-
 .livetv-gear-item + .livetv-gear-item {
-  margin-left: 12px;
+  margin-left: 11px;
 }
-
+.livetv-gear-item.is-half {
+  -webkit-flex: none;
+  flex: none;
+  width: calc(50% - 6px);
+}
+.livetv-gear-item.focused {
+  background: var(--mui-focus, #505050);
+  box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
+}
 .livetv-gear-text {
-  -webkit-box-flex: 1;
   -webkit-flex: 1;
   flex: 1;
   min-width: 0;
 }
-
 .livetv-gear-label,
 .livetv-gear-note {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.livetv-gear-label {
-  font-size: 26px;
-  font-weight: 500;
-}
-
-.livetv-gear-note {
   font-size: 20px;
-  color: #8c8e91;
 }
-
+.livetv-gear-note {
+  font-size: 17px;
+  color: #949494;
+}
 .livetv-gear-value {
-  -webkit-flex-shrink: 0;
-  flex-shrink: 0;
-  margin-left: 16px;
-  font-size: 24px;
-  color: #aaabac;
+  margin-left: 12px;
+  font-size: 18px;
+  color: #ccc;
+  max-width: 44%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-
-/* A switch: a track with a knob, filled in the theme colour when on. */
 .livetv-gear-switch {
   position: relative;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  width: 60px;
-  height: 34px;
-  margin-left: 16px;
-  border-radius: 17px;
-  background: rgba(255, 255, 255, 0.22);
+  width: 57px;
+  height: 31px;
+  margin-left: 12px;
+  border-radius: 16px;
+  background: var(--mui-track, #444444);
 }
-
 .livetv-gear-switch > span {
   position: absolute;
   top: 4px;
   left: 4px;
-  width: 26px;
-  height: 26px;
-  border-radius: 13px;
-  background: #dfe0e2;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  background: #fff;
 }
-
 .livetv-gear-switch.is-on {
-  background: var(--secondary-color, #f5f5f5);
+  background: var(--secondary-color, #fff);
 }
-
 .livetv-gear-switch.is-on > span {
   left: 30px;
-  background: #18191b;
+  background: var(--on-secondary, #111);
 }
 
-.livetv-gear-item.focused {
-  background: rgba(var(--focus-color-rgb-legacy, 255, 255, 255), 0.9);
-  color: var(--on-secondary, #111111);
-}
-
-.livetv-gear-item.focused .livetv-gear-label {
-  font-weight: 700;
-}
-
-.livetv-gear-item.focused .livetv-gear-note,
-.livetv-gear-item.focused .livetv-gear-value {
-  color: #4a4d52;
-}
-
-.livetv-gear-item.focused .livetv-gear-switch {
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.livetv-gear-item.focused .livetv-gear-switch.is-on {
-  background: #18191b;
-}
-
-.livetv-gear-item.focused .livetv-gear-switch.is-on > span {
-  background: #ffffff;
-}
-
-/* Header card: smaller (no poster or description), or off (only the gear). */
 .livetv-info-small .livetv-hero {
-  height: 184px;
+  height: 147px;
 }
-
-.livetv-info-small .livetv-hero-poster,
-.livetv-info-small .livetv-hero-description {
-  display: none;
-}
-
 .livetv-info-small .livetv-hero-title {
-  font-size: 40px;
-  line-height: 50px;
+  font-size: 30px;
+  line-height: 35px;
 }
-
-.livetv-darkness-standard .livetv-hero {
-  background: rgba(var(--bg-color-rgb-legacy, 13, 13, 13), 0.62);
+.livetv-info-small .livetv-hero-poster {
+  width: 98px;
+  margin-right: 20px;
 }
-
-.livetv-darkness-solid .livetv-hero {
-  background: var(--bg-color, #0d0d0d);
+.livetv-info-small .livetv-hero-info {
+  margin-right: 0;
 }
-
+.livetv-info-small.livetv-has-preview .livetv-hero-info {
+  margin-right: 381px;
+}
 .livetv-preview {
   position: relative;
-  -webkit-flex-shrink: 0;
-  flex-shrink: 0;
-  height: 100%;
-  width: 370px;
-  margin-left: 20px;
   border-radius: 20px;
   background: #000;
   overflow: hidden;
 }
-
-.livetv-info-small .livetv-preview {
-  width: 250px;
+.livetv-hero .livetv-preview {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  width: 483px;
+  height: 272px;
 }
-
+.livetv-artwork-off .livetv-hero .livetv-preview {
+  width: 539px;
+  height: 303px;
+}
+.livetv-artwork-off.livetv-has-preview .livetv-hero-info {
+  margin-right: 567px;
+}
+.livetv-info-small .livetv-hero .livetv-preview {
+  width: 353px;
+  height: 199px;
+}
+.livetv-info-small.livetv-artwork-off .livetv-hero .livetv-preview {
+  width: 408px;
+  height: 230px;
+}
+.livetv-info-small.livetv-artwork-off.livetv-has-preview .livetv-hero-info {
+  margin-right: 436px;
+}
 .livetv-preview-note {
   position: absolute;
   left: 20px;
   right: 20px;
-  top: 50%;
+  top: 45%;
   margin: 0;
-  -webkit-transform: translateY(-50%);
-  transform: translateY(-50%);
-  color: #aaabac;
-  font-size: 22px;
-  line-height: 30px;
+  color: #949494;
+  font-size: 20px;
   text-align: center;
 }
-
-/* Android 1.2.0 (MuiLiveTv and MuiGuide). */
 .livetv-topbar {
+  height: 71px;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
+  position: relative;
+  z-index: 1;
 }
 .livetv-topbar button {
   border: 0;
   cursor: pointer;
+  height: 62px;
+  min-width: 62px;
+  -webkit-transform: translateY(-4px);
+  transform: translateY(-4px);
+  margin: 0 13px 0 0;
+  padding: 0 17px;
 }
 .livetv-topbar button svg {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 .livetv-topbar button span {
-  margin-left: 15px;
+  margin-left: 11px;
+  font-size: 23px;
 }
 .livetv-topbar .mui-pill:not(.is-selected):not(.focused) span {
   display: none;
 }
-.livetv-topbar .mui-round {
-  margin-left: 0;
-  margin-right: 16px;
-}
-.livetv-tools {
-  min-width: 70px;
+.livetv-topbar .mui-topbar-clock {
+  margin-left: 5px;
+  font-size: 21px;
 }
 .livetv-tab-channels .livetv-tools {
   margin-left: auto;
@@ -658,42 +613,47 @@
   -webkit-flex: 1;
   flex: 1;
   min-height: 0;
-  margin-top: 13px;
 }
 .livetv-tab-channels .livetv-body {
-  margin-top: 46px;
-  margin-bottom: 39px;
+  margin: 36px 0 34px;
 }
-.livetv-info-off .livetv-hero {
-  display: none;
+.livetv-shell .livetv-guide .mui-tag {
+  margin-left: 7px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  font-size: 15px;
+  line-height: 19px;
+  font-style: normal;
+  white-space: nowrap;
 }
-.livetv-info-small .livetv-hero {
-  height: 166px;
+.livetv-shell .livetv-guide .mui-tag.is-live {
+  background: rgba(255, 90, 95, 0.18);
+  color: #ff5a5f;
 }
-.livetv-hero .mui-tag,
-.livetv-row .mui-tag {
-  margin-left: 9px;
-  font-size: 14px;
-  padding: 2px 7px;
-  line-height: 22px;
-  vertical-align: middle;
-}
-.mui-tag.livetv-tag-new {
-  color: var(--secondary-color, #fff);
+.livetv-tag-new {
+  background: var(--mui-raised, #2d2d2d);
 }
 .livetv-groups {
-  display: none;
-  width: 338px;
+  width: 0;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  margin-right: 18px;
-  padding: 9px 13px;
-  box-sizing: border-box;
   overflow: hidden;
+  box-sizing: border-box;
 }
-.livetv-groups-open .livetv-groups,
-.livetv-tab-channels .livetv-groups {
-  display: block;
+.livetv-tab-guide .livetv-groups {
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.livetv-groups-open.livetv-tab-guide .livetv-groups {
+  width: 444px;
+  padding-right: 14px;
+  -webkit-transition: width 220ms;
+  transition: width 220ms;
+}
+.livetv-tab-guide .livetv-groups:not(:empty) .livetv-group-search,
+.livetv-tab-guide .livetv-group-tile {
+  width: 426px;
 }
 .livetv-group-search,
 .livetv-group-tile {
@@ -701,44 +661,54 @@
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  padding: 0 15px;
-  height: 73px;
-  margin-bottom: 6px;
-  border-radius: 22px;
-  color: #fff;
-  font-size: 25px;
+  padding: 0 20px;
+  height: 79px;
+  margin: 6px 2px 12px;
+  border-radius: 20px;
+  background: var(--mui-card, #242424);
+  font-size: 24px;
   box-sizing: border-box;
 }
 .livetv-group-search {
   height: 57px;
+  margin: 0 0 15px;
   font-size: 23px;
+  color: #b4b4b4;
 }
 .livetv-group-search svg {
-  width: 29px;
-  height: 29px;
-  margin-right: 12px;
+  width: 28px;
+  height: 28px;
+  margin-right: 14px;
 }
-.livetv-group-name {
+.livetv-group-name,
+.livetv-row-name,
+.livetv-row-number.is-detail,
+.livetv-cell > span,
+.livetv-current-show > span:first-child {
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .livetv-group-count {
-  font-size: 19px;
-  color: #b3b3b3;
+  font-size: 22px;
+  color: #949494;
   margin-left: auto;
   padding-left: 12px;
 }
-.livetv-group-tile.is-active {
-  color: var(--secondary-color, #fff);
-  background: #393939;
+.livetv-group-tile.is-active,
+.livetv-channel-item.is-playing,
+.livetv-cell.is-on-now {
+  background: rgba(var(--secondary-color-rgb-legacy, 255, 255, 255), 0.14);
 }
 .livetv-group-tile.focused,
 .livetv-group-search.focused,
-.livetv-channel-item.focused {
-  background: #505050;
+.livetv-channel-item.focused,
+.livetv-cell.focused,
+.livetv-row-channel.focused {
+  background: var(--mui-focus, #505050);
   outline: none;
+  box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
 }
 .livetv-grid {
   position: relative;
@@ -755,24 +725,30 @@
   position: relative;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  height: 74px;
+  height: 65px;
   white-space: nowrap;
+  overflow: hidden;
+}
+.livetv-info-small .livetv-ruler {
+  height: 59px;
 }
 .livetv-ruler-label,
 .livetv-ruler-date {
   position: absolute;
-  top: 19px;
-  font-size: 24px;
-  color: #adadad;
+  bottom: 9px;
+  font-size: 21px;
+  color: #949494;
 }
 .livetv-ruler-date {
   left: 20px;
   color: #fff;
-  font-weight: 600;
 }
-.livetv-ruler-label {
-  padding-left: 10px;
-  border-left: 1px solid #444;
+.livetv-ruler-now {
+  padding: 2px 14px;
+  border-radius: 11px;
+  background: #ff5a5f;
+  color: #fff;
+  bottom: 7px;
 }
 .livetv-rows {
   position: relative;
@@ -784,7 +760,7 @@
 .livetv-row {
   display: -webkit-flex;
   display: flex;
-  height: var(--livetv-row-pitch, 102px);
+  height: var(--livetv-row-pitch, 91px);
 }
 .livetv-row-channel {
   display: -webkit-flex;
@@ -793,42 +769,44 @@
   align-items: center;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  border-radius: 22px;
+  margin: 6px 17px 6px 0;
+  padding: 0 14px 0 11px;
+  border-radius: 20px;
   box-sizing: border-box;
 }
 .livetv-row-number {
-  width: 79px;
+  display: block;
+  color: #949494;
+  font-size: 21px;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
-  text-align: center;
-  color: #b3b3b3;
-  font-size: 24px;
+  text-align: left;
+}
+.livetv-row-number.is-detail {
+  font-size: 18px;
 }
 .livetv-row-logo {
   display: block;
-  width: 92px;
-  height: 64px;
-  margin-right: 17px;
-  border-radius: 13px;
-  background: #353535;
+  width: 93px;
+  height: 62px;
+  margin-right: 18px;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
+  text-align: center;
+}
+.livetv-row-logo.is-empty {
+  line-height: 62px;
+  color: #949494;
 }
 .livetv-row-name {
   display: block;
-  min-width: 0;
-  padding-right: 13px;
-  font-size: 26px;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-size: 24px;
 }
-.livetv-row.is-focused .livetv-row-channel {
-  background: #242424;
+.livetv-row.is-focused .livetv-row-channel:not(.focused) {
+  background: var(--mui-card, #242424);
 }
-.livetv-row.is-playing .livetv-row-number {
-  color: var(--secondary-color, #fff);
+.livetv-row.is-playing .livetv-row-channel {
+  box-shadow: inset 0 0 0 2px var(--secondary-color, #fff);
 }
 .livetv-row-programmes {
   position: relative;
@@ -839,104 +817,206 @@
 }
 .livetv-cell {
   position: absolute;
-  top: 5px;
-  bottom: 5px;
+  top: 6px;
+  bottom: 6px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-justify-content: center;
+  justify-content: center;
+  padding: 0 22px;
+  border-radius: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--mui-card, #242424);
+  font-size: 24px;
+}
+.livetv-cell small {
+  font-size: 18px;
+  color: #949494;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.livetv-cell > .livetv-cell-title,
+.livetv-cell-tags {
   display: -webkit-flex;
   display: flex;
   -webkit-align-items: center;
   align-items: center;
-  padding: 0 15px;
-  border-radius: 20px;
-  box-sizing: border-box;
-  overflow: hidden;
-  background: #242424;
-  color: #ddd;
 }
-.livetv-cell > span {
-  display: block;
+.livetv-cell-title > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 25px;
 }
-.livetv-cell.is-past {
-  color: #aaa;
+.livetv-cell-tags {
+  margin-left: auto;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.livetv-cell-title .livetv-archive-mark {
+  margin-right: 9px;
+}
+.livetv-cell-progress {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--secondary-color, #fff);
+}
+.livetv-cell.is-past,
+.livetv-cell-empty {
+  color: #949494;
 }
 .livetv-cell.focused {
-  background: #505050;
   color: #fff;
-  outline: none;
-  box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
+}
+.livetv-cell.focused::before,
+.livetv-channel-item.focused::before,
+.livetv-tab-channels .livetv-group-tile.is-active::before {
+  content: "";
+  position: absolute;
+  top: 17%;
+  bottom: 17%;
+  left: 3px;
+  width: 5px;
+  border-radius: 4px;
+  background: var(--secondary-color, #fff);
 }
 .livetv-now-line {
   position: absolute;
-  top: 64px;
+  top: 65px;
   bottom: 0;
-  width: 2px;
-  background: var(--secondary-color, #fff);
-  opacity: 0.7;
+  width: 3px;
+  background: #ff5a5f;
   pointer-events: none;
 }
+.livetv-info-small .livetv-now-line {
+  top: 59px;
+}
+.livetv-tab-guide .livetv-grid {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 35px), transparent);
+}
+.livetv-tab-guide .livetv-rows {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 52px), transparent);
+}
 .livetv-tab-channels .livetv-groups {
-  width: 24%;
-  margin-right: 27px;
+  width: calc((100% - 48px) * 0.2353);
+  margin-right: 24px;
+  padding: 10px 11px 56px;
+}
+.livetv-tab-channels .livetv-group-tile,
+.livetv-tab-channels .livetv-group-search {
+  position: relative;
+  height: 68px;
+  margin: 0 0 7px;
+  background: transparent;
+}
+.livetv-tab-channels .livetv-group-tile.is-active,
+.livetv-tab-channels .livetv-group-tile.focused {
+  background: var(--mui-focus, #505050);
 }
 .livetv-tab-channels .livetv-grid {
-  -webkit-flex: 458;
-  flex: 458;
-  padding: 10px 13px;
+  -webkit-flex: 463.6;
+  flex: 463.6;
+  padding: 9px 11px 56px;
 }
 .livetv-channel-preview {
-  -webkit-flex: 387;
-  flex: 387;
-  margin-left: 27px;
-  padding: 16px;
-  box-sizing: border-box;
+  position: relative;
+  -webkit-flex: 381.4;
+  flex: 381.4;
+  margin-left: 24px;
+  padding: 17px;
   min-width: 0;
+  box-sizing: border-box;
 }
 .livetv-channel-preview .livetv-preview {
-  width: 100%;
-  height: auto;
+  height: 0;
   padding-top: 56.25%;
-  margin: 0 0 22px;
+  margin-bottom: 20px;
 }
 .livetv-channel-preview h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 27px;
-  margin: 7px 0;
+  white-space: nowrap;
 }
-.livetv-channel-preview p,
-.livetv-preview-show {
-  color: #aaa;
-  font-size: 22px;
+.livetv-channel-preview p {
+  color: #949494;
+  font-size: 20px;
+  margin: 3px 0;
 }
 .livetv-preview-show {
-  margin: 15px 0;
+  margin: 0 0 19px;
+  font-size: 21px;
+}
+.livetv-preview-clock {
+  width: 106px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.livetv-preview-program {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.livetv-preview-show + .livetv-preview-show .livetv-preview-program {
+  border-top: 1px solid var(--mui-line, #2e2e2e);
+  padding-top: 14px;
+  color: #949494;
+}
+.livetv-channels-footer {
+  position: absolute;
+  left: 17px;
+  right: 17px;
+  bottom: 17px;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.livetv-channels-footer small {
+  -webkit-flex: 1;
+  flex: 1;
+  color: #949494;
+  font-size: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.livetv-channels-footer button {
+  margin-left: 17px;
+  border: 0;
+  font-size: 20px;
+  height: 59px;
+}
+.livetv-channels-footer button.focused {
+  outline: 3px solid var(--secondary-color, #fff);
 }
 .livetv-channel-item {
   position: relative;
   -webkit-align-items: center;
   align-items: center;
-  padding: 0 9px;
+  height: 74px;
+  margin-bottom: 4px;
+  padding: 0 14px;
   box-sizing: border-box;
-  border-radius: 22px;
-}
-.livetv-channel-item.focused::before {
-  position: absolute;
-  content: "";
-  top: 18%;
-  bottom: 18%;
-  left: 0;
-  width: 8px;
-  border-radius: 4px;
-  background: var(--secondary-color, #fff);
+  border-radius: 20px;
 }
 .livetv-channel-item .livetv-row-logo {
-  width: 67px;
-  height: 64px;
+  width: 59px;
+  height: 53px;
+  margin-right: 21px;
+}
+.livetv-channel-item > .livetv-row-number {
+  width: 81px;
 }
 .livetv-channel-copy {
+  -webkit-flex: 1;
+  flex: 1;
   min-width: 0;
 }
 .livetv-current-show {
@@ -945,115 +1025,36 @@
   -webkit-align-items: center;
   align-items: center;
   min-width: 0;
-  color: #adadad;
-  font-size: 23px;
-}
-.livetv-current-show > span:first-child {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.livetv-empty-state {
-  padding: 20px;
-  color: #b3b3b3;
-  font-size: 24px;
-}
-
-/* GuideNameCell, GuideTitleTag and PreviewInfo (MuiGuide / MuiLiveTv). */
-.livetv-tab-guide .livetv-row-channel .livetv-row-logo {
-  width: 106px;
-  height: 70px;
-}
-.livetv-tab-guide .livetv-channel-copy {
-  -webkit-flex: 1;
-  flex: 1;
-}
-.livetv-tab-guide .livetv-channel-copy .livetv-row-number {
-  display: block;
-  width: auto;
-  text-align: left;
-  margin-top: 3px;
+  color: #949494;
+  font-size: 21px;
 }
 .livetv-channel-slots {
   display: -webkit-flex;
   display: flex;
-  margin-right: 7px;
-  color: #b3b3b3;
-  font-size: 17px;
+  -webkit-align-items: center;
+  align-items: center;
+  color: #949494;
+  font-size: 16px;
 }
 .livetv-channel-slots > span {
-  display: block;
-  width: 20px;
+  width: 26px;
   text-align: center;
 }
 .livetv-channel-slots > span:last-child {
-  width: 39px;
+  width: 52px;
 }
-.livetv-row-logo.is-empty,
-.livetv-preview-logo.is-empty {
-  display: -webkit-flex;
-  display: flex;
-  -webkit-align-items: center;
-  align-items: center;
-  -webkit-justify-content: center;
-  justify-content: center;
-  color: #ddd;
-  font-weight: 700;
-  font-size: 25px;
+.livetv-channel-slots b {
+  border: 1px solid currentColor;
+  padding: 0 4px;
+  border-radius: 5px;
+  font-weight: 400;
 }
-.livetv-row .mui-tag,
-.livetv-hero .mui-tag,
-.livetv-preview-show .mui-tag {
-  font-size: 18px;
-  font-weight: 900;
-}
-.livetv-row .mui-tag.is-live,
-.livetv-hero .mui-tag.is-live,
-.livetv-preview-show .mui-tag.is-live {
-  background: rgba(255, 90, 95, 0.18);
-  color: #ff5a5f;
-}
-.livetv-tag-new {
-  background: rgba(var(--secondary-color-rgb-legacy), 0.18);
-}
-.livetv-now-line {
-  top: 74px;
-  bottom: auto;
-  width: 3px;
-  opacity: 1;
-  background: #ff5a5f;
-}
-.livetv-tab-guide .livetv-grid::after {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 35px;
-  background: linear-gradient(transparent, #0d0d0d);
-}
-.livetv-preview-logo {
-  display: block;
-  width: 126px;
-  height: 84px;
-  border-radius: 15px;
-  overflow: hidden;
-  background: #353535;
-}
-.livetv-preview-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.livetv-preview-description {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
+.livetv-empty-state {
+  padding: 20px;
+  color: #949494;
+  font-size: 24px;
 }
 .livetv-archive-mark {
-  margin-left: 8px;
   color: var(--secondary-color, #fff);
 }
 .livetv-popup-layer {
@@ -1091,7 +1092,7 @@
   border: 0;
   border-radius: 20px;
   width: 100%;
-  background: #2d2d2d;
+  background: var(--mui-raised, #2d2d2d);
   color: #fff;
   text-align: left;
   font-size: 25px;
@@ -1166,16 +1167,6 @@
   margin: 14px 0 0;
   color: #ccc;
 }
-.livetv-preview-clock {
-  width: 120px;
-  -webkit-flex-shrink: 0;
-  flex-shrink: 0;
-}
-.livetv-preview-program {
-  -webkit-flex: 1;
-  flex: 1;
-  min-width: 0;
-}
 .livetv-preview-program .livetv-hero-progress {
   width: 100%;
 }
@@ -1215,4 +1206,113 @@
   margin: 1%;
   text-align: center;
   font-family: inherit;
+}
+
+.livetv-menu-drawer.mui-drawer {
+  padding: 40px 31px;
+  width: 595px;
+}
+.livetv-menu-drawer h2 {
+  margin: 0 75px 3px 7px;
+  font-size: 31px;
+  font-weight: 400;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.livetv-menu-drawer p {
+  margin: 0 70px 22px 7px;
+  font-size: 22px;
+  color: #949494;
+}
+.livetv-menu-drawer .livetv-drawer-close {
+  top: 40px;
+  right: 31px;
+  text-align: center;
+  padding: 0;
+}
+.livetv-menu-drawer [data-zone="popup"] {
+  margin: 0;
+  padding: 15px 20px;
+  min-height: 67px;
+  background: transparent;
+  border-radius: 18px;
+  font-size: 25px;
+}
+.livetv-menu-drawer [data-zone="popup"].focused {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
+  -webkit-transform: none;
+  transform: none;
+}
+.livetv-menu-drawer [data-zone="popup"] small:not(:empty) {
+  display: block;
+  color: #949494;
+  font-size: 18px;
+  margin-top: 4px;
+}
+.livetv-group-icon {
+  width: 34px;
+  margin-right: 15px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.livetv-group-lock {
+  margin-left: 8px;
+  font-size: 19px;
+}
+.livetv-group-tile.is-playlist {
+  background: transparent;
+  text-transform: uppercase;
+  font-size: 20px;
+}
+.livetv-group-tile.is-playlist.focused {
+  background: var(--mui-focus, #505050);
+}
+.livetv-two-line:not(.livetv-detailed) .livetv-row-channel .livetv-row-name,
+.livetv-two-line .livetv-channel-item:not(.has-show) .livetv-row-name {
+  white-space: normal;
+  max-height: 52px;
+  line-height: 26px;
+  font-size: 23px;
+}
+.livetv-two-line .livetv-row-channel > .livetv-row-number {
+  width: 65px;
+}
+.livetv-detailed .livetv-row-channel .livetv-row-name {
+  font-size: 23px;
+}
+
+.livetv-dropdown-layer.livetv-popup-layer {
+  background: transparent;
+}
+.livetv-display-dropdown.livetv-popup {
+  position: absolute;
+  padding: 10px;
+  box-sizing: border-box;
+  border-radius: 20px;
+}
+.livetv-display-dropdown [data-zone="popup"] {
+  height: 59px;
+  margin: 0;
+  padding: 0 14px;
+  font-size: 21px;
+  border-radius: 11px;
+  background: transparent;
+}
+.livetv-display-dropdown [data-zone="popup"].focused {
+  background: var(--mui-focus, #505050);
+  -webkit-transform: none;
+  transform: none;
+  box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
+}
+
+.livetv-playlist-chevron {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+.livetv-playlist-chevron.is-collapsed {
+  -webkit-transform: rotate(-90deg);
+  transform: rotate(-90deg);
 }
