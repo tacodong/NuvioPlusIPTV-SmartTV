@@ -1163,6 +1163,9 @@ function* matchWork({
   const fromMs = Math.min(...wanted.map((ev) => ev.startMs)) - 100 * MINUTE;
   const toMs = Math.max(...wanted.map((ev) => ev.startMs)) + 70 * MINUTE;
   const shows = [];
+  // Providers repeat identical listings across copies and regions. Reuse their
+  // normalized text, but bound the cache so huge guides don't hold extra strings.
+  const showTexts = new Map();
   const showIndex = new Map();
   let scanned = 0;
   for (let i = 0; i < channels.length; i += 1) {
@@ -1175,7 +1178,9 @@ function* matchWork({
       const p = list[j];
       if (!p || p.end <= fromMs || p.start >= toMs) continue;
       if (fillerOrLoop(channel, p) || isGuideTitleExcluded(p.title)) continue;
-      const text = showText(p);
+      const textKey = [p.title, p.subtitle, p.description, p.category].join("\u0000");
+      const text = showTexts.has(textKey) ? showTexts.get(textKey) : showText(p);
+      if (showTexts.size < 4096 && textKey.length < 1024) showTexts.set(textKey, text);
       if (!text) continue;
       const at = shows.length;
       shows.push({ channel, p, text });

@@ -14,6 +14,7 @@ import { fetchOtherScoreboard } from "./sportsOtherFeeds.js";
 import {
   fixStale,
   SportsScoreRefusals,
+  SportsScoreBackoff,
   stalePre,
   createScoreDelay,
   daysToFetch,
@@ -39,7 +40,7 @@ import {
 } from "./sportsSupplement.js";
 import { ADDON_SOURCE, findAddonMatches } from "./sportsAddonSource.js";
 import { candidateChannelsSliced, inMatchWindow, matchChannelsSliced } from "./sportsMatcher.js";
-import { applyPicks, picksSignature } from "./sportsPickedChannels.js";
+import { applyPicks } from "./sportsPickedChannels.js";
 
 const SETTINGS_KEY = "nuvioIptv.sportsSettings.v1";
 export { SCORE_DELAY_CHOICES, scoreDelayLabel } from "./sportsFeedPolicy.js";
@@ -63,6 +64,8 @@ let matchJob = null;
 let fallbackChannels = null;
 let addonRevision = 0;
 let matchView = null;
+let matchInputs = null;
+let settingsMemo = null;
 
 function matchEventKey(ev, now) {
   return JSON.stringify([
@@ -140,6 +143,7 @@ function saveDay(day, league, events) {
 }
 
 const refusals = new SportsScoreRefusals();
+const backoff = new SportsScoreBackoff();
 function usesEspn(league) {
   return league.id.indexOf("cricket/") !== 0 && league.feed !== "milb";
 }
@@ -224,12 +228,18 @@ async function runLimited(items, limit, task) {
 
 export const SportsRepository = {
   settings() {
-    const saved = typeof localStorage === "undefined" ? null : LocalStore.get(SETTINGS_KEY, null);
-    // Android's defaults for anything never saved (SportsSettings).
-    return withSportsDefaults({
-      scoreDelaySeconds: DEFAULT_SCORE_DELAY_SECONDS,
-      ...(saved && typeof saved === "object" ? saved : {})
-    });
+    const revision = LocalStore.revision(SETTINGS_KEY);
+    if (settingsMemo?.revision !== revision) {
+      const saved = typeof localStorage === "undefined" ? null : LocalStore.get(SETTINGS_KEY, null);
+      settingsMemo = {
+        revision,
+        settings: withSportsDefaults({
+          scoreDelaySeconds: DEFAULT_SCORE_DELAY_SECONDS,
+          ...(saved && typeof saved === "object" ? saved : {})
+        })
+      };
+    }
+    return { ...settingsMemo.settings };
   },
 
   updateSettings(change) {
@@ -387,7 +397,10 @@ export const SportsRepository = {
       if (!force && entry.signature === signature && now - entry.loadedAt < FULL_REFRESH_MS) return;
       state.days.set(key, entry);
       const needed = leagues.filter(
-        (league) => !refusalFor(league, now) && (!allowed || allowed(key, league))
+        (league) =>
+          !refusalFor(league, now) &&
+          backoff.isDue(league.id, now) &&
+          (!allowed || allowed(key, league))
       );
       if (!needed.length && allowed) return;
       owned.push({ key, entry, needed });
@@ -395,14 +408,21 @@ export const SportsRepository = {
     });
     if (owned.length) {
       // One pool for the entire day window; the current day is passed first.
+      const successes = new Set();
+      const failures = new Set();
+      let reachedProvider = false;
       const pending = runLimited(jobs, PARALLEL, async ({ key, entry, league }) => {
         try {
           const fresh = await fetchLeague(league, key, now);
+          successes.add(league.id);
           entry.leagues.set(league.id, fresh);
           saveDay(key, league.id, fresh);
-        } catch (_) {
+        } catch (error) {
+          reachedProvider =
+            reachedProvider || Number(error?.status) > 0 || error instanceof SyntaxError;
           state.errors += 1;
-          if (refusalFor(league, now) && entry.leagues.has(league.id)) {
+          if (!refusalFor(league, now)) failures.add(league.id);
+          if (entry.leagues.has(league.id)) {
             entry.leagues.set(
               league.id,
               entry.leagues
@@ -414,10 +434,11 @@ export const SportsRepository = {
           }
         }
       }).finally(() => {
+        backoff.recordBatch(successes, failures, now, reachedProvider);
         owned.forEach(({ key, entry, needed }) => {
           if (
             needed.length === leagues.length &&
-            !needed.some((league) => refusalFor(league, now))
+            !needed.some((league) => refusalFor(league, now) || failures.has(league.id))
           ) {
             entry.signature = signature;
             entry.loadedAt = Date.now();
@@ -471,7 +492,8 @@ export const SportsRepository = {
       const fullAt =
         state.lastFull.get(l.id) || Math.min(...all.map((k) => state.days.get(k)?.loadedAt || 0));
       const isBusy = busy.has(l.id);
-      if (!isBusy && haveData && now - fullAt < FULL_REFRESH_MS) return false;
+      if (!isBusy && haveData && !backoff.pending(l.id) && now - fullAt < FULL_REFRESH_MS)
+        return false;
       const days = daysToFetch(all, isBusy, haveData, fullAt, now);
       if (days.length === all.length) fullDays.add(l.id);
       return days.indexOf(key) !== -1 || Boolean(busyDays.get(l.id)?.has(key));
@@ -484,6 +506,7 @@ export const SportsRepository = {
         fullDays.forEach((id) => {
           if (
             all.every((day) => state.days.get(day)?.leagues.has(id)) &&
+            backoff.isDue(id, now) &&
             !refusalFor(leagueOf(id), now)
           )
             state.lastFull.set(id, now);
@@ -598,25 +621,71 @@ export const SportsRepository = {
 
   matches(now = Date.now()) {
     const settings = this.settings();
+    const revision = LocalStore.revision(SETTINGS_KEY);
     const sourceId = this.source()?.id;
     const { channels, version } = this.sportsChannels(settings);
     const events = this.events(now);
-    const eligible = events.filter((ev) => inMatchWindow(ev, now));
-    const eventKeys = new Map(eligible.map((ev) => [ev.id, matchEventKey(ev, now)]));
+    const minute = Math.floor(now / MINUTE);
     const guides = guideVersion;
-    const options = scanSettings(settings);
-    const scanKey = JSON.stringify([sourceId, version, guides, options]);
-    // Untimed events can disambiguate each other (e.g. overlapping tournaments).
-    const coupled = eligible.some(
-      (ev) =>
-        !ev.hasTime ||
-        (leagueOf(ev.leagueId)?.kind === "EVENT" && leagueOf(ev.leagueId)?.sport === "RACING")
-    );
-    const key = JSON.stringify([
-      scanKey,
-      Array.from(eventKeys.values()),
-      coupled ? Math.floor(now / MINUTE) : 0
-    ]);
+    if (
+      matchView?.inputs === matchInputs &&
+      matchInputs &&
+      matchInputs.events === events &&
+      matchInputs.minute === minute &&
+      matchInputs.version === version &&
+      matchInputs.revision === revision &&
+      matchInputs.guides === guides &&
+      matchInputs.channels === channels &&
+      matchInputs.sourceId === sourceId &&
+      matchView.base === matchState.base &&
+      matchView.addonRevision === addonRevision &&
+      now >= matchView.at &&
+      now < matchView.addonExpiry &&
+      (matchInputs.key === matchState.key || matchInputs.key === matchJob?.key)
+    )
+      return matchView.matches;
+    if (
+      !matchInputs ||
+      matchInputs.events !== events ||
+      matchInputs.minute !== minute ||
+      matchInputs.version !== version ||
+      matchInputs.revision !== revision ||
+      matchInputs.guides !== guides ||
+      matchInputs.channels !== channels ||
+      matchInputs.sourceId !== sourceId
+    ) {
+      const options = scanSettings(settings);
+      const eligible = events.filter((ev) => inMatchWindow(ev, now));
+      const eventKeys = new Map(eligible.map((ev) => [ev.id, matchEventKey(ev, now)]));
+      const scanKey = JSON.stringify([sourceId, version, guides, options]);
+      // Untimed events can disambiguate each other (e.g. overlapping tournaments).
+      const coupled = eligible.some(
+        (ev) =>
+          !ev.hasTime ||
+          (leagueOf(ev.leagueId)?.kind === "EVENT" && leagueOf(ev.leagueId)?.sport === "RACING")
+      );
+      const key = JSON.stringify([
+        scanKey,
+        Array.from(eventKeys.values()),
+        coupled ? Math.floor(now / MINUTE) : 0
+      ]);
+      matchInputs = {
+        events,
+        minute,
+        version,
+        revision,
+        guides,
+        channels,
+        sourceId,
+        eligible,
+        eventKeys,
+        options,
+        scanKey,
+        coupled,
+        key
+      };
+    }
+    const { eligible, eventKeys, options, scanKey, coupled, key } = matchInputs;
     if (key !== matchState.key && key !== matchJob?.key) {
       const previous = matchState;
       const reusable = !coupled && !previous.coupled && scanKey === previous.scanKey;
@@ -691,18 +760,10 @@ export const SportsRepository = {
     // User picks and blocks are immediate. Never apply them to the underlying
     // complete scan, so removing a pick can restore a normal channel match.
     const blocked = new Set(settings.blocked || []);
-    const viewKey = JSON.stringify([
-      sourceId,
-      version,
-      picksSignature(settings),
-      scanSettings(settings),
-      addonRevision,
-      events.map((ev) => [ev.id, ev.state === "OFF"]),
-      Array.from(addonMatches)
-        .filter(([, entry]) => now - entry.at < 2 * MINUTE)
-        .map(([id]) => id)
-    ]);
-    if (matchView?.base === matchState.base && matchView.key === viewKey) return matchView.matches;
+    const addonExpiry = Array.from(addonMatches.values()).reduce((next, entry) => {
+      const expiry = entry.at + 2 * MINUTE;
+      return expiry > now ? Math.min(next, expiry) : next;
+    }, Infinity);
     const matches = new Map();
     matchState.base.forEach((list, id) => {
       const kept = list.filter(
@@ -720,7 +781,14 @@ export const SportsRepository = {
           [...(matches.get(id) || []), ...extra].sort((a, b) => b.score - a.score)
         );
     });
-    matchView = { base: matchState.base, key: viewKey, matches };
+    matchView = {
+      base: matchState.base,
+      inputs: matchInputs,
+      addonRevision,
+      addonExpiry,
+      at: now,
+      matches
+    };
     return matches;
   },
 

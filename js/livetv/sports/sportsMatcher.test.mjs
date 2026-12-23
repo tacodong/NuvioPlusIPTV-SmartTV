@@ -313,3 +313,127 @@ test("the page puts live games first, then coming up, then results", () => {
   );
   assert.equal(page.liveCount, 1);
 });
+
+// SportsMatcherPlaybackTest.kt / Android 1.2.0 parity.
+test("regional NBC aliases stay in their market even with identical generic sports listings", () => {
+  const game = nflGame();
+  const channels = [
+    "NBC Sports California",
+    "NBC Sports CA HD",
+    "NBC Sports Bay Area",
+    "CA | NBC Sports Boston",
+    "NBC Sports Philadelphia",
+    "NBC WWLP"
+  ].map((name, i) => ({ id: String(i), name }));
+  function matched(network) {
+    return (
+      matchChannels({
+        events: [{ ...game, broadcasts: [network] }],
+        channels,
+        now: NOW,
+        programmesFor: () => [
+          { title: "Live NFL Football", start: game.startMs, end: game.startMs + HOUR }
+        ]
+      }).get(game.id) || []
+    )
+      .map((m) => m.channel.id)
+      .sort();
+  }
+  assert.deepEqual(matched("NBC Sports California"), ["0", "1"]);
+  assert.deepEqual(matched("NBC Sports CA"), ["0", "1"]);
+  assert.deepEqual(matched("NBC Sports BA"), ["2"]);
+  assert.deepEqual(matched("NBC Sports"), ["0", "1", "2", "3", "4"]);
+});
+
+test("an earlier game on another network cannot hide a later kickoff", () => {
+  const early = { ...nflGame({ id: "early" }), broadcasts: ["FOX"] };
+  const late = {
+    ...nflGame({ id: "late", start: early.startMs + 25 * 60000 }),
+    broadcasts: ["ESPN"]
+  };
+  const espn = { id: "espn", name: "ESPN HD" };
+  const programmesFor = () => [
+    { title: "Saturday Night Live", start: early.startMs, end: late.startMs },
+    { title: "Live NFL Football", start: late.startMs, end: late.startMs + HOUR }
+  ];
+  const withBoth = matchChannels({
+    events: [early, late],
+    channels: [espn],
+    programmesFor,
+    now: NOW
+  });
+  assert.equal(withBoth.get(late.id)[0].channel, espn);
+  assert.equal(withBoth.has(early.id), false);
+});
+
+test("dotted club initials match compact names; unscheduled guide slots are not games", () => {
+  assert.equal(norm("N.E.C. vs A.C. Milan"), norm("NEC vs AC Milan"));
+  assert.equal(norm("St. Louis and A. Smith"), " st louis and a smith ");
+  const game = nflGame();
+  const espn = { id: "espn", name: "ESPN HD" };
+  const programmesFor = () => [
+    { title: "Event 6 Not Scheduled", start: game.startMs, end: game.startMs + HOUR }
+  ];
+  assert.equal(
+    matchChannels({ events: [game], channels: [espn], programmesFor, now: NOW }).has(game.id),
+    false
+  );
+});
+
+test("sliced scan finds late guide/name candidates and supports invalidation", async () => {
+  const { matchChannelsSliced } = await import("./sportsMatcher.js");
+  const game = nflGame();
+  const channels = Array.from({ length: 16683 }, (_, i) => ({
+    id: String(i),
+    name: `Fixture Station ${i}`
+  }));
+  channels[16682].name = game.title;
+  const programmesFor = (channel) => [
+    {
+      title: channel.id === "16000" ? game.title : `Local News ${channel.id}`,
+      start: game.startMs,
+      end: game.startMs + HOUR
+    }
+  ];
+  let ticks = 0;
+  const elapsedAt = performance.now();
+  let sliceStart = elapsedAt;
+  const slices = [];
+  const input = { events: [game], channels, programmesFor, now: NOW };
+  const found = await matchChannelsSliced(input, {
+    yieldTask: () => {
+      slices.push(performance.now() - sliceStart);
+      ticks += 1;
+      return new Promise((resolve) =>
+        setTimeout(() => {
+          sliceStart = performance.now();
+          resolve();
+        }, 0)
+      );
+    }
+  });
+  slices.push(performance.now() - sliceStart);
+  assert.deepEqual(
+    found
+      .get(game.id)
+      .map((m) => m.channel.id)
+      .sort(),
+    ["16000", "16682"]
+  );
+  assert.ok(ticks > 0);
+  if (process.env.SPORTS_BENCH)
+    console.log(
+      `16683 channels: elapsed=${(performance.now() - elapsedAt).toFixed(1)}ms; slices=${slices.length}; longest=${Math.max(...slices).toFixed(1)}ms`
+    );
+  let current = true;
+  assert.equal(
+    await matchChannelsSliced(input, {
+      budgetMs: 0,
+      isCurrent: () => current,
+      yieldTask: async () => {
+        current = false;
+      }
+    }),
+    null
+  );
+});
