@@ -1,0 +1,311 @@
+/* Modern Live TV player, scaled from the 1200dp Android canvas. */
+.live-player-active #playerLoadingOverlay,
+.live-player-active #playerBufferingSpinner,
+.live-player-active .player-loading-backdrop,
+.live-player-active .player-loading-identity,
+.live-player-active #playerControlsOverlay,
+.live-player-active #playerSeekOverlay,
+.live-player-active #playerPauseOverlay,
+.live-player-active #playerStartupErrorOverlay,
+.live-player [hidden] {
+  display: none !important;
+}
+.live-player {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 35;
+  pointer-events: none;
+  color: #fff;
+}
+.live-player button {
+  pointer-events: auto;
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+.live-player-clock {
+  position: absolute;
+  top: 75px;
+  right: 101px;
+  font-size: 27px;
+  font-weight: 600;
+  color: #bdbdc7;
+  text-shadow: 0 2px 8px #000;
+}
+.live-player-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 140px 101px 64px;
+  background: linear-gradient(to bottom, transparent, rgba(0, 0, 0, 0.9) 63%, #0b0b0b);
+}
+.live-player-info,
+.live-player-actions,
+.live-player-timing,
+.live-player-columns,
+.live-player-sheet header,
+.live-player-rows button,
+.live-player-logo {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.live-player-info {
+  margin-bottom: 24px;
+}
+.live-player-logo {
+  width: 90px;
+  height: 90px;
+  margin-right: 23px;
+  -webkit-justify-content: center;
+  justify-content: center;
+  border-radius: 17px;
+  background: #242424;
+  font-size: 36px;
+}
+.live-player-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.live-player-programme {
+  width: 900px;
+}
+.live-player-programme strong {
+  display: block;
+  font-size: 34px;
+}
+.live-player-station {
+  color: #c9c9d0;
+  font-size: 24px;
+  margin-bottom: 4px;
+}
+.live-player-timing,
+.live-player-next {
+  color: #c9c9d0;
+  font-size: 20px;
+  margin-top: 5px;
+}
+.live-player-timing .mui-progress {
+  width: 310px;
+  margin: 0 13px;
+  height: 5px;
+}
+.live-player-actions {
+  width: 100%;
+}
+.live-player-actions .mui-tag {
+  margin: 0 10px 0 0;
+  font-size: 19px;
+}
+.live-player-actions button {
+  border-radius: 31px;
+  min-width: 61px;
+  width: auto;
+  height: 61px;
+  padding: 0 17px;
+  margin: 0 12px 0 0;
+  background: #242424;
+}
+.live-player svg {
+  width: 29px;
+  height: 29px;
+  vertical-align: middle;
+}
+.live-player-logo svg {
+  width: 36px;
+  height: 36px;
+}
+.live-player-row-icon {
+  width: 43px;
+  margin-right: 14px;
+}
+.live-player-row-icon svg {
+  width: 26px;
+  height: 26px;
+}
+.live-player-action-label {
+  display: none;
+  margin-left: 8px;
+  font-size: 20px;
+  white-space: nowrap;
+}
+.live-player-action.mui-pill .live-player-action-label,
+.live-player-action.focused .live-player-action-label {
+  display: block;
+}
+.live-player-actions .live-player-rewind {
+  margin-left: auto;
+}
+.live-player-sheet {
+  position: absolute;
+  top: 88px;
+  right: 45px;
+  width: 560px;
+  padding: 21px;
+  box-sizing: border-box;
+  border-radius: 29px;
+  background: rgba(36, 36, 36, 0.96);
+  box-shadow: 0 8px 34px rgba(0, 0, 0, 0.5);
+}
+.live-player-sheet[data-sheet="channels"] {
+  right: auto;
+  left: 45px;
+  width: 1030px;
+}
+.live-player-sheet[data-sheet="backups"] {
+  top: auto;
+  bottom: 240px;
+  width: 608px;
+  padding: 19px 16px;
+}
+.live-player-sheet[data-sheet="reminder-popup"] {
+  top: 412px;
+  left: 512px;
+  width: 896px;
+  padding: 44px;
+}
+.live-player-sheet header {
+  -webkit-justify-content: space-between;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  padding: 0 8px;
+}
+.live-player-sheet header strong {
+  font-size: 31px;
+  display: block;
+}
+.live-player-sheet header small {
+  font-size: 20px;
+  color: #c9c9d0;
+}
+.live-player-sheet header button {
+  border-radius: 50%;
+  width: 51px;
+  height: 51px;
+  background: #2d2d2d;
+  font-size: 31px;
+}
+.live-player-columns {
+  -webkit-align-items: flex-start;
+  align-items: flex-start;
+}
+.live-player-groups {
+  width: 297px;
+  margin-right: 13px;
+}
+.live-player-rows {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.live-player-rows button,
+.live-player-groups button {
+  width: 100%;
+  height: 56px;
+  margin: 0 0 4px;
+  padding: 0 13px;
+  text-align: left;
+  font-size: 23px;
+  border-radius: 16px;
+  background: transparent;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.live-player-sheet[data-sheet="backups"] header strong {
+  font-size: 26px;
+}
+.live-player-sheet[data-sheet="backups"] header small,
+.live-player-sheet[data-sheet="backups"] button {
+  font-size: 19px;
+}
+.live-player-sheet[data-sheet="backups"] .live-player-rows button {
+  height: 48px;
+}
+.live-player-sheet[data-sheet="more"] .live-player-rows button {
+  background: #2d2d2d;
+  height: 70px;
+}
+.live-player-sheet button.selected {
+  color: var(--secondary-color, #fff);
+}
+.live-player-row-text {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.live-player-row-text strong,
+.live-player-row-text small {
+  display: block;
+}
+.live-player-row-text small {
+  color: #c9c9d0;
+  font-size: 17px;
+}
+.live-player-rows img {
+  width: 43px;
+  height: 34px;
+  object-fit: contain;
+  margin-right: 14px;
+}
+.live-player-rows .mui-tag {
+  margin-right: 12px;
+  font-size: 17px;
+}
+.live-player-empty {
+  color: #c9c9d0;
+  padding-left: 13px;
+}
+.live-player-notice,
+.live-player-error {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.live-player-notice {
+  bottom: 345px;
+  padding: 10px 26px;
+  border-radius: 30px;
+  background: rgba(36, 36, 36, 0.96);
+  font-size: 26px;
+}
+.live-player-error {
+  top: 47%;
+  text-shadow: 0 2px 6px #000;
+}
+.live-player-error strong {
+  display: block;
+  font-size: 35px;
+}
+.live-player-error span {
+  font-size: 24px;
+}
+
+.live-player-spinner {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 74px;
+  height: 74px;
+  margin: -37px 0 0 -37px;
+  box-sizing: border-box;
+  border: 6px solid rgba(255, 255, 255, 0.26);
+  border-top-color: var(--secondary-color, #fff);
+  border-radius: 50%;
+  animation: live-player-spin 800ms linear infinite;
+}
+@keyframes live-player-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

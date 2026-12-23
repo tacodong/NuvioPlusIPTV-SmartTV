@@ -329,7 +329,8 @@ export function createPlayerScreenMethods29() {
     },
     setControlsVisible(visible, { focus = false } = {}) {
       const wasControlsVisible = this.controlsVisible;
-      this.controlsVisible = Boolean(visible);
+      // Live TV (fork)
+      this.controlsVisible = Boolean(visible && !this.livePlayerOverlay);
       if (this.controlsVisible) {
         this.controlsHideUntil = 0;
       } else if (wasControlsVisible) {
@@ -476,6 +477,8 @@ export function createPlayerScreenMethods29() {
       return stalledForMs >= BUFFERING_SPINNER_STALL_MS;
     },
     isLivePlayback() {
+      // Live TV (fork): a provider can expose catch-up as a growing playlist.
+      if (this.params?.itemType === "catchup") return false;
       const mediaKey = this.activePlaybackUrl || PlayerController.video?.currentSrc || "";
       const durationMs = Number(this.getPlaybackDurationSeconds?.() || 0) * 1000;
       this.liveDurationGrowth = nextLiveDurationGrowth(

@@ -8,6 +8,8 @@ import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
 // Live TV (fork)
+import { attachLivePlayerOverlay } from "../livetv/player/livePlayerOverlay.js";
+// Live TV (fork)
 import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js";
 // Live TV (fork)
 import { attachSleepTimerScreen } from "./playerSleepTimer.js";
@@ -210,6 +212,8 @@ export function createPlayerScreenMethods01() {
       this.audioMediaSource = null;
 
       this.renderPlayerUi();
+      // Live TV (fork)
+      if (typeof attachLivePlayerOverlay === "function") this.livePlayerOverlay = attachLivePlayerOverlay(this);
       this.bindPlayerExitCleanup();
       if (!this.isExternalFrameMode()) {
         this.bindParty(navigationContext);
@@ -346,6 +350,8 @@ export function createPlayerScreenMethods01() {
         PlayerController.video?.addEventListener("ended", this.endedHandler);
         this.setControlsVisible(true, { focus: true });
         this.sportsOverlay = attachSportsOverlay(this); // Live TV (fork)
+        // Live TV (fork)
+        this.livePlayerOverlay?.update();
       } else {
         this.loadingVisible = false;
         this.updateLoadingVisibility();

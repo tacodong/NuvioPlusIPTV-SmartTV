@@ -275,6 +275,8 @@ export function createPlayerScreenMethods19() {
       return "";
     },
     async hydratePauseOverlayMeta() {
+      // Live TV (fork)
+      if (this.params?.itemType === "catchup") return;
       const itemId = String(this.params?.itemId || "").trim();
       const itemType = normalizeItemType(this.params?.itemType || "movie");
       if (!itemId || this.isExternalFrameMode()) {
@@ -388,6 +390,8 @@ export function createPlayerScreenMethods19() {
     },
     canShowPauseOverlay() {
       return (
+        // Live TV (fork)
+        !this.livePlayerOverlay &&
         PlayerSettingsStore.getSnapshot().pauseOverlayEnabled !== false &&
         !this.isExternalFrameMode() &&
         this.paused &&

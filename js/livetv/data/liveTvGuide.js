@@ -5,10 +5,10 @@
 // for the rows on screen and kept for 10 minutes.
 
 import { createXmltvReader, normalizeGuideKey } from "./xmltvParser.js";
-import { LiveTvRequestError, xtreamShortEpg } from "./xtreamClient.js";
+import { LiveTvRequestError, xtreamArchiveEpg, xtreamShortEpg } from "./xtreamClient.js";
 
 const PAST_MS = 2 * 60 * 60 * 1000;
-const AHEAD_MS = 14 * 60 * 60 * 1000;
+const AHEAD_MS = 24 * 60 * 60 * 1000;
 const XMLTV_TIMEOUT_MS = 180000;
 const XMLTV_REFRESH_MS = 6 * 60 * 60 * 1000;
 const XTREAM_TTL_MS = 10 * 60 * 1000;
@@ -20,7 +20,7 @@ let state = null; // { sourceId, kind, status, error, programmes, loadedAt, epgU
 const listeners = new Set();
 let xtreamQueue = [];
 let xtreamActive = 0;
-let generation = 0;
+const sportsStates = new Map();
 
 function notify() {
   listeners.forEach((listener) => {
@@ -34,7 +34,11 @@ function notify() {
 
 export function guideKeyFor(channel) {
   if (!channel) return "";
-  if (channel.streamId != null && channel.id && String(channel.id).indexOf("xt:") === 0) {
+  if (
+    channel.streamId != null &&
+    channel.id &&
+    String(channel.originalId || channel.id).indexOf("xt:") === 0
+  ) {
     return `xt:${channel.streamId}`;
   }
   const tvgId = String(channel.tvgId || "")
@@ -121,7 +125,7 @@ async function streamGuide(url, reader, isCurrent) {
   }
 }
 
-async function loadXmltv(run, url, channels) {
+async function loadXmltv(target, url, channels) {
   const { ids, names } = wantedFor(channels);
   const now = Date.now();
   let lastError = null;
@@ -133,52 +137,79 @@ async function loadXmltv(run, url, channels) {
       to: now + AHEAD_MS
     });
     try {
-      const finished = await streamGuide(candidate, reader, () => run === generation);
+      const finished = await streamGuide(candidate, reader, () => isCurrent(target));
       if (!finished) return;
       const { programmes } = reader.finish();
-      if (run !== generation) return;
-      state = { ...state, status: "ready", error: "", programmes, loadedAt: Date.now() };
+      if (!isCurrent(target)) return;
+      Object.assign(target, { status: "ready", error: "", programmes, loadedAt: Date.now() });
       notify();
       return;
     } catch (error) {
       lastError = error;
     }
   }
-  if (run !== generation) return;
-  state = {
-    ...state,
-    status: "error",
-    error: String(lastError?.message || "Couldn't load the guide.")
-  };
+  if (!isCurrent(target)) return;
+  target.status = "error";
+  target.error = String(lastError?.message || "Couldn't load the guide.");
   notify();
 }
 
 function pumpXtream() {
   while (xtreamActive < XTREAM_PARALLEL && xtreamQueue.length) {
     const job = xtreamQueue.shift();
-    if (!state || state.sourceId !== job.sourceId || job.run !== generation) continue;
+    const target = job.target;
+    if (!isCurrent(target)) continue;
     xtreamActive += 1;
-    xtreamShortEpg(job.source, job.channel.streamId, XTREAM_LIMIT)
+    xtreamShortEpg(target.source, job.channel.streamId, XTREAM_LIMIT)
       .then(
         (listings) => listings,
         () => []
       )
       .then((listings) => {
         xtreamActive -= 1;
-        if (state && job.run === generation) {
-          state.programmes.set(job.key, listings);
-          state.fetchedAt.set(job.key, Date.now());
-          state.pending.delete(job.key);
-          while (state.programmes.size > XTREAM_CACHE_LIMIT) {
-            const oldest = state.programmes.keys().next().value;
-            state.programmes.delete(oldest);
-            state.fetchedAt.delete(oldest);
+        if (isCurrent(target)) {
+          target.programmes.set(job.key, listings);
+          target.fetchedAt.set(job.key, Date.now());
+          target.pending.delete(job.key);
+          while (target.programmes.size > XTREAM_CACHE_LIMIT) {
+            const oldest = target.programmes.keys().next().value;
+            target.programmes.delete(oldest);
+            target.fetchedAt.delete(oldest);
           }
           notify();
         }
         pumpXtream();
       });
   }
+}
+
+function isCurrent(target) {
+  return state === target || sportsStates.get(target.sourceId) === target;
+}
+
+function newState(source, data, kind) {
+  return {
+    sourceId: source.id,
+    source,
+    kind,
+    epgUrl: data.epgUrl || "",
+    status: kind === "xmltv" ? "idle" : kind === "xtream" ? "ready" : "none",
+    error: "",
+    programmes: new Map(),
+    fetchedAt: new Map(),
+    pending: new Set(),
+    loadedAt: 0
+  };
+}
+
+function kindOf(source, data) {
+  return source.type === "xtream" ? "xtream" : data.epgUrl ? "xmltv" : "none";
+}
+
+function stateFor(channel) {
+  return !channel.sourceId || state?.sourceId === channel.sourceId
+    ? state
+    : sportsStates.get(channel.sourceId);
 }
 
 export const LiveTvGuide = {
@@ -188,7 +219,7 @@ export const LiveTvGuide = {
       this.forget();
       return;
     }
-    const kind = source.type === "xtream" ? "xtream" : data.epgUrl ? "xmltv" : "none";
+    const kind = kindOf(source, data);
     const fresh =
       state &&
       state.sourceId === source.id &&
@@ -198,22 +229,34 @@ export const LiveTvGuide = {
         state.status === "loading" ||
         (state.status === "ready" && Date.now() - state.loadedAt < XMLTV_REFRESH_MS));
     if (fresh && !force) return;
-    generation += 1;
-    xtreamQueue = [];
-    state = {
-      sourceId: source.id,
-      source,
-      kind,
-      epgUrl: data.epgUrl || "",
-      status: kind === "xmltv" ? "loading" : kind === "xtream" ? "ready" : "none",
-      error: "",
-      programmes: new Map(),
-      fetchedAt: new Map(),
-      pending: new Set(),
-      loadedAt: 0
-    };
+    const previous = state;
+    xtreamQueue = xtreamQueue.filter((job) => job.target !== previous);
+    state = newState(source, data, kind);
+    if (kind === "xmltv") {
+      state.status = "loading";
+      void loadXmltv(state, data.epgUrl, data.channels || []);
+    }
     notify();
-    if (kind === "xmltv") void loadXmltv(generation, data.epgUrl, data.channels || []);
+  },
+
+  attachSports(source, data) {
+    const kind = kindOf(source, data);
+    this.removeSports(source.id);
+    const target = newState(source, data, kind);
+    if (kind === "xmltv") target.channels = data.channels;
+    sportsStates.set(source.id, target);
+  },
+
+  removeSports(sourceId) {
+    const target = sportsStates.get(sourceId);
+    sportsStates.delete(sourceId);
+    xtreamQueue = xtreamQueue.filter((job) => job.target !== target);
+  },
+
+  retainSports(ids) {
+    sportsStates.forEach((_, id) => {
+      if (!ids.includes(id)) this.removeSports(id);
+    });
   },
 
   status() {
@@ -223,38 +266,65 @@ export const LiveTvGuide = {
   // Programmes for a channel: an array (empty when the guide has nothing),
   // or null while they are still on their way.
   programmesFor(channel) {
-    if (!state || !channel) return [];
-    const key = guideKeyFor(channel);
-    const list = state.programmes.get(key);
+    const target = channel && stateFor(channel);
+    if (!target) return [];
+    const list = target.programmes.get(guideKeyFor(channel));
     if (list) return list;
-    if (state.kind === "xmltv" && state.status === "loading") return null;
-    if (state.kind === "xtream" && state.pending.has(key)) return null;
-    if (state.kind === "xtream") return null;
+    if (target.kind === "xtream" || target.status === "loading" || target.status === "idle")
+      return null;
     return [];
   },
 
-  // Asks the provider for the guide of these channels (Xtream only).
   request(channels) {
-    if (!state || state.kind !== "xtream") return;
     const now = Date.now();
-    let added = false;
     (channels || []).forEach((channel) => {
-      if (!channel || channel.streamId == null) return;
+      const target = channel && stateFor(channel);
+      if (!target) return;
+      if (target.kind === "xmltv" && target.status === "idle") {
+        target.status = "loading";
+        const wanted = target.channels;
+        target.channels = null;
+        void loadXmltv(target, target.epgUrl, wanted);
+      }
+      if (target.kind !== "xtream" || channel.streamId == null) return;
       const key = guideKeyFor(channel);
-      if (state.pending.has(key)) return;
-      const fetched = state.fetchedAt.get(key);
+      if (target.pending.has(key)) return;
+      const fetched = target.fetchedAt.get(key);
       if (fetched && now - fetched < XTREAM_TTL_MS) return;
-      state.pending.add(key);
-      xtreamQueue.push({
-        key,
-        channel,
-        source: state.source,
-        sourceId: state.sourceId,
-        run: generation
-      });
-      added = true;
+      target.pending.add(key);
+      xtreamQueue.push({ key, channel, target });
     });
-    if (added) pumpXtream();
+    pumpXtream();
+  },
+
+  async archiveFor(channel) {
+    const target = channel && stateFor(channel);
+    if (target?.kind === "xtream" && channel.streamId != null) {
+      try {
+        return await xtreamArchiveEpg(target.source, channel.streamId);
+      } catch (_) {
+        /* Try cached listings. */
+      }
+    }
+    if (target?.kind === "xmltv" && channel.catchup) {
+      const { ids, names } = wantedFor([channel]);
+      for (const candidate of guideCandidates(target.epgUrl)) {
+        const reader = createXmltvReader({
+          wantedIds: ids,
+          wantedNames: names,
+          from: Date.now() - Math.max(1, channel.catchup.days || 0) * 86400000,
+          to: Date.now()
+        });
+        try {
+          if (await streamGuide(candidate, reader, () => isCurrent(target))) {
+            return reader.finish().programmes.get(guideKeyFor(channel)) || [];
+          }
+        } catch (_) {
+          /* Try the next supported URL, then the existing listings. */
+        }
+      }
+    }
+    return this.programmesFor(channel) || [];
   },
 
   subscribe(listener) {
@@ -263,8 +333,7 @@ export const LiveTvGuide = {
   },
 
   forget() {
-    generation += 1;
-    xtreamQueue = [];
+    xtreamQueue = xtreamQueue.filter((job) => job.target !== state);
     state = null;
   }
 };

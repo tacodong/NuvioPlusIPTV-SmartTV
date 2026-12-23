@@ -324,6 +324,8 @@ export function createPlayerControllerMethods19() {
         return false;
       }
       const context = this.createProgressContext();
+      // Live TV (fork)
+      if (context.itemType === "catchup") return false;
       if (!context.itemId) {
         return false;
       }

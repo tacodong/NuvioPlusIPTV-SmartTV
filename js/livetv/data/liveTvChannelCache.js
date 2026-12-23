@@ -65,7 +65,7 @@ function run(mode, operation) {
 // What makes a saved list belong to a playlist: editing the address or login
 // gives a different signature, and the old list is not used.
 export function playlistSignature(source = {}) {
-  const text = [
+  const parts = [
     source.type,
     source.url,
     source.server,
@@ -73,9 +73,18 @@ export function playlistSignature(source = {}) {
     source.password,
     source.userAgent,
     source.epgUrl
-  ]
-    .map((part) => String(part || ""))
-    .join("\u0001");
+  ];
+  // Keep old cache records readable when none of the new source options is set.
+  if (source.sportsOnly === true || source.lineupM3uUrl || source.xtreamBackupHosts?.length) {
+    parts.push(
+      JSON.stringify([
+        source.sportsOnly === true,
+        source.lineupM3uUrl || "",
+        source.xtreamBackupHosts || []
+      ])
+    );
+  }
+  const text = parts.map((part) => String(part || "")).join("\u0001");
   let hash = 0x811c9dc5;
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index);

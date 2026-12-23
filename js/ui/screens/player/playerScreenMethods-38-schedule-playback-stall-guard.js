@@ -263,6 +263,8 @@ export function createPlayerScreenMethods38() {
 
         if (this.tryServerPlaybackFallback?.()) return;
         this.releaseStartupAudioGate({ resume: false });
+        // Live TV (fork)
+        if (!startup && this.livePlayerOverlay?.onStall()) return;
         if (startup) {
           this.markPlaybackSourceFailed(this.activePlaybackUrl);
           const mediaErrorCode = startupMediaErrorCode;
