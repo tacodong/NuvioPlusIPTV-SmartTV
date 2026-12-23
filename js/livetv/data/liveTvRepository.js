@@ -35,14 +35,22 @@ let sportsSnapshot = null;
 let sportsVersion = 0;
 let sportsEpoch = 0;
 
-function sportsFields(source, data, active) {
-  return data.channels.map((channel) => ({
-    ...channel,
-    originalId: channel.id,
-    id: active ? channel.id : `${source.id}/${channel.id}`,
-    sourceId: source.id,
-    sportsOnly: isSportsOnly(source)
-  }));
+function tagChannels(source, data, prefixId = false) {
+  data.channels.forEach((channel) => {
+    channel.sourceId = source.id;
+    if (isSportsOnly(source)) channel.sportsOnly = true;
+    else if (channel.sportsOnly) delete channel.sportsOnly;
+    if (prefixId) {
+      channel.originalId = channel.id;
+      channel.id = `${source.id}/${channel.id}`;
+    }
+  });
+  return data.channels;
+}
+
+function replacementFor(sourceId, promise) {
+  if (loading?.sourceId === sourceId && loading.promise !== promise) return loading.promise;
+  return loaded?.sourceId === sourceId ? loaded : null;
 }
 
 function fromRecord(record) {
@@ -73,6 +81,7 @@ function refreshInBackground(source) {
       if (refreshing !== refresh) return;
       refreshing = null;
       if (loaded?.sourceId !== source.id || loaded.signature !== signature) return;
+      tagChannels(source, result);
       loaded = {
         sourceId: source.id,
         signature,
@@ -166,8 +175,9 @@ export const LiveTvRepository = {
       })
       .then(
         ({ record, result }) => {
-          if (loading?.promise !== promise) return null;
+          if (loading?.promise !== promise) return replacementFor(source.id, promise);
           loading = null;
+          tagChannels(source, record || result);
           if (record) {
             // The saved list: shown now, refreshed behind it once it's a day old.
             loaded = {
@@ -192,7 +202,8 @@ export const LiveTvRepository = {
           return loaded;
         },
         (error) => {
-          if (loading?.promise === promise) loading = null;
+          if (loading?.promise !== promise) return replacementFor(source.id, promise);
+          loading = null;
           throw error;
         }
       );
@@ -241,7 +252,7 @@ export const LiveTvRepository = {
           const fresh = saved && Date.now() - saved.savedAt < PLAYLIST_REFRESH_MS;
           const data = fresh ? fromRecord(saved) : await loadSource(source);
           if (epoch !== sportsEpoch) return;
-          const channels = sportsFields(source, data, false);
+          const channels = tagChannels(source, data, true);
           sports.set(source.id, {
             signature,
             savedAt: fresh ? saved.savedAt : Date.now(),
@@ -282,18 +293,23 @@ export const LiveTvRepository = {
       sportsSnapshot.extra.length !== extra.length ||
       extra.some((entry, i) => entry !== sportsSnapshot.extra[i])
     ) {
-      let channels = activeData ? sportsFields(active, activeData, true) : [];
-      extra.forEach((entry) => {
-        if (entry) channels = channels.concat(entry.channels);
-      });
+      const collections = extra.filter(Boolean).map((entry) => entry.channels);
+      const base = activeData?.channels || [];
+      const allChannels = collections.length ? base.concat(...collections) : base;
+      const hasHidden = allChannels.some((channel) => this.isHidden(channel));
       const version = ++sportsVersion;
       sportsSnapshot = {
         active: activeData,
         sportsOnly: isSportsOnly(active),
         extra,
         hiddenRevision,
-        all: { channels, version },
-        visible: { channels: channels.filter((channel) => !this.isHidden(channel)), version }
+        all: { channels: allChannels, version },
+        visible: {
+          channels: hasHidden
+            ? allChannels.filter((channel) => !this.isHidden(channel))
+            : allChannels,
+          version
+        }
       };
     }
     return includeHidden ? sportsSnapshot.all : sportsSnapshot.visible;
