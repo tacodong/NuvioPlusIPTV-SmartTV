@@ -332,19 +332,22 @@ export function checkSummary(results, now) {
 
 // The row to tag BEST: of those not found broken, the biggest picture, then
 // the smoothest. Null with one row, nothing known, or nothing standing out.
-export function bestChannelKey(rows, checks) {
+export function bestChannelKey(rows, checks, showChecks = true) {
   if (rows.length < 2) return null;
-  const ranked = [];
-  rows.forEach((m) => {
-    const check = checks ? checks.get(m.channel.id) : null;
-    if (check && check.status === ProbeStatus.UNAVAILABLE) return;
-    const q = sportsRowQuality(m, check);
-    if (q && q.rank > 0) ranked.push({ key: m.channel.id, rank: q.rank });
+  const eligible = rows.filter((m) => {
+    const result = checks?.get(m.channel.id);
+    return !result?.failedOver && !(showChecks && result?.status === ProbeStatus.UNAVAILABLE);
   });
+  const visible = (m) => (showChecks ? checks?.get(m.channel.id) : null);
+  const health = eligible.reduce((min, m) => Math.min(min, probeHealthRank(visible(m))), Infinity);
+  const ranked = eligible
+    .filter((m) => probeHealthRank(visible(m)) === health)
+    .map((m) => ({ key: m.channel.id, rank: sportsRowQuality(m, visible(m))?.rank || 0 }))
+    .filter((q) => q.rank > 0);
   if (!ranked.length) return null;
-  const top = ranked.reduce((max, r) => Math.max(max, r.rank), 0);
-  if (ranked.length === rows.length && ranked.every((r) => r.rank === top)) return null;
-  return ranked.find((r) => r.rank === top).key;
+  const top = ranked.reduce((max, q) => Math.max(max, q.rank), 0);
+  if (ranked.length === rows.length && ranked.every((q) => q.rank === top)) return null;
+  return ranked.find((q) => q.rank === top).key;
 }
 
 // ---- the order of a game's channels (SportsProbeOrder.kt) ------------------------

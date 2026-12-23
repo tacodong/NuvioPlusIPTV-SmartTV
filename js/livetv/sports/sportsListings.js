@@ -1,7 +1,7 @@
 // SportsTvListings.kt, SportsGuideText/Words/TitleExclusions.kt and
 // SportsEventListings.kt. Keep channel discovery independent of card choice.
 import { fightSides, hasWord, leagueOf, norm, NOT_LIVE_WORDS, regionOf } from "./sportsCatalog.js";
-import { cleanTitle, fillerOrLoop, isBanner } from "./sportsMatcher.js";
+import { cleanTitle, fillerOrLoop, isBanner, runSportsSlices } from "./sportsMatcher.js";
 import { GameState, parseIso } from "./sportsFeeds.js";
 import { rows, text } from "./sportsOtherFeeds.js";
 import { namedState, withoutAirDate } from "./sportsSchedules.js";
@@ -226,7 +226,18 @@ export function guideTitleExcluded(title, exclusions = []) {
   const nt = norm(title);
   return exclusions.some((t) => hasWord(nt, norm(t).trim()));
 }
-export function guideEvents(channels, programmesFor, leagues, settings, from, to, now) {
+export function guideEvents(...args) {
+  const work = guideEventsWork(...args);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+export function guideEventsSliced(args, options) {
+  return runSportsSlices(guideEventsWork(...args), options);
+}
+
+function* guideEventsWork(channels, programmesFor, leagues, settings, from, to, now) {
   const followed = (settings.words || [])
     .map((w) => [w, norm(w).trim()])
     .filter(([, w]) => w.length >= 3);
@@ -247,13 +258,17 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
   const groups = new Map(),
     blocked = new Set(settings.blocked || []);
   const shift = (Number(settings.guideShiftMinutes) || 0) * MINUTE;
-  channels.forEach((channel) => {
-    if (blocked.has(channel.id) || isBanner(channel.name)) return;
+  let scanned = 0;
+  for (let i = 0; i < channels.length; i += 1) {
+    if (i % 16 === 0) yield;
+    const channel = channels[i];
+    if (blocked.has(channel.id) || isBanner(channel.name)) continue;
     const seen = new Set();
-    (programmesFor(channel) || []).forEach((p) => {
+    for (const p of programmesFor(channel) || []) {
+      if (++scanned % 16 === 0) yield;
       const start = p.start + shift,
         end = p.end + shift;
-      if (start < from || start >= to || end <= start || seen.has(start)) return;
+      if (start < from || start >= to || end <= start || seen.has(start)) continue;
       const nt = norm(p.title),
         category = norm(p.category || "");
       let league = null,
@@ -266,7 +281,7 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
           }
         })
       );
-      if (!league && !followed.length) return;
+      if (!league && !followed.length) continue;
       const nd = norm(p.description || "");
       const word = followed.find(([, w]) => hasWord(nt, w) || hasWord(nd, w))?.[0];
       if (
@@ -276,9 +291,9 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
         /sports non event|classic sport event/.test(category) ||
         fillerOrLoop(channel, p)
       )
-        return;
+        continue;
       const wrestling = league?.sport === "WRESTLING";
-      if (wrestling && WRESTLING_NOT_LIVE.test(nt)) return;
+      if (wrestling && WRESTLING_NOT_LIVE.test(nt)) continue;
       const title = cleanTitle(p.title);
       const clean = norm(title).trim();
       if (
@@ -288,7 +303,7 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
             clean
           ))
       )
-        return;
+        continue;
       const live =
         hasWord(nt, "live") ||
         /\(l\)|\[l\]/i.test(p.title) ||
@@ -302,14 +317,14 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
           !league.guideWords.some((w) => hasWord(norm(channel.name), norm(w).trim()))
         )
       )
-        return;
+        continue;
       seen.add(start);
       const key = `${clean}|${Math.floor(start / (15 * MINUTE))}`;
       const old = groups.get(key);
       const hit = { channelId: channel.id, programme: p };
       if (old) {
         if (!old.guideHits.some((h) => h.channelId === channel.id)) old.guideHits.push(hit);
-        return;
+        continue;
       }
       const desc = text(p.description);
       groups.set(key, {
@@ -330,8 +345,8 @@ export function guideEvents(channels, programmesFor, leagues, settings, from, to
         away: null,
         status: null
       });
-    });
-  });
+    }
+  }
   return Array.from(groups.values());
 }
 

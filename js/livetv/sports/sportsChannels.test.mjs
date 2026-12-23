@@ -425,67 +425,95 @@ function settle() {
   return new Promise((r) => setTimeout(r, 15));
 }
 
-test("the queue checks one at a time, in order, and waits during playback", async () => {
-  const order = [];
-  let running = 0;
-  let most = 0;
-  let playing = false;
-  const engine = {
-    async check(channel) {
-      running += 1;
-      most = Math.max(most, running);
-      order.push(channel.id);
-      await new Promise((r) => setTimeout(r, 3));
-      running -= 1;
-      return channel.id === "b" ? bad() : ok({ height: 720 });
+test(
+  "the queue checks one at a time, in order, and waits during playback",
+  { timeout: 3000 },
+  async (t) => {
+    function watched(options) {
+      let pending = null;
+      const queue = new SportsProbeQueue({
+        ...options,
+        onChange() {
+          pending?.();
+        }
+      });
+      t.after(() => queue.close());
+      return [
+        queue,
+        (condition) =>
+          new Promise((resolve) => {
+            pending = () => {
+              if (condition()) {
+                pending = null;
+                resolve();
+              }
+            };
+            pending();
+          })
+      ];
     }
-  };
-  const queue = new SportsProbeQueue({
-    engine,
-    busy: () => playing,
-    now: () => NOW,
-    watchMs: 2
-  });
-  const list = [ch("a", "A"), ch("b", "B"), ch("c", "C")];
-  queue.open("g1", list, false);
-  await settle();
-  assert.equal(order.length, 0, "manual checks wait for Recheck");
-  assert.equal(queue.recheck("g1"), true);
-  await settle();
-  await settle();
-  assert.deepEqual(order, ["a", "b", "c"]);
-  assert.equal(most, 1);
-  assert.equal(queue.results.get("b").status, ProbeStatus.UNAVAILABLE);
-  assert.equal(
-    checkSummary(
-      list.map((c) => queue.results.get(c.id)),
-      NOW
-    ).text,
-    "2 of 3 working · checked just now"
-  );
-  // Only the broken one goes again.
-  assert.equal(queue.recheck("g1"), true);
-  await settle();
-  await settle();
-  assert.deepEqual(order, ["a", "b", "c", "b"]);
-  // Another visit: the history answers without checking.
-  const again = new SportsProbeQueue({ engine, now: () => NOW, cache: queue.cache, watchMs: 2 });
-  again.open("g2", list, true);
-  await settle();
-  assert.equal(again.results.get("a").status, ProbeStatus.WORKING);
-  // Playback: nothing starts.
-  playing = true;
-  const paused = new SportsProbeQueue({ engine, busy: () => playing, now: () => NOW, watchMs: 2 });
-  paused.open("g3", [ch("z", "Z")], true);
-  await settle();
-  assert.equal(paused.results.get("z").detail, "Video playing");
-  assert.equal(paused.blockedByPlayback, true);
-  playing = false;
-  paused.refresh();
-  await settle();
-  await settle();
-  assert.equal(paused.results.get("z").status, ProbeStatus.WORKING);
-});
+    const order = [];
+    let running = 0;
+    let most = 0;
+    let playing = false;
+    const engine = {
+      async check(channel) {
+        running += 1;
+        most = Math.max(most, running);
+        order.push(channel.id);
+        await new Promise((r) => setTimeout(r, 3));
+        running -= 1;
+        return channel.id === "b" ? bad() : ok({ height: 720 });
+      }
+    };
+    const [queue, wait] = watched({
+      engine,
+      busy: () => playing,
+      now: () => NOW,
+      watchMs: 2
+    });
+    const list = [ch("a", "A"), ch("b", "B"), ch("c", "C")];
+    queue.open("g1", list, false);
+    assert.equal(order.length, 0, "manual checks wait for Recheck");
+    assert.equal(queue.recheck("g1"), true);
+    await wait(() => queue.results.get("c")?.status === ProbeStatus.WORKING);
+    assert.deepEqual(order, ["a", "b", "c"]);
+    assert.equal(most, 1);
+    assert.equal(queue.results.get("b").status, ProbeStatus.UNAVAILABLE);
+    assert.equal(
+      checkSummary(
+        list.map((c) => queue.results.get(c.id)),
+        NOW
+      ).text,
+      "2 of 3 working · checked just now"
+    );
+    // Only the broken one goes again.
+    assert.equal(queue.recheck("g1"), true);
+    await wait(
+      () => order.length === 4 && queue.results.get("b")?.status === ProbeStatus.UNAVAILABLE
+    );
+    assert.deepEqual(order, ["a", "b", "c", "b"]);
+    // Another visit: the history answers without checking.
+    const [again, waitAgain] = watched({ engine, now: () => NOW, cache: queue.cache, watchMs: 2 });
+    again.open("g2", list, true);
+    await waitAgain(() => again.results.get("a")?.status === ProbeStatus.WORKING);
+    // Playback: nothing starts.
+    playing = true;
+    const [paused, waitPaused] = watched({
+      engine,
+      busy: () => playing,
+      now: () => NOW,
+      watchMs: 2
+    });
+    paused.open("g3", [ch("z", "Z")], true);
+    await waitPaused(() => paused.blockedByPlayback);
+    assert.equal(paused.results.get("z").detail, "Video playing");
+    assert.equal(paused.blockedByPlayback, true);
+    playing = false;
+    paused.refresh();
+    await waitPaused(() => paused.results.get("z")?.status === ProbeStatus.WORKING);
+  }
+);
 
 test("a check in progress stops when playback starts", async () => {
   let playing = false;
