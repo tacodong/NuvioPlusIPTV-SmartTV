@@ -334,6 +334,8 @@
   font-size: 20px;
 }
 .sports-networks-card .mui-tag {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
   margin-left: 9px;
   font-size: 15px;
 }

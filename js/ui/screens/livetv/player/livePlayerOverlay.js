@@ -59,6 +59,8 @@ const time = (ms) =>
 const pick = (list, i, delta) => clamp(i + delta, 0, Math.max(0, list.length - 1));
 const badge = (s, kind = "") => (s ? `<span class="live-player-tag ${kind}">${esc(s)}</span>` : "");
 const text = (...parts) => parts.filter(Boolean).join(" · ");
+// A programme's title without its LIVE and NEW marks, as the guide shows it.
+const titleOf = (p) => (p ? titleMarks(p.title).title : "");
 const range = (p) => (p ? `${time(p.start)} – ${time(p.end)}` : "");
 const elapsed = (p, now = Date.now()) =>
   p ? clamp(((now - p.start) * 100) / Math.max(1, p.end - p.start), 0, 100) : 0;
@@ -458,7 +460,7 @@ class LivePlayerOverlay {
       current?.episode,
       current?.category
     );
-    const nextLine = layout.next && next ? `Up next ${time(next.start)}  ${next.title}` : "";
+    const nextLine = layout.next && next ? `Up next ${time(next.start)}  ${titleOf(next)}` : "";
     const info = `${poster ? `<div class="live-player-poster">${poster}</div>` : ""}<div class="live-player-copy"><div class="live-player-identity">${logo ? `<div class="live-player-logo">${logo}</div>` : ""}<div class="live-player-programme"><div class="mui-strong mui-ellipsis">${esc(heading)}</div>${metadata ? `<small class="mui-ellipsis">${esc(metadata)}</small>` : ""}</div>${layout.tags ? `<div class="live-player-tags">${badge("● LIVE", "is-live")}${badge(marks.isNew ? "NEW" : "")}${badge(quality)}${badge(sound)}${badge(channel.catchup ? "CATCH-UP" : "")}</div>` : ""}${layout.clock ? '<span class="live-player-clock"></span>' : ""}</div>${(layout.description && current?.description) || nextLine ? `<div class="live-player-description"><span class="mui-ellipsis">${layout.description ? esc(current?.description || "") : ""}</span>${nextLine ? `<small class="mui-ellipsis">${esc(nextLine)}</small>` : ""}</div>` : ""}</div>`;
     if (info !== this.infoMarkup) {
       this.info.innerHTML = info;
@@ -616,7 +618,7 @@ class LivePlayerOverlay {
 
   renderQuick() {
     const lists = this.quickLists();
-    let markup = '<div class="live-player-quick-hint">⌄ &nbsp; Down for Quick Channels</div>';
+    let markup = `<div class="live-player-quick-hint">${icon("expand")}Down for Quick Channels</div>`;
     if (this.quickOpen) {
       const list = lists[this.quickIndex];
       const feeds =
@@ -633,7 +635,7 @@ class LivePlayerOverlay {
           label: text(this.number(feed.channel), feed.channel.name),
           logo: feed.channel.logo,
           selected: feedKey(feed) === this.key,
-          hint: this.programme(Date.now(), feed.channel).current?.title,
+          hint: titleOf(this.programme(Date.now(), feed.channel).current),
           run: () => {
             if (!this.tune(feed)) this.hide();
           }
@@ -792,7 +794,7 @@ class LivePlayerOverlay {
   }
 
   findInNuvio(programme) {
-    if (programme?.title) void Router.navigate("search", { query: programme.title });
+    if (programme?.title) void Router.navigate("search", { query: titleOf(programme) });
   }
 
   renderDetails() {
@@ -836,7 +838,7 @@ class LivePlayerOverlay {
         run: () => this.findInNuvio(current)
       });
     const poster = image(art(current));
-    const markup = `<div class="live-player-detail-header"><div class="live-player-detail-poster">${poster || image(channel.logo) || icon("tv")}</div><div><small class="mui-strong">${esc(current ? `${channel.name.toUpperCase()} · ON NOW` : channel.name)}</small><strong class="mui-strong">${esc(current?.title || channel.name)}</strong>${current ? `<span>${esc(text(range(current), remaining(current)))}</span>${track(current)}` : ""}</div></div>${current?.description ? `<p>${esc(current.description)}</p>` : ""}<div class="live-player-detail-actions">${this.detailActions.map(({ glyph, label }, i) => `<button type="button" data-live-action="detail" data-live-index="${i}" aria-label="${esc(label)}">${icon(glyph)}<span>${esc(label)}</span></button>`).join("")}</div>${upcoming.length ? `<div class="live-player-upcoming">${upcoming.map((p) => `<div><small>${esc(time(p.start))}</small><span class="mui-ellipsis">${esc(p.title)}</span></div>`).join("")}</div>` : ""}<footer>Down: full schedule · Up: channels</footer>`;
+    const markup = `<div class="live-player-detail-header"><div class="live-player-detail-poster">${poster || image(channel.logo) || icon("tv")}</div><div><small class="mui-strong">${esc(current ? `${channel.name.toUpperCase()} · ON NOW` : channel.name)}</small><strong class="mui-strong">${esc(titleOf(current) || channel.name)}</strong>${current ? `<span>${esc(text(range(current), remaining(current)))}</span>${track(current)}` : ""}</div></div>${current?.description ? `<p>${esc(current.description)}</p>` : ""}<div class="live-player-detail-actions">${this.detailActions.map(({ glyph, label }, i) => `<button type="button" data-live-action="detail" data-live-index="${i}" aria-label="${esc(label)}">${icon(glyph)}<span>${esc(label)}</span></button>`).join("")}</div>${upcoming.length ? `<div class="live-player-upcoming">${upcoming.map((p) => `<div><small>${esc(time(p.start))}</small><span class="mui-ellipsis">${esc(titleOf(p))}</span></div>`).join("")}</div>` : ""}<footer>Down: full schedule · Up: channels</footer>`;
     if (markup !== this.detailsMarkup || !this.detailsNode.firstChild) {
       this.detailsMarkup = markup;
       this.detailsNode.innerHTML = markup;
@@ -947,7 +949,7 @@ class LivePlayerOverlay {
       sub = channel.group;
       const now = Date.now();
       this.rows = (LiveTvGuide.programmesFor(channel) || []).map((p) => ({
-        ...row(p.title, () => {
+        ...row(titleOf(p), () => {
           if (p.start <= now && now < p.end) {
             if (!this.tune({ source: this.feed.source, channel })) this.close();
           } else if (p.end <= now) catchUpAction(this.feed.source, channel, p)?.run();
@@ -1115,14 +1117,14 @@ class LivePlayerOverlay {
                 this.toggleReminder(next);
                 this.renderSheet();
               },
-              next.title
+              titleOf(next)
             )
           ]
         : [];
       this.rows.push(
         ...this.reminders().map((reminder) =>
           row(
-            reminder.title,
+            titleOf(reminder),
             () => {
               this.saveReminders(this.reminders().filter((entry) => entry.id !== reminder.id));
               this.renderSheet();
@@ -1132,7 +1134,7 @@ class LivePlayerOverlay {
         )
       );
     } else if (this.sheet === "reminder-popup") {
-      sub = `${this.pendingReminder.title} · ${this.pendingReminder.name}`;
+      sub = `${titleOf(this.pendingReminder)} · ${this.pendingReminder.name}`;
       this.rows = [
         row("Watch now", () => {
           const feed = this.findFeed(this.pendingReminder.key);
@@ -1186,9 +1188,9 @@ class LivePlayerOverlay {
           const setting = !card && !channel && !backup;
           const iconMarkup = image(logo) || icon(glyph);
           const description = programme
-            ? text(programme.title, range(programme))
+            ? text(titleOf(programme), range(programme))
             : "No program information";
-          return `${heading ? `<div class="live-player-section${this.sheet === "audio" ? " audio-section" : ""}">${esc(heading)}${count ? `<small>${count}</small>` : ""}</div>` : ""}<button type="button" tabindex="-1" class="live-player-row${selected ? " selected" : ""}${card ? " tile" : ""}${backup && index === 0 ? " edit" : ""}" data-live-action="row" data-live-index="${index}" aria-label="${esc(label)}">${iconMarkup ? `<span class="live-player-row-icon">${iconMarkup}</span>` : ""}<span class="live-player-row-text"><span class="live-player-row-name mui-ellipsis">${esc(label)}${favorite ? " <i>★</i>" : ""}</span>${channel ? `<small class="mui-ellipsis">${esc(description)}</small>${programme ? track(programme) : ""}` : ""}${(card && hint) || (setting && toggle !== undefined && hint) ? `<small class="mui-ellipsis">${esc(hint)}</small>` : ""}${backup && index > 0 ? `<span class="live-player-backup-detail"><small class="mui-ellipsis">${esc(text(hint, selected ? "Playing now" : "Same channel"))}</small><small class="mui-ellipsis">${esc(programme?.title || "No program information")}</small>${programme ? track(programme) : ""}</span>` : ""}</span>${tag ? badge(tag) : ""}${setting && !card && toggle === undefined && hint ? `<small>${esc(hint)}</small>` : ""}${toggle !== undefined ? `<span class="live-player-switch${toggle ? " on" : ""}"></span>` : ""}${selected && channel ? '<span class="live-player-playing mui-strong">PLAYING</span>' : ""}${selected && backup ? icon("play") : ""}${selected && setting ? "✓" : ""}</button>`;
+          return `${heading ? `<div class="live-player-section${this.sheet === "audio" ? " audio-section" : ""}">${esc(heading)}${count ? `<small>${count}</small>` : ""}</div>` : ""}<button type="button" tabindex="-1" class="live-player-row${selected ? " selected" : ""}${card ? " tile" : ""}${backup && index === 0 ? " edit" : ""}" data-live-action="row" data-live-index="${index}" aria-label="${esc(label)}">${iconMarkup ? `<span class="live-player-row-icon">${iconMarkup}</span>` : ""}<span class="live-player-row-text"><span class="live-player-row-name mui-ellipsis">${esc(label)}${favorite ? " <i>★</i>" : ""}</span>${channel ? `<small class="mui-ellipsis">${esc(description)}</small>${programme ? track(programme) : ""}` : ""}${(card && hint) || (setting && toggle !== undefined && hint) ? `<small class="mui-ellipsis">${esc(hint)}</small>` : ""}${backup && index > 0 ? `<span class="live-player-backup-detail"><small class="mui-ellipsis">${esc(text(hint, selected ? "Playing now" : "Same channel"))}</small><small class="mui-ellipsis">${esc(titleOf(programme) || "No program information")}</small>${programme ? track(programme) : ""}</span>` : ""}</span>${tag ? badge(tag) : ""}${setting && !card && toggle === undefined && hint ? `<small>${esc(hint)}</small>` : ""}${toggle !== undefined ? `<span class="live-player-switch${toggle ? " on" : ""}"></span>` : ""}${selected && channel ? '<span class="live-player-playing mui-strong">PLAYING</span>' : ""}${selected && backup ? icon("play") : ""}${selected && setting ? "✓" : ""}</button>`;
         })
         .join("") || '<p class="live-player-empty">Nothing to show</p>';
     if (markup !== this.panelMarkup) {
@@ -1238,7 +1240,7 @@ class LivePlayerOverlay {
             start: programme.start,
             end: programme.end,
             name: this.feed.channel.name,
-            title: programme.title
+            title: titleOf(programme)
           })
     );
     this.notice(exists ? "Reminder removed" : "Reminder set");

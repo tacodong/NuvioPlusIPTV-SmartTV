@@ -123,6 +123,7 @@ const HOLD_MS = 500;
 // The focused row's centre sits this far down the list (measured on Android).
 const HUB_ROW_HEIGHT = 358;
 const HUB_WINDOW = 4;
+const UFC_WINDOW = 10; // the posters are narrower than the game cards
 
 // Every league, a sport at a time (the Edit League List order).
 const SPORT_KEYS = Object.keys(SPORTS);
@@ -1351,7 +1352,9 @@ export const SportsScreen = {
       Array.prototype.forEach.call(slot.children, (el) => {
         keep[el.dataset.pos] = el;
       });
-      const wanted = visible ? row.events.slice(from, from + HUB_WINDOW) : [];
+      const wanted = visible
+        ? row.events.slice(from, from + (this.ufcData ? UFC_WINDOW : HUB_WINDOW))
+        : [];
       wanted.forEach((ev, j) => {
         const index = row.start + from + j;
         let node = keep[index];
@@ -1374,8 +1377,14 @@ export const SportsScreen = {
     );
     if (row?.key === "ufc-next")
       return `<button type="button" class="sports-ufc-hero focusable" data-zone="list" data-pos="${index}">${this.ufcArt(ev)}<span><span class="sports-ufc-kicker">NEXT EVENT · ${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><span class="mui-strong sports-ufc-title">${escapeHtml(ev.title)}</span><span>${escapeHtml([ev.subtitle, ev.note].filter(Boolean).join(" · "))}</span><span class="sports-ufc-watch">${icon("play")} Watch</span></span></button>`;
-    if (row?.key === "ufc-events")
-      return `<button class="sports-ufc-poster focusable${ev.id === this.ufcData.next?.id ? " is-featured" : ""}" data-zone="list" data-pos="${index}">${this.ufcArt(ev)}<span>${escapeHtml(ufcCardTitle(ev.title))}</span></button>`;
+    if (row?.key === "ufc-events") {
+      // Android: the next card stands out in its week; the rest are plain posters.
+      const today = dayStart(0) === dayStart(0, ev.startMs);
+      const featured =
+        ev.id === this.ufcData.next?.id && (today || ev.startMs - this.now < 7 * 24 * 3600000);
+      const tag = featured ? (today ? "TODAY" : "NEXT") : ev.state === "POST" ? "REPLAY" : "";
+      return `<button class="sports-ufc-poster focusable${featured ? " is-featured" : ""}" data-zone="list" data-pos="${index}">${this.ufcArt(ev, tag)}<span class="sports-ufc-name">${escapeHtml(ufcCardTitle(ev.title))}</span></button>`;
+    }
     return matchCard({
       ev,
       now: this.now,
@@ -1389,9 +1398,9 @@ export const SportsScreen = {
     });
   },
 
-  ufcArt(ev) {
+  ufcArt(ev, tag = "") {
     const uri = ev.poster || ev.eventLogo;
-    return `<span class="sports-ufc-mark">UFC${uri ? `<img src="${escapeAttribute(uri)}" alt="" onerror="this.style.display='none'">` : ""}</span>`;
+    return `<span class="sports-ufc-mark">UFC${uri ? `<img src="${escapeAttribute(uri)}" alt="" onerror="this.style.display='none'">` : ""}${tag ? `<span class="sports-ufc-tag">${tag}</span>` : ""}</span>`;
   },
 
   patchSide() {
@@ -1684,10 +1693,11 @@ export const SportsScreen = {
 
   renderRight(ev) {
     const column = this.gameColumn(ev);
-    if (!column)
+    if (!column) {
       return ev.state === "POST"
         ? `<div class="sports-watch-empty">No replays available.</div>`
         : this.renderWatchOn(ev);
+    }
     return ask(() => column.render(ev, this.host), "");
   },
 
@@ -1729,9 +1739,12 @@ export const SportsScreen = {
     const column = this.gameColumn(ev);
     const tabs = !finished
       ? [{ id: "channels", label: "Channels", primary: true }]
-      : [{ id: "replays", label: "Replays", primary: true }];
+      : column
+        ? [{ id: "replays", label: "Replays", primary: true }]
+        : [];
     SportsExtensions.gameTabs.forEach((def) => {
-      if (column?.replacesTab === def.id || !ask(() => def.available(ev, this.host), false)) return;
+      if (column?.replacesTab === def.id) return;
+      if (!ask(() => def.available(ev, this.host), false)) return;
       tabs.push({ id: def.id, label: ask(() => def.label(ev, this.host), def.id), def });
     });
     if (!tabs.some((t) => t.id === "info")) tabs.push({ id: "info", label: "Info" });
@@ -2261,7 +2274,9 @@ export const SportsScreen = {
     const target =
       strip.querySelector(".focused") ||
       (this.placing ? strip.querySelector(".is-selected") : null);
-    const max = Math.max(0, strip.scrollWidth - row.clientWidth);
+    // Room for the last pill's focus ring too, as fitShift leaves it.
+    const last = strip.lastElementChild;
+    const max = last ? Math.max(0, last.offsetLeft + last.offsetWidth + 24 - row.clientWidth) : 0;
     const left = Math.min(max, Number(row.dataset.shift || 0));
     const shift = target ? Math.min(max, this.fitShift(row, target, left)) : left;
     this.shiftRow(row, shift);
@@ -2434,6 +2449,8 @@ export const SportsScreen = {
   setZone(zone) {
     this.zone = zone;
     if (zone === "days") this.dayIndex = this.day + DAYS_BACK;
+    // A page opened before its games arrived has nothing picked yet.
+    if (zone === "list" && this.listIndex < 1 && this.games.length) this.listIndex = 1;
     this.applyFocus();
   },
 

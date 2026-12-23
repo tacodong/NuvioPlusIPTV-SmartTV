@@ -129,11 +129,24 @@ body {
   top: 50%;
   height: 96px;
   transform: translate(-50%, -50%);
-  margin-top: -80px;
+  margin-top: -137px;
 }
 
 #nuvio-startup-splash .home-loading-spinner {
-  margin-top: 80px;
+  margin-top: 137px;
+}
+
+#nuvio-startup-splash .nuvio-startup-tagline {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  margin-top: -61px;
+  color: rgba(200, 205, 215, 0.85);
+  font-size: 32px;
+  line-height: 38px;
+  text-align: center;
+  white-space: pre;
 }
 
 #nuvio-startup-splash.is-launch-intro {
@@ -141,6 +154,7 @@ body {
 }
 
 #nuvio-startup-splash .nuvio-launch-icon,
+#nuvio-startup-splash .nuvio-launch-iptv,
 #nuvio-startup-splash .nuvio-launch-animation {
   display: none;
   position: absolute;
@@ -160,6 +174,34 @@ body {
   transform: translate3d(-50%, -50%, 0);
 }
 
+/* Android's splash.json, 1536 units on a 704 px square: from frame 84 to 119 the
+   logo moves 232.976 units left at 76.8 % and "+ IPTV" fades in beside it. */
+#nuvio-startup-splash.is-launch-intro-playing .nuvio-launch-iptv,
+#nuvio-startup-splash.is-launch-intro-done .nuvio-launch-iptv {
+  display: block;
+  width: 57.291667vw;
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  transform: translate3d(calc(-50% + 0.954861vw), -50%, 0);
+}
+
+#nuvio-startup-splash.is-launch-intro-iptv .nuvio-launch-animation,
+#nuvio-startup-splash.is-launch-intro-iptv .nuvio-launch-iptv {
+  transition:
+    transform 583ms cubic-bezier(0.36, 0, 0.22, 1),
+    opacity 583ms cubic-bezier(0.36, 0, 0.22, 1);
+}
+
+#nuvio-startup-splash.is-launch-intro-iptv .nuvio-launch-animation,
+#nuvio-startup-splash.is-launch-intro-iptv .nuvio-launch-iptv,
+#nuvio-startup-splash.is-launch-intro-done .nuvio-launch-animation,
+#nuvio-startup-splash.is-launch-intro-done .nuvio-launch-iptv {
+  opacity: 1;
+  transform: translate3d(calc(-50% - 5.561528vw), -50%, 0) scale(0.768);
+}
+
+#nuvio-startup-splash.is-launch-intro .nuvio-startup-tagline,
 #nuvio-startup-splash.is-launch-intro img[data-theme-brand-wordmark],
 #nuvio-startup-splash.is-launch-intro-playing .nuvio-launch-icon,
 #nuvio-startup-splash.is-launch-intro-done .nuvio-launch-icon {

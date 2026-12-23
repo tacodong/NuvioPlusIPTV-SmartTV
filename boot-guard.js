@@ -16,7 +16,8 @@
     splash.id = "nuvio-startup-splash";
     splash.setAttribute("aria-hidden", "true");
     splash.innerHTML =
-      '<img src="assets/brand/app_logo_wordmark.png" data-theme-brand-wordmark alt="">';
+      '<img src="assets/brand/livetv_wordmark_iptv.png" data-theme-brand-wordmark="iptv" alt="">' +
+      '<div class="nuvio-startup-tagline">Live TV  \u00b7  On Demand  \u00b7  Streaming</div>';
     document.body.appendChild(splash);
   }
 
@@ -25,6 +26,9 @@
   // Allow for decoder startup before fading (WebP has no completion event).
   var LAUNCH_HOLD_MS = 350;
   var LAUNCH_DURATION_MS = 1350;
+  // Then "+ IPTV" joins the logo, as in the Android app: 35 frames of movement
+  // (css/base.css) and a short hold before the app may take over.
+  var LAUNCH_IPTV_MS = 1000;
   var LAUNCH_LOAD_TIMEOUT_MS = 3000;
   var LAUNCH_SLOW_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
   var launchIntro = null;
@@ -36,27 +40,33 @@
   var LAUNCH_ARTWORK = {
     original: {
       icon: "assets/brand/ic_splash_logo.webp",
-      animation: "assets/brand/splash.webp"
+      animation: "assets/brand/splash.webp",
+      iptv: "assets/brand/splash_iptv.svg"
     },
     arctic_blue: {
       icon: "assets/brand/ic_splash_logo_arctic_blue.webp",
-      animation: "assets/brand/splash_arctic_blue.webp"
+      animation: "assets/brand/splash_arctic_blue.webp",
+      iptv: "assets/brand/splash_iptv_arctic_blue.svg"
     },
     emerald: {
       icon: "assets/brand/ic_splash_logo_emerald.webp",
-      animation: "assets/brand/splash_emerald.webp"
+      animation: "assets/brand/splash_emerald.webp",
+      iptv: "assets/brand/splash_iptv_emerald.svg"
     },
     rose_gold: {
       icon: "assets/brand/ic_splash_logo_rose_gold.webp",
-      animation: "assets/brand/splash_rose_gold.webp"
+      animation: "assets/brand/splash_rose_gold.webp",
+      iptv: "assets/brand/splash_iptv_rose_gold.svg"
     },
     copper: {
       icon: "assets/brand/ic_splash_logo_copper.webp",
-      animation: "assets/brand/splash_copper.webp"
+      animation: "assets/brand/splash_copper.webp",
+      iptv: "assets/brand/splash_iptv_copper.svg"
     },
     graphite: {
       icon: "assets/brand/ic_splash_logo_graphite.webp",
-      animation: "assets/brand/splash_graphite.webp"
+      animation: "assets/brand/splash_graphite.webp",
+      iptv: "assets/brand/splash_iptv_graphite.svg"
     }
   };
 
@@ -204,7 +214,11 @@
     splash.className = "is-launch-intro is-launch-intro-" + launchMode;
     splash.insertAdjacentHTML(
       "beforeend",
-      '<img class="nuvio-launch-icon" src="' + launchArtwork.icon + '" alt="">'
+      '<img class="nuvio-launch-icon" src="' +
+        launchArtwork.icon +
+        '" alt=""><img class="nuvio-launch-iptv" src="' +
+        launchArtwork.iptv +
+        '" alt="">'
     );
     if (launchMode !== "animate" || !window.Image) {
       return;
@@ -223,8 +237,11 @@
       }
       window.clearTimeout(intro.timer);
       splash.className = "is-launch-intro is-launch-intro-playing";
-      intro.timer = window.setTimeout(function completeLaunchIntro() {
-        finishLaunchIntro(intro, true);
+      intro.timer = window.setTimeout(function revealIptv() {
+        splash.className = "is-launch-intro is-launch-intro-playing is-launch-intro-iptv";
+        intro.timer = window.setTimeout(function completeLaunchIntro() {
+          finishLaunchIntro(intro, true);
+        }, LAUNCH_IPTV_MS);
       }, LAUNCH_DURATION_MS);
     };
 

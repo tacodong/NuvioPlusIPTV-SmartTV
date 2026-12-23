@@ -17,6 +17,11 @@ const DAY = 24 * HOUR;
 const REFRESH_MS = 15 * 60 * 1000;
 const LEAGUE_DAYS_BACK = 3;
 const LEAGUE_DAYS_AHEAD = 7;
+// Fight cards are weeks apart, and ESPN gives them all for one range of days.
+const FIGHT_DAYS_BACK = 35;
+const FIGHT_DAYS_AHEAD = 63;
+// Sorts before the day keys, so a day asked for later wins (see events()).
+const RANGE_KEY = "0";
 const PARALLEL = 4;
 
 const teamCache = new Map(); // league id -> teams
@@ -285,6 +290,22 @@ async function loadSchedule(team) {
 async function loadLeagueDays(league, now) {
   const entry = leagueCache.get(league.id) || { at: 0, days: new Map() };
   leagueCache.set(league.id, entry);
+  if (league.sport === "FIGHTING") {
+    try {
+      entry.days.set(
+        RANGE_KEY,
+        await fetchScoreboard(
+          league,
+          easternDayKey(now - FIGHT_DAYS_BACK * DAY),
+          easternDayKey(now + FIGHT_DAYS_AHEAD * DAY)
+        )
+      );
+    } catch (_) {
+      // Keep what we had.
+    }
+    entry.at = Date.now();
+    return;
+  }
   const days = [];
   for (let d = -LEAGUE_DAYS_BACK; d <= LEAGUE_DAYS_AHEAD; d += 1) {
     days.push(easternDayKey(now + d * DAY));

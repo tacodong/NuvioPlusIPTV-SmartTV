@@ -188,10 +188,20 @@ export function teamLogo(team, size, className) {
   return `<span class="${className}">${team?.logo ? `<img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.nextElementSibling.hidden=false;this.style.display='none'">` : ""}${fallback}</span>`;
 }
 
+// White marks for leagues that often have no event (so no logo) in the feed, as on Android
+// (SportsMatchMarks.kt).
+const LEAGUE_MARKS = {
+  "mma/ufc": "https://a.espncdn.com/i/teamlogos/leagues/500/ufc.png",
+  "mma/pfl": "https://a.espncdn.com/i/teamlogos/leagues/500/pfl.png"
+};
+
 export function leagueMark(ev, className) {
   const league = leagueOf(ev.leagueId);
   if (ev.leagueLogo) {
     return `<span class="${className}"><img src="${escapeAttribute(logoUrl(ev.leagueLogo, 80))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
+  }
+  if (LEAGUE_MARKS[ev.leagueId]) {
+    return `<span class="${className} is-white-mark"><img src="${LEAGUE_MARKS[ev.leagueId]}" alt="" onerror="this.style.visibility='hidden'"></span>`;
   }
   const color = escapeAttribute(league?.color || "#2a2f3a");
   return `<span class="${className}"><span class="sports-league-text" style="background:${color}">${escapeHtml(league?.short || "")}</span></span>`;

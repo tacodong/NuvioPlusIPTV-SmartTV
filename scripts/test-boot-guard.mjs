@@ -429,6 +429,11 @@ function endLaunchHold(timers) {
   timers.find((timer) => timer.delay === 350).callback();
 }
 
+function revealIptv(timers) {
+  timers.find((timer) => timer.delay === 1350).callback();
+  timers.find((timer) => timer.delay === 1000).callback();
+}
+
 test("the intro plays while Home loads and never waits for it", () => {
   const { document, guard, timers, requests, keyListeners } = createHarness({
     launchIntro: true,
@@ -450,6 +455,9 @@ test("the intro plays while Home loads and never waits for it", () => {
   assert.equal(splash.className, "is-launch-intro is-launch-intro-playing");
   guard.ready(true);
   timers.find((timer) => timer.delay === 1350).callback();
+  assert.equal(splash.className, "is-launch-intro is-launch-intro-playing is-launch-intro-iptv");
+  assert.equal(guard.isSplashVisible(), true);
+  timers.find((timer) => timer.delay === 1000).callback();
   assert.equal(splash.className, "is-launch-intro is-launch-intro-done");
   assert.equal(guard.isSplashVisible(), true);
   key(13);
@@ -464,7 +472,7 @@ test("a Home that is ready first waits for the intro to end", () => {
   endLaunchHold(timers);
   requests[0].onload();
   assert.equal(guard.isSplashVisible(), true);
-  timers.find((timer) => timer.delay === 1350).callback();
+  revealIptv(timers);
   assert.equal(guard.isSplashVisible(), false);
 });
 
@@ -476,6 +484,7 @@ test("the launch intro plays the selected launcher icon WebP", () => {
   });
   const splash = document.getElementById("nuvio-startup-splash");
   assert.match(splash.innerHTML, /assets\/brand\/ic_splash_logo_arctic_blue\.webp/);
+  assert.match(splash.innerHTML, /assets\/brand\/splash_iptv_arctic_blue\.svg/);
   guard.ready();
   endLaunchHold(timers);
   assert.equal(requests[0].src, "assets/brand/splash_arctic_blue.webp");

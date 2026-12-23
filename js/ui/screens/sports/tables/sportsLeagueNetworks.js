@@ -1,9 +1,12 @@
 import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
+import { titleMarks } from "../../../../livetv/data/titleMarks.js";
 import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
 import { hasWord, leagueOf, norm } from "../../../../livetv/sports/sportsCatalog.js";
 import { isBanner, networkKey, preferenceRank } from "../../../../livetv/sports/sportsMatcher.js";
 import { formatTime, WEEKDAYS } from "../sportsParts.js";
 import { registerSports } from "../sportsExtensions.js";
+
+const titleOf = (programme) => titleMarks(programme.title).title;
 
 const ZONE = "page:leagueNetworks";
 const antenna =
@@ -114,12 +117,12 @@ export function networkProgramme(guide, now) {
 }
 
 function guideLine({ current, next }, now) {
-  if (current) return `Now ${current.title}${next ? ` · Next: ${next.title}` : ""}`;
+  if (current) return `Now ${titleOf(current)}${next ? ` · Next: ${titleOf(next)}` : ""}`;
   if (!next) return "No guide for this channel";
   const date = new Date(next.start);
   const day =
     date.toDateString() === new Date(now).toDateString() ? "" : `${WEEKDAYS[date.getDay()]} `;
-  return `Next: ${next.title} at ${day}${formatTime(next.start)}`;
+  return `Next: ${titleOf(next)} at ${day}${formatTime(next.start)}`;
 }
 
 const notFound = "Not found in your playlists · OK to pick a channel";
@@ -138,9 +141,9 @@ function networkDetails(host, state) {
   if (!tile) return "";
   const { current, next } = tile.programme;
   const times = current
-    ? `${formatTime(current.start)} – ${formatTime(current.end)}${next ? ` · Next: ${next.title} at ${formatTime(next.start)}` : ""}`
+    ? `${formatTime(current.start)} – ${formatTime(current.end)}${next ? ` · Next: ${titleOf(next)} at ${formatTime(next.start)}` : ""}`
     : "";
-  return `<small>${escapeHtml(tile.net.name)}</small>${current ? `<div class="sports-networks-now mui-strong">${escapeHtml(current.title)}</div><small>${escapeHtml(times)}</small>` : ""}
+  return `<small>${escapeHtml(tile.net.name)}</small>${current ? `<div class="sports-networks-now mui-strong">${escapeHtml(titleOf(current))}</div><small>${escapeHtml(times)}</small>` : ""}
     <div class="sports-networks-hints"><small>${tile.lead ? (state.video && tile !== live ? "OK plays it here · OK again for full screen" : "OK full screen") : notFound}</small><small>Hold OK: other copies · pick a channel · automatic</small></div>`;
 }
 
