@@ -7,6 +7,10 @@ import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { SPORTS, homeFirst, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
 import { dayStart } from "../../../livetv/sports/sportsRepository.js";
+import { ensureGameData, gameData } from "../../../livetv/sports/sportsGameData.js";
+import { ufcHasRealTime } from "../../../livetv/sports/sportsCurated.js";
+import { SportsFollows } from "../../../livetv/sports/sportsFollows.js";
+import { followsTeam } from "../../../livetv/sports/sportsFollowsModel.js";
 import { matchCardArt, matchCardStyle } from "../../../livetv/sportsCardLook.js";
 import {
   hasStandingsFeed,
@@ -176,14 +180,12 @@ export function logoUrl(url, size) {
 }
 
 export function teamLogo(team, size, className) {
-  if (team?.logo) {
-    return `<span class="${className}"><img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
-  }
   const abbr = String(team?.abbr || team?.name || "?").slice(0, 4);
   const c = bandColor(teamColor(team))
     .map((v) => Math.round(v * 0.62))
     .join(",");
-  return `<span class="${className}"><span class="sports-logo-disc" style="background:rgb(${c})">${escapeHtml(abbr)}</span></span>`;
+  const fallback = `<span class="sports-logo-disc" style="background:rgb(${c})"${team?.logo ? " hidden" : ""}>${escapeHtml(abbr)}</span>`;
+  return `<span class="${className}">${team?.logo ? `<img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.nextElementSibling.hidden=false;this.style.display='none'">` : ""}${fallback}</span>`;
 }
 
 export function leagueMark(ev, className) {
@@ -386,7 +388,7 @@ export function shortSportsChannel(name) {
 
 export function matchCard({
   ev,
-  now,
+  now = Date.now(),
   hide,
   channel,
   more,
@@ -400,47 +402,52 @@ export function matchCard({
 }) {
   const art = matchBackground(ev, choice);
   const sides = orderedSides(ev);
-  const score =
-    showsScore(ev, hide) && sides.length === 2 && sides.every((side) => side.score != null);
-  const status =
-    ev.state === "LIVE"
-      ? hide
-        ? "LIVE"
-        : ev.status || "LIVE"
-      : ev.state === "POST"
-        ? hide
-          ? "Over"
-          : "Final"
-        : ev.hasTime
-          ? formatTime(ev.startMs)
-          : ev.note || "";
+  const start = leagueOf(ev.leagueId)?.sport === "FIGHTING" ? ufcHasRealTime(ev) : ev.hasTime;
+  const status = matchBadge(ev, sides, { playing, hide, start });
+  const d = new Date(ev.startMs);
+  const date =
+    dayStart(0, ev.startMs) !== dayStart(0, now)
+      ? `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`
+      : "";
   const caption =
     sides.length === 2
       ? `${sides[0].team.name} ${homeFirst(leagueOf(ev.leagueId)?.sport) ? "vs" : "at"} ${sides[1].team.name}`
       : ev.title;
   return `<button type="button" class="sports-match-card ${extra} focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}" data-match-id="${escapeAttribute(ev.id)}" aria-label="${escapeAttribute(caption)}">
-    <span class="sports-match-art" style="${art.style}">${art.split}</span>
-    ${leagueMark(ev, "sports-match-league")}
-    ${sides.length === 2 ? sides.map((side, i) => teamLogo(side.team, 102, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}</span>`}
-    <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${playing ? icon("play") : reminded ? icon("bell") : ""}<span>${escapeHtml(status)}</span></span>
-    <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
-    <span class="sports-match-caption">${escapeHtml(caption)}</span>
-    <span class="sports-match-channel">${escapeHtml(channel ? `${shortSportsChannel(channel)}${more ? ` +${more}` : ""}` : "")}</span>
+    <span class="sports-match-art" style="${art.style}">${art.split}
+      ${ev.poster ? `<img class="sports-match-poster" src="${escapeAttribute(ev.poster)}" alt="" onload="this.className += ' is-ready'" onerror="this.parentNode.removeChild(this)"><span class="sports-match-shade"></span>` : ""}
+      ${leagueMark(ev, "sports-match-league")}
+      <span class="sports-match-drawn">${sides.length === 2 && leagueOf(ev.leagueId)?.sport !== "TENNIS" ? sides.map((side, i) => teamLogo(side.team, 97, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}${ev.subtitle ? `<span>${escapeHtml(ev.subtitle)}</span>` : ""}</span>`}</span>
+      <span class="sports-match-status${playing ? " is-playing" : ev.state === "LIVE" ? " is-live" : ""}"${status ? "" : " hidden"}>${escapeHtml(status)}</span>
+      ${reminded ? `<span class="sports-match-reminder">${icon("bell")}</span>` : ""}
+    </span>
+    <span class="sports-match-caption mui-strong">${escapeHtml(caption)}</span>
+    <span class="sports-match-meta">${date ? `<span class="sports-match-date">${escapeHtml(date)}</span>` : ""}${channel ? `<span class="sports-match-channel">${escapeHtml(shortSportsChannel(channel))}</span>` : ""}${more > 0 ? `<span class="sports-match-more">+${escapeHtml(more)}</span>` : ""}</span>
   </button>`;
+}
+
+export function matchBadge(ev, sides, { playing, hide, start }) {
+  if (playing) return "PLAYING";
+  if (ev.state === "LIVE") return "LIVE";
+  if (
+    ev.state === "POST" &&
+    !hide &&
+    sides.length === 2 &&
+    sides.every((s) => s.score != null && s.score !== "")
+  )
+    return `${sides[0].score} – ${sides[1].score}`;
+  return start ? formatTime(ev.startMs) : "";
 }
 
 // Only these strings depend on the ticking score. Keep the focused button and artwork alive.
 export function patchMatchCard(node, html) {
   const next = document.createElement("div");
   next.innerHTML = html;
-  for (const selector of [
-    ".sports-match-result",
-    ".sports-match-status",
-    ".sports-match-channel"
-  ]) {
+  for (const selector of [".sports-match-status", ".sports-match-meta"]) {
     const old = node.querySelector(selector),
       value = next.querySelector(selector);
     if (old && value) {
+      if (old.hidden !== value.hidden) old.hidden = value.hidden;
       if (old.className !== value.className) old.className = value.className;
       if (old.innerHTML !== value.innerHTML) old.innerHTML = value.innerHTML;
     }
@@ -473,13 +480,17 @@ export function spotlightTable(host, ev) {
   const group = table.groups.find((g) => g.rows.some(isGame)) || table.groups[0];
   const at = group.rows.findIndex(isGame);
   const start = clamp(at - 1, 0, Math.max(0, group.rows.length - 5));
-  const key = table.columns?.[table.columns.length - 1]?.key;
-  return `<section class="sports-spot-table mui-card"><div class="sports-spot-table-title">${escapeHtml(table.groups.length > 1 ? group.name : league.name)} table</div>${group.rows
+  const keys = (table.columns || []).map((col) => col.key);
+  const key = ["streak", "points", ...keys.slice().reverse()].find((k) =>
+    group.rows.some((row) => row.values?.[k] != null && row.values[k] !== "")
+  );
+  const follows = SportsFollows.get();
+  return `<section class="sports-spot-table mui-card"><div class="sports-spot-table-title mui-strong">${escapeHtml(table.groups.length > 1 ? group.name : league.name)} table</div>${group.rows
     .slice(start, start + 5)
-    .map(
-      (row) =>
-        `<div class="sports-spot-table-row${isGame(row) ? " is-game" : ""}"><span>${escapeHtml(row.pos)}</span><span class="mui-ellipsis">${escapeHtml(row.shortName || row.name)}</span><strong>${escapeHtml(row.values?.[key] || "")}</strong></div>`
-    )
+    .map((row) => {
+      const marked = isGame(row) || followsTeam(follows, ev.leagueId, row.id);
+      return `<div class="sports-spot-table-row${marked ? " is-game" : ""}"><span>${escapeHtml(row.pos)}</span><span class="mui-ellipsis${marked ? " mui-strong" : ""}">${escapeHtml(row.shortName || row.name)}</span><span class="mui-strong">${escapeHtml(row.values?.[key] ?? "")}</span></div>`;
+    })
     .join("")}</section>`;
 }
 const spotlightRequests = new Set();
@@ -507,12 +518,22 @@ export function modernScoreBand(ev, hide, now, sheet = false) {
           : ev.note || "";
   const main = !two
     ? ev.title
-    : showsScore(ev, hide)
+    : showsScore(ev, hide) && sides.every((s) => s.score != null && s.score !== "")
       ? `${sides[0].score} – ${sides[1].score}`
       : !sheet && ev.state === "PRE" && ev.hasTime
         ? formatTime(ev.startMs)
         : "vs";
   const crest = (side) =>
-    `<span class="sports-modern-score-team" title="${escapeAttribute(side.team.name)}">${teamLogo(side.team, sheet ? 128 : 90, "sports-modern-score-logo")}<span>${escapeHtml(side.team.abbr || side.team.name)}</span></span>`;
-  return `<div class="sports-modern-score${sheet ? " is-sheet" : ""}" style="background:linear-gradient(105deg,rgb(${colors[0]}),#242424 49%,rgb(${colors[1]}))">${two ? crest(sides[0]) : ""}<div class="sports-modern-score-center"><span class="sports-modern-score-state${ev.state === "LIVE" ? " mui-tag is-live" : ""}">${escapeHtml(status)}</span><strong class="sports-modern-score-value${two ? "" : " is-event"}">${escapeHtml(main || "")}</strong><span class="sports-modern-score-league">${escapeHtml(leagueOf(ev.leagueId)?.name || "")}</span></div>${two ? crest(sides[1]) : ""}</div>`;
+    `<span class="sports-modern-score-team" title="${escapeAttribute(side.team.name)}">${teamLogo(side.team, sheet ? 128 : 90, "sports-modern-score-logo")}${sheet ? `<span>${escapeHtml(side.team.abbr || side.team.name)}</span>` : ""}</span>`;
+  return `<div class="sports-modern-score${sheet ? " is-sheet" : ""}" style="background:linear-gradient(105deg,rgb(${colors[0]}),#242424 49%,rgb(${colors[1]}))">${two ? crest(sides[0]) : ""}<div class="sports-modern-score-center"><span class="sports-modern-score-state${ev.state === "LIVE" ? " mui-tag is-live" : ""}">${escapeHtml(status)}</span><span class="sports-modern-score-value${two ? "" : " is-event"}">${escapeHtml(main || "")}</span><span class="sports-modern-score-league mui-strong">${escapeHtml(leagueOf(ev.leagueId)?.name || "")}</span></div>${two ? crest(sides[1]) : ""}</div>`;
+}
+
+export function latestScoring(host, ev) {
+  if (host.settings().hideScores || ev.state !== "LIVE") return "";
+  ensureGameData(ev, () => {
+    if (!host.isLeaving()) host.refreshPanel();
+  });
+  const plays = gameData(ev)?.plays;
+  const last = plays?.[plays.length - 1];
+  return last ? [last.teamAbbr, last.text, last.clock].filter(Boolean).join(" · ") : "";
 }

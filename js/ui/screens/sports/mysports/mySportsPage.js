@@ -9,8 +9,7 @@
 
 import { registerSports } from "../sportsExtensions.js";
 import { escapeHtml } from "../../home/homeUtils.js";
-import { clamp, icon, patchMatchCard, spotlightTable } from "../sportsParts.js";
-import { SPORTS, sportsOrder } from "../../../../livetv/sports/sportsCatalog.js";
+import { clamp, icon, latestScoring, patchMatchCard, spotlightTable } from "../sportsParts.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
 import { SportsMyFeed } from "../../../../livetv/sports/sportsTeams.js";
@@ -19,13 +18,8 @@ import {
   rowStartAt,
   lastResultBefore
 } from "../../../../livetv/sports/sportsRows.js";
+import { followsEmpty, reminderFor } from "../../../../livetv/sports/sportsFollowsModel.js";
 import {
-  followedSports,
-  followsEmpty,
-  reminderFor
-} from "../../../../livetv/sports/sportsFollowsModel.js";
-import {
-  ICON_EDIT,
   ICON_STAR,
   MY_SPORTS,
   channelOf,
@@ -34,9 +28,9 @@ import {
   knownEvents,
   liveHost,
   openGame,
+  resultLabel,
   rowCard,
   rowHeader,
-  shownPageId,
   watchGame
 } from "./mySportsParts.js";
 import {
@@ -53,8 +47,8 @@ import {
 const ZONE = `page:${MY_SPORTS}`;
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
 const HOLD_MS = 500;
-const PREVIEW_DELAY_MS = 150;
-const ROW_WINDOW = 5;
+const PREVIEW_DELAY_MS = 450;
+const ROW_WINDOW = 6;
 const buildMySports = createSportsRowSnapshot();
 
 // What the next opening of the page asks for (a sport button, the pencil, Settings).
@@ -74,7 +68,9 @@ function pageData(host, state) {
 }
 
 function rowsWithGames(state) {
-  return (state.page?.rows || []).filter((row) => row.events.length);
+  const rows = (state.page?.rows || []).filter((row) => row.events.length);
+  const followed = rows.filter((row) => row.kind !== "UPCOMING");
+  return followed.length ? followed : rows;
 }
 
 function currentRow(state) {
@@ -91,20 +87,14 @@ function colOf(row, state) {
 function focusedEvent(state) {
   const row = currentRow(state);
   if (row) return row.events[colOf(row, state)] || null;
-  const heroes = state.page?.heroes || [];
-  return (
-    heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] ||
-    rowsWithGames(state)[0]?.events[0] ||
-    null
-  );
+  return state.page?.heroes[0] || rowsWithGames(state)[0]?.events[0] || null;
 }
 
 // The highlight on something that's there (rows come and go as games load).
 function settleFocus(state) {
   const rows = rowsWithGames(state);
-  if (state.focus !== "hero" && !rows.some((row) => row.key === state.focus)) {
-    state.focus = "hero";
-  }
+  if (state.focus === "followMore" || ["full", "game", "stop"].includes(state.focus)) return;
+  if (!rows.some((row) => row.key === state.focus)) state.focus = rows[0]?.key || "hero";
 }
 
 // ---- drawing ------------------------------------------------------------------------
@@ -114,46 +104,34 @@ function renderTop(host, state) {
   const hide = Boolean(settings.hideScores);
   const follows = state.follows;
   const now = host.now();
-  const heroes = state.page.heroes;
-  const heroAt = clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1));
-  const hero = heroes[heroAt] || rowsWithGames(state)[0]?.events[0];
-  const focusedHero = state.focus === "hero";
-  const preview =
-    !focusedHero && state.previewId
-      ? knownEvents(host).find((ev) => ev.id === state.previewId)
-      : null;
+  const hero = state.page.heroes[0] || rowsWithGames(state)[0]?.events[0];
+  const preview = state.previewId
+    ? knownEvents(host).find((ev) => ev.id === state.previewId)
+    : null;
   const playing = host.playing();
   const onAir = playing && knownEvents(host).find((ev) => ev.id === playing.eventId);
-  const shown = onAir || preview || hero;
-  const slot = playing || host.returningVideo() ? host.videoSlot() : "";
-  if (!shown && !slot) {
-    let text = "Nothing coming up yet.";
-    if (followsEmpty(follows)) text = "Follow teams and leagues to see their games here.";
-    else if (state.sport) text = `Nothing coming up in ${SPORTS[state.sport]?.label || ""} yet.`;
+  const shown = preview || hero;
+  if (playing || host.returningVideo()) {
+    const action = (id, label) =>
+      `<button type="button" class="sports-pill focusable" data-zone="${ZONE}" data-pos="${id}">${label}</button>`;
+    return `${host.videoSlot()}<div class="mysports-now-playing"><div class="mysports-now-label mui-strong">NOW PLAYING</div><div class="mysports-hero-title mui-strong mui-ellipsis">${escapeHtml(onAir?.title || playing?.channel?.name || "")}</div><div class="mysports-now-actions">${action("full", "Full screen")}${onAir ? action("game", "Game page") : ""}${action("stop", "Stop")}</div></div>`;
+  }
+  if (!shown) {
+    const empty = followsEmpty(follows);
     const loading = SportsMyFeed.isLoading() || SportsRepository.isLoading();
-    return `
-      <div class="mysports-empty">
-        <span class="mysports-empty-text">${escapeHtml(loading && !followsEmpty(follows) ? "Getting your teams' games…" : text)}</span>
-        <button type="button" class="sports-pill sports-action focusable${focusedHero ? " focused" : ""}" data-zone="${ZONE}" data-pos="hero">${icon("edit")}<span class="sports-pill-label">Follow Teams &amp; Leagues</span></button>
-      </div>`;
+    return `<div class="mysports-empty"><span class="mysports-empty-text mui-strong">${empty ? "Follow teams and leagues to build My Sports" : loading ? "Loading scores…" : "Nothing coming up yet."}</span>${empty ? "<span>Their games, results and tables show up here.</span>" : ""}<button type="button" class="sports-pill sports-action focusable" data-zone="${ZONE}" data-pos="hero">Follow</button></div>`;
   }
   const matches = host.matches();
-  if (!shown)
-    return `${slot}<div class="mysports-empty"><button class="sports-pill focusable" data-zone="${ZONE}" data-pos="hero">${escapeHtml(playing?.channel?.name || "Now playing")}</button></div>`;
   const card = heroCard({
     ev: shown,
-    index: preview ? 0 : heroAt,
-    count: preview ? 1 : heroes.length,
-    follows,
     now,
     hideScores: hide,
     channel: channelOf(shown, matches),
-    reminded: Boolean(reminderFor(follows, shown.id)),
-    focused: focusedHero,
-    zone: ZONE
+    more: (matches.get(shown.id)?.length || 0) - 1,
+    scoring: latestScoring(host, shown)
   });
-  const table = !slot ? spotlightTable(host, shown) : "";
-  return `${slot}${card}${table ? `<div class="mysports-side">${table}</div>` : ""}`;
+  const table = spotlightTable(host, shown);
+  return `${card}${table ? `<div class="mysports-side">${table}</div>` : ""}`;
 }
 
 function renderRows() {
@@ -164,10 +142,11 @@ function rowHtml(host, state, row, ev, i) {
   const matches = host.matches().get(ev.id) || [];
   return rowCard({
     ev,
+    now: state.now,
     pos: `${row.key}|${i}`,
     focused: false,
     hideScores: Boolean(host.settings().hideScores),
-    channel: channelOf(ev, host.matches()),
+    channel: matches[0]?.channel?.name,
     more: Math.max(0, matches.length - 1),
     choice: host.settings().cardStyle,
     playing: host.playing()?.eventId === ev.id,
@@ -185,7 +164,7 @@ function render(host, state) {
     <div class="mysports">
       <div class="mysports-top">${renderTop(host, state)}</div>
       ${renderRows(host, state)}
-      <div class="mysports-hint">OK: game info  ·  Hold OK: watch it</div>
+      <button class="sports-pill focusable mysports-follow-more" data-zone="${ZONE}" data-pos="followMore"${state.focus === "followMore" ? "" : " hidden"}>Follow more</button>
     </div>`;
 }
 
@@ -193,21 +172,25 @@ function render(host, state) {
 
 function targetOf(state, root) {
   if (!root) return null;
-  if (state.focus === "hero") return root.querySelector('[data-pos="hero"]');
+  if (["hero", "followMore", "full", "game", "stop"].includes(state.focus))
+    return root.querySelector(`[data-pos="${state.focus}"]`);
   const row = currentRow(state);
   if (!row) return null;
   return root.querySelector(`[data-pos="${row.key.replace(/"/g, '\\"')}|${colOf(row, state)}"]`);
 }
 
 // The highlighted row's heading near the top, its card at the row's left edge.
-function placeRows(host, state, root) {
+function placeRows(host, state, root, update = false) {
   const container = root?.querySelector(".mysports-rows");
   if (!container) return;
   const rows = rowsWithGames(state);
-  const start = Math.max(
-    0,
-    rows.findIndex((row) => row.key === state.focus)
-  );
+  const start =
+    state.focus === "followMore"
+      ? rows.length - 1
+      : Math.max(
+          0,
+          rows.findIndex((row) => row.key === state.focus)
+        );
   const wanted = rows.slice(
     Math.min(start, Math.max(0, rows.length - 2)),
     Math.min(start, Math.max(0, rows.length - 2)) + 2
@@ -222,7 +205,7 @@ function placeRows(host, state, root) {
       block = document.createElement("section");
       block.className = "mysports-row";
       block.dataset.row = row.key;
-      block.innerHTML = `${rowHeader(row)}<span class="mysports-earlier">${icon("previous")}</span><div class="mysports-row-viewport"><div class="mysports-row-cards"></div></div>`;
+      block.innerHTML = `${rowHeader(row)}<div class="mysports-row-viewport"><div class="mysports-row-cards"></div></div>`;
     }
     if (before !== block) container.insertBefore(block, before || null);
     const hide = Boolean(host.settings().hideScores);
@@ -230,17 +213,23 @@ function placeRows(host, state, root) {
     const title = block.querySelector(".mysports-row-head");
     if (title) {
       let pill = title.querySelector(".mysports-last-result");
-      if (last && !hide) {
+      if (last && resultLabel(last, hide)) {
         if (!pill) {
           pill = document.createElement("span");
           pill.className = "mysports-last-result";
           title.appendChild(pill);
         }
-        pill.innerHTML = `${icon("previous")}${escapeHtml(`${last.away.team.abbr} ${last.away.score ?? "–"} – ${last.home.score ?? "–"} ${last.home.team.abbr}`)}`;
+        const label = resultLabel(last, hide);
+        if (pill.dataset.label !== label) {
+          pill.dataset.label = label;
+          pill.innerHTML = `${icon("previous")}${escapeHtml(label)}`;
+        }
       } else if (pill) pill.remove();
     }
     const slot = block.querySelector(".mysports-row-cards");
     const col = colOf(row, state);
+    if (!update && slot.dataset.col === String(col)) return;
+    slot.dataset.col = String(col);
     const existing = {};
     Array.prototype.forEach.call(slot.children, (node) => {
       existing[node.dataset.pos] = node;
@@ -249,12 +238,11 @@ function placeRows(host, state, root) {
     shown.forEach((ev, j) => {
       const pos = `${row.key}|${col + j}`;
       let node = existing[pos];
-      const html = rowHtml(host, state, row, ev, col + j);
       if (!node) {
         const tmp = document.createElement("div");
-        tmp.innerHTML = html;
+        tmp.innerHTML = rowHtml(host, state, row, ev, col + j);
         node = tmp.firstElementChild;
-      } else patchMatchCard(node, html);
+      } else if (update) patchMatchCard(node, rowHtml(host, state, row, ev, col + j));
       const at = slot.children[j];
       if (at !== node) slot.insertBefore(node, at || null);
     });
@@ -276,7 +264,7 @@ function refresh(host, state, root) {
     previous
   )
     return false;
-  placeRows(host, state, root);
+  placeRows(host, state, root, true);
   refreshTop(host, state, root);
   return true;
 }
@@ -286,30 +274,8 @@ function refreshTop(host, state, root) {
   if (!top) return;
   const html = renderTop(host, state);
   if (top.dataset.html === html) return;
-  const next = document.createElement("div");
-  next.innerHTML = html;
-  const card = top.querySelector(".mysports-hero");
-  const newCard = next.querySelector(".mysports-hero");
-  if (
-    card &&
-    newCard &&
-    Boolean(top.querySelector(".sports-video-slot")) ===
-      Boolean(next.querySelector(".sports-video-slot"))
-  ) {
-    card.innerHTML = newCard.innerHTML;
-    const side = top.querySelector(".mysports-side");
-    const newSide = next.querySelector(".mysports-side");
-    if (side && newSide) side.innerHTML = newSide.innerHTML;
-    else if (side) side.remove();
-    else if (newSide) top.appendChild(newSide);
-  } else {
-    const active = top.contains(document.activeElement);
-    top.innerHTML = html;
-    if (active) {
-      const target = targetOf(state, root);
-      if (target) host.mark(target);
-    }
-  }
+  if (top.querySelector(".sports-video-slot") && host.playing()) return;
+  top.innerHTML = html;
   top.dataset.html = html;
 }
 
@@ -320,7 +286,9 @@ function focus(host, state, root) {
     return;
   }
   placeRows(host, state, root);
-  const target = targetOf(state, root) || root?.querySelector(".focusable");
+  const follow = root?.querySelector(".mysports-follow-more");
+  if (follow) follow.hidden = state.focus !== "followMore";
+  const target = targetOf(state, root) || root?.querySelector(".focusable:not([hidden])");
   if (target) host.mark(target);
 }
 
@@ -333,7 +301,7 @@ function moved(host, state) {
   }
   focus(host, state, root);
   clearTimeout(state.previewTimer);
-  const ev = state.focus === "hero" ? null : focusedEvent(state);
+  const ev = currentRow(state) ? focusedEvent(state) : null;
   const wanted = ev ? ev.id : null;
   state.previewTimer = setTimeout(() => {
     if (host.isLeaving() || state.editor || host.pageId() !== MY_SPORTS) return;
@@ -346,44 +314,56 @@ function moved(host, state) {
 
 function moveRow(host, state, delta) {
   const rows = rowsWithGames(state);
-  if (state.focus === "hero") {
-    if (delta < 0) return host.toTopBar();
-    if (!rows.length) return true;
-    state.focus = rows[0].key;
-    moved(host, state);
-    return true;
-  }
   const at = rows.findIndex((row) => row.key === state.focus);
-  const next = at + delta;
-  if (next < 0) {
-    state.focus = "hero";
-    state.previewId = null;
-    moved(host, state);
-    return true;
-  }
-  if (next >= rows.length) return true;
-  state.focus = rows[next].key;
+  if (state.focus === "followMore") {
+    if (delta < 0) state.focus = rows[rows.length - 1]?.key || "hero";
+  } else if (at + delta < 0) {
+    if (at === 0 && host.playing()) state.focus = "full";
+    else return host.toTopBar();
+  } else state.focus = rows[at + delta]?.key || "followMore";
   moved(host, state);
   return true;
 }
 
 function moveCol(host, state, delta) {
-  if (state.focus === "hero") {
-    const count = state.page?.heroes.length || 0;
-    if (count < 2) return true;
-    state.heroIndex = clamp(state.heroIndex + delta, 0, count - 1);
-    const top = document.querySelector(".sports-page-body .mysports-top");
-    if (top) {
-      refreshTop(host, state, document.querySelector(".sports-page-body"));
-      focus(host, state, document.querySelector(".sports-page-body"));
-    } else host.render();
+  const playing = host.playing();
+  const actions = [
+    "full",
+    ...(playing && knownEvents(host).some((e) => e.id === playing.eventId) ? ["game"] : []),
+    "stop"
+  ];
+  const index = actions.indexOf(state.focus);
+  if (index >= 0) {
+    const next = actions[clamp(index + delta, 0, actions.length - 1)];
+    if (next !== state.focus) {
+      state.focus = next;
+      moved(host, state);
+    }
     return true;
   }
   const row = currentRow(state);
   if (!row) return true;
-  const col = clamp(colOf(row, state) + delta, 0, row.events.length - 1);
-  state.cols[row.key] = row.events[col].id;
-  moved(host, state);
+  const previous = colOf(row, state);
+  const col = clamp(previous + delta, 0, row.events.length - 1);
+  if (col !== previous) {
+    state.cols[row.key] = row.events[col].id;
+    moved(host, state);
+  }
+  return true;
+}
+
+function pressControl(host, state, pos) {
+  if (pos === "full") host.fullScreenVideo();
+  else if (pos === "stop") {
+    state.focus = rowsWithGames(state)[0]?.key || "hero";
+    host.stopVideo();
+  } else if (pos === "game")
+    openGame(
+      host,
+      knownEvents(host).find((e) => e.id === host.playing()?.eventId)
+    );
+  else if (pos === "hero" || pos === "followMore") openEditor(host, state);
+  else return false;
   return true;
 }
 
@@ -391,7 +371,8 @@ function moveCol(host, state, delta) {
 function pressStart(host, state, event) {
   if (event?.repeat) return true;
   clearTimeout(state.holdTimer);
-  const ev = state.focus === "hero" ? focusedHero(state) : focusedEvent(state);
+  if (pressControl(host, state, state.focus)) return true;
+  const ev = focusedEvent(state);
   if (!ev) {
     // The empty card's button.
     openEditor(host, state);
@@ -406,16 +387,6 @@ function pressStart(host, state, event) {
     watchGame(host, ev);
   }, HOLD_MS);
   return true;
-}
-
-function focusedHero(state) {
-  const heroes = state.page?.heroes || [];
-  if (state.previewId) return null;
-  return (
-    heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] ||
-    rowsWithGames(state)[0]?.events[0] ||
-    null
-  );
 }
 
 function pressEnd(host, state) {
@@ -469,13 +440,7 @@ function onClick(host, el, state) {
     return;
   }
   const pos = String(el.dataset.pos || "");
-  if (pos === "hero") {
-    state.focus = "hero";
-    const ev = focusedHero(state);
-    if (ev) openGame(host, ev);
-    else openEditor(host, state);
-    return;
-  }
+  if (pressControl(host, state, pos)) return;
   const bar = pos.lastIndexOf("|");
   const key = pos.slice(0, bar);
   const row = rowsWithGames(state).find((r) => r.key === key);
@@ -492,7 +457,6 @@ function enter(host, state) {
   state.sport = pending.sport;
   pending.sport = null;
   state.focus = "hero";
-  state.heroIndex = 0;
   state.previewId = null;
   state.rowTop = 0;
   if (pending.editor) {
@@ -511,7 +475,6 @@ export function openMySports(host, { sport = null, editor = false } = {}) {
 }
 
 // My Sports' own state, for the top bar's buttons (the screen keeps it by page id).
-let myState = null;
 
 registerSports("pages", {
   id: MY_SPORTS,
@@ -519,14 +482,8 @@ registerSports("pages", {
   icon: ICON_STAR,
   order: 10,
   zone: ZONE,
-  enter: (host, state) => {
-    myState = state;
-    enter(host, state);
-  },
-  render: (host, state) => {
-    myState = state;
-    return render(host, state);
-  },
+  enter,
+  render,
   focus,
   refresh,
   onKey,
@@ -535,37 +492,17 @@ registerSports("pages", {
   onClick
 });
 
-// The sports you follow (two or more) as round buttons, then the pencil on My Sports.
 registerSports("topButtons", {
-  id: "mySportsButtons",
-  order: 10,
-  buttons(host) {
-    keepHost(host);
-    const follows = SportsFollows.get();
-    const onPage = shownPageId() === MY_SPORTS;
-    const sports = followedSports(follows, sportsOrder(host.settings()));
-    const out = [];
-    if (sports.length > 1) {
-      sports.forEach((sport) =>
-        out.push({
-          key: `sport:${sport}`,
-          label: SPORTS[sport]?.label || sport,
-          emoji: SPORTS[sport]?.icon || "🏅",
-          selected: onPage && myState?.sport === sport,
-          press: () => openMySports(host, { sport })
-        })
-      );
+  id: "follow",
+  order: 20,
+  buttons: (host) => [
+    {
+      key: "follow",
+      label: "Follow",
+      icon: ICON_STAR,
+      press: () => openMySports(host, { editor: true })
     }
-    if (onPage) {
-      out.push({
-        key: "follow",
-        label: "Follow Teams & Leagues",
-        icon: ICON_EDIT,
-        press: () => openMySports(host, { sport: myState?.sport || null, editor: true })
-      });
-    }
-    return out;
-  }
+  ]
 });
 
 // Follows or feeds changed: draw again if Sports is on screen.

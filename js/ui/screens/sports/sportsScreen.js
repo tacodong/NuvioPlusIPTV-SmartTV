@@ -17,6 +17,7 @@ import { Router } from "../../navigation/routerState.js";
 import { ScreenUtils } from "../../navigation/screen.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
 import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
+import { sportIcon } from "./mysports/sportsPageIcons.js";
 import { openMySports } from "./mysports/mySportsPage.js";
 import { allowDpadRepeat, resetDpadRepeat } from "../../navigation/dpadRepeatThrottle.js";
 import {
@@ -45,7 +46,6 @@ import {
   guideLine,
   icon,
   leagueMark,
-  longDay,
   modernScoreBand,
   showsScore,
   teamColor,
@@ -66,6 +66,10 @@ import { channelWindow, feedRow } from "./channels/gameChannelRows.js";
 import { openChannelOptions } from "./channels/sportsChannels.js";
 import {
   ufcPageData,
+  ufcCardTitle,
+  footballMenu,
+  countryBlocks,
+  leagueOrigin,
   UFC_LEAGUE_ID,
   ufcHasRealTime
 } from "../../../livetv/sports/sportsCurated.js";
@@ -76,8 +80,16 @@ import {
   rememberWorkingChannel,
   SportsWatchLaunch
 } from "../../../livetv/sports/sportsWatch.js";
+import { hasStandingsFeed } from "../../../livetv/sports/sportsStandings.js";
+import { latestScoring } from "./sportsParts.js";
 import { SportsFollows } from "../../../livetv/sports/sportsFollows.js";
-import { followsEmpty } from "../../../livetv/sports/sportsFollowsModel.js";
+import { highlightTile, shelfClips } from "./replays/sportsReplaysExtension.js";
+import { playReplay } from "./replays/sportsReplayPlayer.js";
+import {
+  followsEmpty,
+  moveRow as moveFollowRow,
+  reminderFor
+} from "../../../livetv/sports/sportsFollowsModel.js";
 
 const MY_SPORTS_PAGE = "mySports";
 import { groupCopies } from "../../../livetv/sports/sportsMatcher.js";
@@ -107,7 +119,7 @@ const GUIDE_CHECK_DELAY_MS = 450;
 // Android: OK held for the long-press time watches the game.
 const HOLD_MS = 500;
 // The focused row's centre sits this far down the list (measured on Android).
-const HUB_ROW_HEIGHT = 301;
+const HUB_ROW_HEIGHT = 358;
 const HUB_WINDOW = 4;
 
 // Every league, a sport at a time (the Edit League List order).
@@ -185,7 +197,11 @@ export const SportsScreen = {
     this.tabId = back ? memory.tabId || "channels" : "channels";
     if (this.view === "game") this.zone = memory.gameZone || "channels";
     else if (this.view === "page") this.zone = "page";
-    else this.zone = "list";
+    else this.zone = back ? "list" : "days";
+    this.browseLeagues = false;
+    this.directoryReturn = false;
+    this.ufcDetail = null;
+    this.panelId = "";
     this.host = this.makeHost();
     this.dialog = null;
     this.tabIndex = 0;
@@ -268,6 +284,8 @@ export const SportsScreen = {
     resetDpadRepeat(this);
     clearTimeout(this.renderTimer);
     clearTimeout(this.guideTimer);
+    clearTimeout(this.panelTimer);
+    clearTimeout(this.directoryHold);
     clearTimeout(this.holdTimer);
     clearTimeout(this.noticeTimer);
     clearInterval(this.clockTimer);
@@ -459,8 +477,10 @@ export const SportsScreen = {
         .filter((c) => c.id !== playing.id)
         .slice(0, 2)
         .map((c) => c.name);
+      const scoring = latestScoring(this.host, ev);
       panel = `
         ${modernScoreBand(ev, Boolean(this.settings.hideScores), this.now)}
+        ${scoring ? `<div class="sports-card-box sports-watching"><div class="sports-watching-label">Latest scoring</div><div>${escapeHtml(scoring)}</div></div>` : ""}
         <div class="sports-card-box sports-watching">
           <div class="sports-watching-label">WATCHING ON</div>
           <div class="sports-watching-name">${escapeHtml(playing.name)}</div>
@@ -472,12 +492,26 @@ export const SportsScreen = {
         : "Hold OK on a game to watch it here while you browse. OK opens the game info.";
       panel = `<div class="sports-card-box sports-now-playing">${escapeHtml(text)}</div>`;
     }
-    return `
-      ${panel}`;
+    return `<div class="sports-hub-now mui-strong">NOW PLAYING</div><div class="sports-hub-video-actions">${["Full screen", ...(ev ? ["Game page"] : []), "Stop"].map((label) => `<button class="sports-pill focusable" data-zone="videoSide" data-pos="${label === "Full screen" ? 0 : label === "Game page" ? 1 : 2}">${label}</button>`).join("")}</div>${panel}`;
   },
 
   // The game page's top left with the window: the picture and the teams small
   // beside it (Android GamePreviewHeader).
+  activateVideoSide(index) {
+    const channel = video.current();
+    if (!channel) return;
+    if (index === 0) this.fullScreen(channel);
+    else if (index === 1)
+      this.openGame(
+        this.allEvents.concat(SportsMyFeed.events()).find((ev) => ev.id === this.playingEventId)
+      );
+    else {
+      this.zone = "list";
+      video.stop();
+      this.render();
+    }
+  },
+
   renderGameVideo(ev) {
     const hide = Boolean(this.settings.hideScores);
     const sides = orderedSides(ev);
@@ -539,6 +573,8 @@ export const SportsScreen = {
       this.day,
       this.sport,
       this.league,
+      this.browseLeagues,
+      this.directoryExpanded,
       this.settings.hideScores,
       this.settings.cardStyle,
       this.sportChoices,
@@ -555,11 +591,6 @@ export const SportsScreen = {
     if (this.structure() !== this.renderedStructure) return false;
     const clock = this.container.querySelector(".sports-clock");
     if (clock) clock.textContent = formatTime(this.now);
-    const badge = this.container.querySelector(".sports-pill-badge");
-    if (badge) {
-      badge.textContent = this.page.liveCount;
-      badge.hidden = !this.page.liveCount;
-    }
     const status = this.container.querySelector(".sports-status");
     if (status) status.textContent = this.statusText();
     if (this.view === "hub") {
@@ -596,7 +627,24 @@ export const SportsScreen = {
     this.matches = SportsRepository.matches(now);
     const events = SportsRepository.events();
     if (events !== this.allEvents && events.length) this.lastScoresAt = now;
+    if (events !== this.allEvents || !this.leagueArt) {
+      this.leagueArt = new Map();
+      events.forEach((ev) => {
+        if (ev.leagueLogo) this.leagueArt.set(ev.leagueId, ev.leagueLogo);
+      });
+    }
     this.allEvents = events;
+    const ordered = orderedLeagues(this.settings);
+    const visible = ordered.filter((l) => isShown(l, this.settings));
+    const overrides =
+      this.league && !visible.some((l) => l.id === this.league)
+        ? {
+            ...this.settings,
+            hiddenLeagues: (this.settings.hiddenLeagues || [])
+              .filter((id) => id !== this.league)
+              .concat(`+${this.league}`)
+          }
+        : this.settings;
     this.page = buildSportsPage({
       query: {
         day: this.day,
@@ -607,34 +655,40 @@ export const SportsScreen = {
       },
       events: this.allEvents,
       matches: this.matches,
-      settings: this.settings,
-      now,
-      dayStartOf: (d) => dayStart(d)
+      settings: overrides,
+      now
     });
+    const filtered = (events) =>
+      events.filter((ev) => {
+        const league = leagueOf(ev.leagueId);
+        return (
+          (!this.sport || league?.sport === this.sport) &&
+          (!this.league || this.league === ev.leagueId) &&
+          (this.sport !== "FIGHTING" ||
+            (ev.startMs >= dayStart(this.day) && ev.startMs < dayStart(this.day + 1)))
+        );
+      });
     const { live, upcoming, weekLong, finished } = this.page.sections;
     const ufc = this.league === UFC_LEAGUE_ID;
     this.ufcData = ufc ? ufcPageData(this.allEvents.concat(SportsMyFeed.events())) : null;
     this.sections = [
-      { key: "live", label: "Live now", events: live },
+      { key: "live", label: "Live matches", events: filtered(live) },
+      { key: "week", label: "This week", events: filtered(weekLong) },
       {
         key: "up",
-        label: ufc
-          ? "Upcoming fights"
-          : this.page.nextDay != null
-            ? `Next match day · ${longDay(this.page.nextDay)}`
-            : "Upcoming events",
-        events: upcoming
+        label: "Upcoming events",
+        events: filtered(upcoming).filter(
+          (ev) =>
+            ev.state !== "PRE" || !ev.hasTime || ev.startMs >= now - 3 * 3600000 || this.day < 0
+        )
       },
-      { key: "week", label: "This week", events: weekLong },
-      { key: "done", label: ufc ? "Past events" : "Finished", events: finished }
+      { key: "done", label: "Finished", events: filtered(finished) }
     ].filter((row) => row.events.length);
     if (ufc) {
       const { next, shown } = this.ufcData;
-      const cards = shown.filter((ev) => ev.id !== next?.id);
       this.sections = [];
-      if (next) this.sections.push({ key: "ufc-next", label: "Next event", events: [next] });
-      if (cards.length)
-        this.sections.push({ key: "ufc-events", label: "UFC events", events: cards });
+      if (next) this.sections.push({ key: "ufc-next", label: "", events: [next] });
+      if (shown.length) this.sections.push({ key: "ufc-events", label: "Events", events: shown });
     }
     this.games = [];
     this.sections.forEach((row) => {
@@ -649,8 +703,7 @@ export const SportsScreen = {
     else this.listIndex = clamp(this.listIndex, 0, this.games.length);
     this.focusedId = this.games[this.listIndex - 1]?.id || "";
     this.sportChoices = [null].concat(this.page.allSports);
-    const available = new Set(this.page.sportLeagues.map((league) => league.id));
-    const leagues = orderedLeagues(this.settings).filter((league) => available.has(league.id));
+    const leagues = visible.filter((league) => league.sport === this.sport);
     this.leagueChoices = leagues.length ? [null].concat(leagues.map((league) => league.id)) : [];
   },
 
@@ -691,18 +744,11 @@ export const SportsScreen = {
           return;
         }
       }
-      if (!this.firstFocusDone && this.games.length) {
-        // Android opens on the first game (the first one on now).
-        this.firstFocusDone = true;
-        this.zone = "list";
-        this.listIndex = 1;
-        this.focusedId = this.games[0].id;
-      }
+      if (!this.firstFocusDone && this.games.length) this.firstFocusDone = true;
       this.sportIndex = Math.max(0, this.sportChoices.indexOf(this.page.sport));
-      if (this.leagueChoices.length)
-        this.leagueIndex = Math.max(0, this.leagueChoices.indexOf(this.page.league));
+      if (this.zone !== "leagues") this.leagueIndex = 0;
       this.dayIndex = this.zone === "days" ? this.dayIndex : this.day + DAYS_BACK;
-      if (this.zone === "leagues" && !this.leagueChoices.length) this.zone = "sports";
+      if (this.zone === "leagues" && !this.leagueChoices.length) this.zone = "days";
     } else {
       if (this.wantColumn && this.zone !== "column" && this.gameColumn(this.gameEvent()))
         this.zone = "column";
@@ -742,23 +788,21 @@ export const SportsScreen = {
   // ---- All Events ----------------------------------------------------------
 
   renderHub() {
-    return `
-      <div class="sports-page">
-        ${this.renderTopBar()}
-        <div class="sports-body">
-          <section class="sports-left">
-            ${this.renderDays()}
-            ${this.renderSportBar()}
-            ${this.page.league ? "" : this.renderLeagueBar()}
-            ${this.page.league ? `<div class="sports-modern-league-head">${leagueMark({ leagueId: this.page.league }, "sports-league-disc")}<strong>${escapeHtml(leagueOf(this.page.league)?.name || "")}</strong></div>` : ""}
-            <div class="sports-list-viewport">${this.renderList()}</div>
-          </section>
-          <aside class="sports-side">${this.renderSide()}</aside>
-        </div>
-
-        ${this.renderStatus()}
+    const isUfc = Boolean(this.ufcData);
+    const special = isUfc || this.browseLeagues;
+    const league = this.league && leagueOf(this.league);
+    return `<div class="sports-page">
+      ${this.renderTopBar()}
+      ${league && !special ? `<div class="sports-modern-league-head">${leagueMark({ leagueId: league.id }, "sports-league-disc")}<div><div class="mui-strong">${escapeHtml(league.name)}</div><div>${escapeHtml(SPORTS[league.sport]?.label || "")}</div></div>${hasStandingsFeed(league) ? `<button class="sports-pill focusable" data-zone="leagueHead" data-pos="0">Table</button>` : ""}</div>` : ""}
+      ${!special ? `<div class="sports-hub-days">${this.renderDays()}</div>` : ""}
+      <div class="sports-body${special ? " is-wide" : ""}">
+        <section class="sports-left">
+          <div class="sports-list-viewport">${this.browseLeagues ? this.renderDirectory() : this.ufcDetail ? this.renderUfcDetail() : this.renderList()}</div>
+        </section>
+        ${!special ? `<aside class="sports-side">${this.renderSide()}</aside>` : ""}
       </div>
-    `;
+      ${special ? "" : `<div class="sports-hub-hint">OK: game info · Hold OK: watch it in the window · ◀ ▶ through a row</div>`}
+    </div>`;
   },
 
   renderView() {
@@ -813,11 +857,18 @@ export const SportsScreen = {
         screen.zone = "list";
         screen.pickLeague(id);
       },
+      hasHighlights: (id) =>
+        screen.view === "hub" && screen.sport && (!screen.league || screen.league === id),
       refreshPanel: () => screen.scheduleRender(true),
       videoSlot: () =>
         screen.windowInUse()
           ? `<div class="sports-video-slot">${screen.videoSlotInner()}</div>`
           : "",
+      fullScreenVideo: () => screen.fullScreen(video.current()),
+      stopVideo: () => {
+        video.stop();
+        screen.render();
+      },
       returningVideo: () => Boolean(screen.returnParams?.sportsVideoReturn),
       videoAvailable: () => screen.windowInUse() && Boolean(screen.slotRect()),
       playHere: (channel) => {
@@ -901,7 +952,7 @@ export const SportsScreen = {
     if (id === "allEvents") {
       this.view = "hub";
       this.pageId = "";
-      this.pickSport(null);
+      this.pickSport(null, "top");
       return;
     }
     const page = SportsExtensions.pages.find((item) => item.id === id);
@@ -916,11 +967,11 @@ export const SportsScreen = {
   renderPageView() {
     const page = this.currentPage() || this.pages().find((p) => p.id === this.pageId);
     const state = this.pageState(page.id);
+    const editor = page.id === MY_SPORTS_PAGE && state.editor;
     return `
-      <div class="sports-page">
-        ${this.renderTopBar()}
+      <div class="sports-page${editor ? " is-follow-editor" : ""}">
+        ${editor ? "" : this.renderTopBar()}
         <div class="sports-page-body">${ask(() => page.render(this.host, state), "")}</div>
-        ${this.renderStatus()}
       </div>
     `;
   },
@@ -941,9 +992,17 @@ export const SportsScreen = {
   },
 
   toTopBar() {
-    const at = this.topItems().findIndex(
-      (item) => item.kind === "page" && item.id === this.shownPageId()
+    const at = this.topItems().findIndex((item) =>
+      this.view === "hub" && (this.sport || this.league)
+        ? item.sport === (this.league === UFC_LEAGUE_ID ? "UFC" : this.sport)
+        : item.kind === "page" && item.id === this.shownPageId()
     );
+    if (
+      this.view === "page" &&
+      this.pageId === MY_SPORTS_PAGE &&
+      this.pageState(this.pageId).editor
+    )
+      return true;
     this.topIndex = Math.max(0, at);
     this.setZone("top");
     return true;
@@ -951,14 +1010,31 @@ export const SportsScreen = {
 
   // The top bar: the pages, the features' round buttons, Hide Scores.
   topItems() {
-    const items = this.pages().map((page) => ({ kind: "page", id: page.id, page }));
+    const pages = this.pages().map((page) => ({ kind: "page", id: page.id, page }));
+    const fixed = ["mySports", "allEvents", "leagueNetworks"]
+      .map((id) => pages.find((p) => p.id === id))
+      .filter(Boolean);
+    const middle = Array.from(
+      new Set(
+        orderedLeagues(this.settings)
+          .filter((l) => isShown(l, this.settings))
+          .map((l) => l.sport)
+      )
+    ).map((sport) => ({ kind: "sport", sport }));
+    middle.push({ kind: "sport", sport: "UFC" });
+    const buttons = [];
     SportsExtensions.topButtons.forEach((def) =>
       ask(() => def.buttons(this.host), []).forEach((button) =>
-        items.push({ kind: "button", button })
+        buttons.push({ kind: "button", button })
       )
     );
-    items.push({ kind: "scores" });
-    return items;
+    const controls = [pages.find((p) => p.id === "tables"), { kind: "scores" }, ...buttons].filter(
+      Boolean
+    );
+    pages.forEach((p) => {
+      if (!fixed.includes(p) && !controls.includes(p)) controls.push(p);
+    });
+    return fixed.concat(middle, controls);
   },
 
   // ---- dialogs ----------------------------------------------------------------
@@ -995,51 +1071,57 @@ export const SportsScreen = {
   },
 
   renderTopBar() {
-    const live = this.page.liveCount;
     const hidden = Boolean(this.settings.hideScores);
     const shown = this.shownPageId();
-    const items = this.topItems();
-    const pills = [];
-    const round = [];
-    items.forEach((item, pos) => {
-      const focused = this.zone === "top" && pos === this.topIndex ? " focused" : "";
-      if (item.kind === "page") {
-        const page = item.page;
-        const glyph = page.builtin
-          ? icon("event")
-          : page.icon
-            ? `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeAttribute(page.icon)}"/></svg>`
-            : "";
-        const badge = page.builtin
-          ? `<span class="sports-pill-badge"${live ? "" : " hidden"}>${live}</span>`
-          : "";
-        pills.push(
-          `<button type="button" class="sports-pill mui-pill mui-focusable focusable${page.id === shown ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${glyph}<span class="sports-pill-label">${escapeHtml(page.label)}</span>${badge}</button>`
-        );
-      } else if (item.kind === "button") {
-        const b = item.button;
-        const glyph = b.icon
-          ? `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeAttribute(b.icon)}"/></svg>`
-          : `<span class="sports-round-emoji">${escapeHtml(b.emoji || "")}</span>`;
-        round.push(
-          `<button type="button" class="sports-pill sports-round mui-round mui-focusable focusable${b.selected ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${glyph}<span class="sports-pill-label">${escapeHtml(b.label || "")}</span></button>`
-        );
-      } else {
-        const label = hidden ? "Show Scores" : "Hide Scores";
-        pills.push("");
-        round.push(
-          `<span class="sports-top-gap"></span><button type="button" class="sports-pill sports-round mui-round mui-focusable focusable${hidden ? " is-selected" : ""}${focused}" data-zone="top" data-pos="${pos}">${icon(hidden ? "eyeOff" : "eye")}<span class="sports-pill-label">${label}</span></button>`
-        );
-      }
+    const fixed = [],
+      middle = [],
+      controls = [];
+    this.topItems().forEach((item, pos) => {
+      const { page, button, sport, kind } = item;
+      const left = ["mySports", "allEvents", "leagueNetworks"].includes(page?.id);
+      const pickedSport = this.league === UFC_LEAGUE_ID ? "UFC" : this.sport;
+      const selected =
+        kind === "sport"
+          ? this.view !== "page" && sport === pickedSport
+          : kind === "scores"
+            ? hidden
+            : kind === "page"
+              ? shown === page.id && (!page.builtin || !pickedSport)
+              : button.selected;
+      const label = sport
+        ? SPORTS[sport]?.label || sport
+        : page?.label ||
+          (kind === "scores"
+            ? hidden
+              ? "Show Scores"
+              : "Hide Scores"
+            : button.key === "settings"
+              ? "Sports settings"
+              : button.label);
+      const path = page?.icon || button?.icon;
+      const glyph = sport
+        ? sportIcon(sport)
+        : kind === "scores"
+          ? icon(hidden ? "eyeOff" : "eye")
+          : page?.builtin
+            ? sportIcon("clock")
+            : page?.id === "mySports"
+              ? icon("star")
+              : path
+                ? `<svg class="sports-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${escapeAttribute(path)}"/></svg>`
+                : icon("all");
+      const group = left ? fixed : sport ? middle : controls;
+      group.push(
+        `<button type="button" class="sports-pill sports-top-item focusable${left ? " is-fixed" : ""}${sport ? " is-sport" : ""}${selected ? " is-selected" : ""}${this.zone === "top" && pos === this.topIndex ? " focused" : ""}" data-zone="top" data-pos="${pos}" aria-label="${escapeAttribute(label)}">${glyph}<span class="sports-pill-label">${escapeHtml(label)}</span></button>`
+      );
     });
-    const extra = items.some((item) => item.kind === "button");
-    return `
-      <header class="sports-top mui-topbar">
-        <div class="sports-top-pages">${pills.join("")}${extra ? `<span class="sports-top-separator"></span>` : ""}${extra ? round.slice(0, -1).join("") : ""}</div>
-        <div class="sports-top-actions">${round[round.length - 1]}</div>
-        <div class="sports-clock mui-topbar-clock">${escapeHtml(formatTime(Date.now()))}</div>
-      </header>
-    `;
+    return `<header class="sports-top mui-topbar">
+      <div class="sports-top-fixed">${fixed.join("")}</div>
+      <div class="sports-row sports-top-scroll" data-row="top"><div class="sports-row-inner">${middle.join("")}</div></div>
+      <div class="sports-top-actions">${controls.join("")}</div>
+      <div class="sports-status" role="status">${escapeHtml(this.statusText())}</div>
+      <div class="sports-clock mui-topbar-clock">${escapeHtml(formatTime(this.now))}</div>
+    </header>`;
   },
 
   renderDays() {
@@ -1053,43 +1135,166 @@ export const SportsScreen = {
     return `<div class="sports-row sports-days" data-row="days"><div class="sports-row-inner">${tabs.join("")}</div></div>`;
   },
 
-  renderSportBar() {
-    if (this.page.allSports.length < 1) return "";
-    const chips = this.sportChoices.map((sport, index) => {
-      const info = sport ? SPORTS[sport] : null;
-      const selected = (sport || null) === (this.page.sport || null);
-      return `<button type="button" class="sports-pill sports-chip focusable${selected ? " is-selected" : ""}" data-zone="sports" data-pos="${index}"><span class="sports-chip-icon">${info ? info.icon : icon("all")}</span><span class="sports-pill-label">${escapeHtml(info ? info.label : "All")}</span></button>`;
+  renderLeagueBar() {
+    if (!this.leagueChoices.length || this.league) return "";
+    const football = this.sport === "FOOTBALL";
+    const featured = football
+      ? footballMenu()
+          .top.filter((league) => this.leagueChoices.includes(league.id))
+          .slice(0, 7)
+          .map((league) => league.id)
+      : this.leagueChoices.slice(1);
+    const action = `<button type="button" class="sports-pill sports-directory-button focusable" data-zone="leagues" data-pos="0">${football ? "See all" : "All leagues"}</button>`;
+    const tiles = featured.map((id) => {
+      const league = leagueOf(id);
+      const logo = this.leagueArt.get(id);
+      return `<button type="button" class="sports-league-chip focusable" aria-label="${escapeAttribute(league.name)}" data-zone="leagues" data-pos="${this.leagueChoices.indexOf(id)}" style="background:linear-gradient(110deg,${escapeAttribute(league.color || "#33425b")},var(--mui-card, #242424))">${leagueMark({ leagueId: id, leagueLogo: logo }, "sports-league-disc")}</button>`;
     });
-    return `<div class="sports-row sports-chips" data-row="sports"><div class="sports-row-inner">${chips.join("")}</div></div>`;
+    return `<section class="sports-hub-leagues${football ? " is-football" : ""}"><div class="sports-hub-leagues-head"><h2 class="sports-section-title mui-strong">Leagues</h2>${action}</div><div class="sports-row" data-row="leagues"><div class="sports-row-inner">${tiles.join("")}</div></div></section>`;
   },
 
-  renderLeagueBar() {
-    if (!this.leagueChoices.length) return "";
-    const chips = this.leagueChoices.map((id, index) => {
-      const label = id ? leagueOf(id)?.name || id : "All leagues";
-      const selected = (id || null) === (this.page.league || null);
-      return `<button type="button" class="sports-pill sports-chip sports-league-chip focusable${selected ? " is-selected" : ""}" data-zone="leagues" data-pos="${index}">${id ? leagueMark({ leagueId: id }, "sports-league-disc") : `<span class="sports-league-disc">${icon("next")}</span>`}<span class="sports-pill-label">${escapeHtml(label)}</span></button>`;
-    });
-    return `<div class="sports-row sports-chips sports-league-circles" data-row="leagues"><div class="sports-row-inner">${chips.join("")}</div></div>`;
+  directoryGroups() {
+    const leagues = allLeagues().filter((l) => l.sport === this.sport && !l.guideOnly);
+    if (this.sport !== "FOOTBALL")
+      return [
+        ["Men's competitions", leagues.filter((l) => !l.women && !l.womens)],
+        ["Women's competitions", leagues.filter((l) => l.women || l.womens)]
+      ].filter(([, list]) => list.length);
+    const { top, clubCups, nationalTournaments, domestic, women } = footballMenu(leagues);
+    const groups = [
+      ["Top leagues", top],
+      ["Club cups", clubCups],
+      ["National team tournaments", nationalTournaments],
+      ...domestic,
+      ["Women's football", women]
+    ];
+    if (this.directoryExpanded) {
+      const seen = new Set(
+        groups.reduce((list, [, rows]) => list.concat(rows.map((l) => l.id)), [])
+      );
+      for (const womenOnly of [false, true]) {
+        for (const block of countryBlocks(
+          leagues.filter((l) => Boolean(l.women || l.womens) === womenOnly && !seen.has(l.id))
+        )) {
+          groups.push([block.origin.label, block.leagues.concat(block.cups)]);
+        }
+      }
+    }
+    return groups.filter(([, list]) => list?.length);
+  },
+
+  renderDirectory() {
+    this.directoryIds = [];
+    const groups = this.directoryGroups().map(
+      ([title, leagues]) =>
+        `<section><h3 class="mui-strong">${escapeHtml(title)}</h3>${leagues
+          .map((league) => {
+            const i = this.directoryIds.push(league.id) - 1;
+            return `<button class="sports-directory-row focusable" data-zone="directory" data-pos="${i}">${leagueOrigin(league).flag || sportIcon("globe")}<span>${escapeHtml(league.name)}</span><small>${escapeHtml(leagueOrigin(league).label)}</small></button>`;
+          })
+          .join("")}</section>`
+    );
+    if (this.sport === "FOOTBALL") this.directoryIds.push(null);
+    return `<div class="sports-directory"><h2 class="mui-strong">All ${escapeHtml(SPORTS[this.sport]?.label || "")} leagues</h2><p>Hold OK on a league for its options</p>${groups.join("")}${this.sport === "FOOTBALL" ? `<button class="sports-directory-row focusable" data-zone="directory" data-pos="${this.directoryIds.length - 1}">${this.directoryExpanded ? "Show fewer competitions" : "Show all competitions"}</button>` : ""}</div>`;
+  },
+
+  renderHighlights() {
+    this.highlightRows = [];
+    if (!this.sport || (this.sport === "FOOTBALL" && !this.league) || this.ufcData) return "";
+    if (this.settings.showHighlights === false) return "";
+    const past = this.allEvents
+      .filter(
+        (ev) =>
+          ev.state === "POST" &&
+          (this.league ? ev.leagueId === this.league : leagueOf(ev.leagueId)?.sport === this.sport)
+      )
+      .sort((a, b) => b.startMs - a.startMs);
+    this.highlightRows = shelfClips(past, this.host);
+    return this.highlightRows.length
+      ? `<section class="sports-highlights"><h2 class="sports-section-title mui-strong">Highlights &amp; recaps</h2><div class="sports-row" data-row="highlights"><div class="sports-row-inner">${this.highlightRows.map((row, i) => highlightTile(row, "highlights", i)).join("")}</div></div></section>`
+      : "";
+  },
+
+  renderUfcClips() {
+    this.highlightRows = shelfClips(this.ufcData.trailers, this.host);
+    return this.highlightRows.length
+      ? `<section class="sports-highlights"><h2 class="sports-section-title mui-strong">Trailers and highlights</h2><div class="sports-row" data-row="highlights"><div class="sports-row-inner">${this.highlightRows.map((row, i) => highlightTile(row, "highlights", i)).join("")}</div></div></section>`
+      : "";
+  },
+
+  playHighlight(index) {
+    const row = this.highlightRows[index];
+    if (row) void playReplay(row, this.host, () => !this.destroyed && this.zone === "highlights");
+  },
+
+  showUfcEvent(ev) {
+    if (!ev) return;
+    this.ufcDetail = ev.id;
+    this.ufcIndex = 0;
+    this.zone = "ufcDetail";
+    this.render();
+  },
+
+  renderUfcDetail() {
+    const ev = this.ufcData.shown.find((event) => event.id === this.ufcDetail);
+    if (!ev) return "";
+    const finished = ev.state === "POST";
+    const action = (label, press) => {
+      const index = this.ufcActions.push(press) - 1;
+      return `<button class="sports-pill focusable" data-zone="ufcDetail" data-pos="${index}">${escapeHtml(label)}</button>`;
+    };
+    this.ufcActions = [];
+    const controls = finished
+      ? ""
+      : action("Watch", () => this.watchGame(ev)) +
+        (ev.state === "PRE"
+          ? action(reminderFor(SportsFollows.get(), ev.id) ? "Reminder on" : "Remind me", () => {
+              SportsFollows.toggleReminder(ev, this.now);
+              this.render();
+            })
+          : "");
+    const matches = this.matches.get(ev.id) || [];
+    const clips = finished ? shelfClips([ev], this.host) : [];
+    const sources = finished
+      ? clips
+          .map((row) =>
+            action(
+              row.title,
+              () =>
+                void playReplay(row, this.host, () => !this.destroyed && this.ufcDetail === ev.id)
+            )
+          )
+          .join("") || action("Game replays", () => this.openGame(ev))
+      : matches
+          .slice(0, 8)
+          .map((m) => action(m.channel.name, () => this.watchChannel(m.channel, ev)))
+          .join("");
+    return `<section class="sports-ufc-detail">${this.ufcArt(ev)}<div><span class="sports-ufc-date">${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` · ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><h2 class="mui-strong">${escapeHtml(ev.title)}</h2>${ev.about ? `<p>${escapeHtml(ev.about)}</p>` : ""}<div class="sports-ufc-actions">${controls}</div><h3 class="mui-strong">${finished ? "Replays and highlights" : "Where to watch"}</h3>${sources || "<p>None of your channels show this yet</p>"}</div></section>`;
   },
 
   renderList() {
-    const shown = orderedLeagues(this.settings).filter((league) =>
-      isShown(league, this.settings)
-    ).length;
-    const edit = `<button type="button" class="sports-leagues-bar focusable" data-zone="list" data-pos="0"><span class="sports-leagues-count">Showing ${shown} leagues</span><span class="sports-leagues-edit">Edit League List ${icon("next")}</span></button>`;
+    const leagues = this.renderLeagueBar();
+    const highlights = this.ufcData ? this.renderUfcClips() : this.renderHighlights();
+    let content = this.sections
+      .map(
+        (row, i) => `
+      ${row.key === "ufc-events" ? highlights : ""}<section class="sports-card-row${row.key === "ufc-next" ? " is-ufc-next" : ""}" data-hub-row="${i}"><h2 class="sports-section-title mui-strong"${row.label ? "" : " hidden"}>${escapeHtml(row.label)}</h2><div class="sports-card-window"></div></section>`
+      )
+      .join("");
     if (!this.games.length) {
-      const loading = SportsRepository.isLoading() && !SportsRepository.dayLoaded(this.day);
-      const text = loading
-        ? "Loading scores…"
-        : SportsRepository.failedAll()
-          ? "Couldn't reach ESPN for scores and times. Check the internet connection."
-          : this.page.league
-            ? `No ${leagueOf(this.page.league)?.name || ""} matches`
-            : "Nothing on this day.";
-      return `<div class="sports-list">${edit}<div class="sports-empty">${escapeHtml(text)}</div></div>`;
+      const name = leagueOf(this.league)?.name || SPORTS[this.sport]?.label;
+      const text = this.ufcData
+        ? "No UFC events in the feed yet."
+        : SportsRepository.isLoading() && !SportsRepository.dayLoaded(this.day)
+          ? "Loading scores…"
+          : SportsRepository.failedAll()
+            ? "Couldn't reach the scores feed. Check the internet connection."
+            : name
+              ? `No ${name} matches`
+              : "Nothing on for this day";
+      content = `<div class="sports-empty${this.ufcData ? " is-ufc" : ""}"><div class="${this.ufcData ? "" : "mui-strong"}">${escapeHtml(text)}</div>${!this.ufcData ? `<span>${escapeHtml(fullDate(dayStart(this.day)))}</span>` : ""}</div>`;
     }
-    return `<div class="sports-list">${this.sections.map((row, i) => `<section class="sports-card-row${row.key === "ufc-next" ? " is-ufc-next" : ""}" data-hub-row="${i}"><h2 class="sports-section-title">${escapeHtml(row.label)}</h2><div class="sports-card-window"></div></section>`).join("")}${edit}</div>`;
+    return `<div class="sports-list">${this.sport === "FOOTBALL" ? leagues : ""}${content}${this.ufcData ? "" : highlights}${this.sport === "FOOTBALL" ? "" : leagues}</div>`;
   },
 
   hubRowIndex() {
@@ -1101,7 +1306,7 @@ export const SportsScreen = {
   placeHubRows() {
     const list = this.container.querySelector(".sports-list");
     const viewport = this.container.querySelector(".sports-list-viewport");
-    if (!list || !viewport) return;
+    if (!list || !viewport || this.ufcDetail || this.browseLeagues) return;
     const active = this.hubRowIndex();
     const blocks = list.querySelectorAll(".sports-card-row");
     const top =
@@ -1117,11 +1322,15 @@ export const SportsScreen = {
     }
     const count = Math.ceil(viewport.clientHeight / HUB_ROW_HEIGHT) + 1;
     this.sections.forEach((row, i) => {
-      const slot = blocks[i]?.firstElementChild?.nextElementSibling;
+      const slot = blocks[i]?.querySelector(".sports-card-window");
       if (!slot) return;
       const visible = i >= Math.max(0, active) && i < Math.max(0, active) + count;
       const col = i === active ? this.listIndex - row.start : this.hubCols[row.key] || 0;
       const from = clamp(col, 0, row.events.length - 1);
+      slot.classList.toggle(
+        "has-right",
+        visible && row.events.length - from >= HUB_WINDOW && !this.ufcData
+      );
       const key = visible ? String(from) : "";
       if (slot.dataset.window === key) return;
       slot.dataset.window = key;
@@ -1147,22 +1356,33 @@ export const SportsScreen = {
 
   renderGameCard(ev, index) {
     const matches = this.matches.get(ev.id) || [];
-    if (ev.id === this.ufcData?.next?.id)
-      return `<button type="button" class="sports-ufc-hero focusable" data-zone="list" data-pos="${index}"><span class="sports-ufc-mark">UFC</span><span><span class="sports-ufc-kicker">NEXT EVENT · ${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><strong>${escapeHtml(ev.title)}</strong><span>${escapeHtml([ev.subtitle, ev.note].filter(Boolean).join(" · "))}</span><span class="sports-ufc-watch">${icon("play")} Watch</span></span></button>`;
+    const row = this.sections.find(
+      (entry) => index >= entry.start && index < entry.start + entry.events.length
+    );
+    if (row?.key === "ufc-next")
+      return `<button type="button" class="sports-ufc-hero focusable" data-zone="list" data-pos="${index}">${this.ufcArt(ev)}<span><span class="sports-ufc-kicker">NEXT EVENT · ${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><span class="mui-strong sports-ufc-title">${escapeHtml(ev.title)}</span><span>${escapeHtml([ev.subtitle, ev.note].filter(Boolean).join(" · "))}</span><span class="sports-ufc-watch">${icon("play")} Watch</span></span></button>`;
+    if (row?.key === "ufc-events")
+      return `<button class="sports-ufc-poster focusable${ev.id === this.ufcData.next?.id ? " is-featured" : ""}" data-zone="list" data-pos="${index}">${this.ufcArt(ev)}<span>${escapeHtml(ufcCardTitle(ev.title))}</span></button>`;
     return matchCard({
       ev,
+      now: this.now,
       hide: Boolean(this.settings.hideScores),
-      channel: matches[0]?.channel?.name || ev.broadcasts?.[0],
+      channel: matches[0]?.channel?.name,
       more: Math.max(0, matches.length - 1),
       choice: this.settings.cardStyle,
       zone: "list",
       pos: index,
-      playing: video.current() && ev.id === this.playingEventId,
-      extra: "sports-game-card"
+      playing: video.current() && ev.id === this.playingEventId
     });
   },
 
+  ufcArt(ev) {
+    const uri = ev.poster || ev.eventLogo;
+    return `<span class="sports-ufc-mark">UFC${uri ? `<img src="${escapeAttribute(uri)}" alt="" onerror="this.style.display='none'">` : ""}</span>`;
+  },
+
   patchSide() {
+    if (this.zone === "videoSide") return;
     const content = this.container.querySelector(".sports-side-content");
     if (content) {
       const html = this.renderSideContent();
@@ -1179,7 +1399,9 @@ export const SportsScreen = {
 
   renderSideContent() {
     if (video.current() && this.windowInUse()) return this.renderVideoSide();
-    const ev = this.focusedEvent() || this.games[0];
+    const ev = this.panelId
+      ? this.games.find((game) => game.id === this.panelId) || this.games[0]
+      : this.games[0];
     if (!ev) return `<div class="sports-side-note">Move over a game to see it here.</div>`;
     const ms = this.matches?.get(ev.id) || [];
     const line =
@@ -1209,14 +1431,11 @@ export const SportsScreen = {
   },
 
   statusText() {
+    if (this.lastScoresAt && Date.now() - this.lastScoresAt > 10 * 60000)
+      return "Scores may be out of date";
     if (this.playlistState === "loading" || SportsRepository.isMatching?.())
       return "Finding channels for today's games…";
-    if (SportsRepository.isLoading()) return "Updating games…";
-    return this.sheetNotes();
-  },
-
-  renderStatus() {
-    return `<div class="sports-status">${escapeHtml(this.statusText())}</div>`;
+    return "";
   },
 
   // ---- Edit League List ------------------------------------------------------
@@ -1306,6 +1525,8 @@ export const SportsScreen = {
   },
 
   sheetNotes() {
+    if (this.lastScoresAt && Date.now() - this.lastScoresAt > 10 * 60000)
+      return "Scores may be out of date";
     if (this.playlistState === "loading" || SportsRepository.isMatching?.())
       return "Finding channels…";
     const updated = SportsRepository.scoresUpdatedAt?.() || this.lastScoresAt;
@@ -1863,6 +2084,7 @@ export const SportsScreen = {
     this.zone = "list";
     // Back on the game's row.
     this.focusedId = id;
+    this.panelId = id;
     this.render();
   },
 
@@ -1876,6 +2098,11 @@ export const SportsScreen = {
       days: this.dayIndex,
       sports: this.sportIndex,
       leagues: this.leagueIndex,
+      directory: this.directoryIndex,
+      highlights: this.highlightIndex || 0,
+      ufcDetail: this.ufcIndex || 0,
+      videoSide: this.videoSideIndex || 0,
+      leagueHead: 0,
       list: this.listIndex,
       dialog: this.dialog?.def === LEAGUE_DIALOG ? this.dialogIndex : this.dialog?.state.index || 0,
       strip: this.stripIndex,
@@ -1893,6 +2120,7 @@ export const SportsScreen = {
       this.focusSidebar();
       return;
     }
+    if (this.zone !== "top" && this.view !== "game") this.placeTopStrip();
     // A feature's page or tab body puts the highlight where it wants it.
     if (this.view === "game" && this.placing) this.placeHubRows();
     if (this.zone === "page" || this.zone === "tabbody") {
@@ -1929,8 +2157,16 @@ export const SportsScreen = {
     if (this.view === "hub") this.placeHubRows();
     let target = this.focusTarget();
     if (!target && this.view === "hub" && this.zone !== "dialog") {
-      this.zone = "list";
-      this.listIndex = this.games?.length ? clamp(this.listIndex, 1, this.games.length) : 0;
+      if (this.zone !== "list" && this.games?.length) {
+        this.zone = "list";
+        this.listIndex = Math.max(this.listIndex, 1);
+      } else if (this.leagueChoices.length && !this.league) {
+        this.zone = "leagues";
+        this.leagueIndex = 0;
+      } else {
+        this.zone = "top";
+      }
+      this.placeHubRows();
       target = this.focusTarget();
     }
     this.container.querySelectorAll(".focusable.focused").forEach((node) => {
@@ -1939,11 +2175,37 @@ export const SportsScreen = {
     if (!target) return;
     target.classList.add("focused");
     focusWithoutScroll(target);
+    if (["directory", "leagues", "highlights", "ufcDetail"].includes(this.zone)) {
+      const viewport = this.container.querySelector(".sports-list-viewport");
+      const box = target.getBoundingClientRect(),
+        bounds = viewport.getBoundingClientRect();
+      if (box.bottom > bounds.bottom - 12) viewport.scrollTop += box.bottom - bounds.bottom + 12;
+      else if (box.top < bounds.top + 8) viewport.scrollTop += box.top - bounds.top - 8;
+    } else if (this.zone === "list" || this.zone === "days") {
+      const viewport = this.container.querySelector(".sports-list-viewport");
+      if (viewport) viewport.scrollTop = 0;
+    }
     this.keepInView(target);
+    this.placeTopStrip();
     if (!this.layoutPrefs?.modernSidebar) setLegacySidebarExpanded(this.container, false);
   },
 
   // Rows that scroll sideways: the picked day and filters stay in view.
+  placeTopStrip() {
+    const row = this.container.querySelector(".sports-top-scroll");
+    if (!row) return;
+    const strip = row.firstElementChild;
+    const target =
+      strip.querySelector(".focused") ||
+      (this.placing ? strip.querySelector(".is-selected") : null);
+    const max = Math.max(0, strip.scrollWidth - row.clientWidth);
+    const left = Math.min(max, Number(row.dataset.shift || 0));
+    const shift = target ? Math.min(max, this.fitShift(row, target, left)) : left;
+    this.shiftRow(row, shift);
+    row.classList.toggle("has-left", shift > 0);
+    row.classList.toggle("has-right", shift < max - 2);
+  },
+
   placeRows() {
     if (!this.container) return;
     this.container.querySelectorAll(".sports-row").forEach((row) => {
@@ -1951,11 +2213,8 @@ export const SportsScreen = {
       // The row you're in follows the highlight (the strip opens on its game).
       if (kind === this.zone && kind !== "strip") return;
       let index;
-      let anchor = 0;
       if (kind === "days") {
         index = this.day + DAYS_BACK;
-        // Android opens the row on Yesterday.
-        anchor = Math.min(index, DAYS_BACK - 1);
       } else if (kind === "sports") index = this.sportIndex;
       else if (kind === "leagues") index = this.leagueIndex;
       else if (kind === "strip") index = this.stripIndex;
@@ -1964,11 +2223,19 @@ export const SportsScreen = {
       const items = inner ? inner.children : [];
       const target = items[index];
       if (!target) return;
-      let shift = kind === "days" ? items[anchor]?.offsetLeft || 0 : 0;
+      let shift = kind === "days" ? this.centerDate(row, target) : 0;
       if (kind === "strip" && index > 1) shift = items[index - 1].offsetLeft - 8;
       shift = this.fitShift(row, target, shift);
       this.shiftRow(row, shift);
     });
+  },
+
+  centerDate(row, target) {
+    return clamp(
+      target.offsetLeft + target.offsetWidth / 2 - row.clientWidth / 2,
+      0,
+      Math.max(0, row.firstElementChild.scrollWidth - row.clientWidth)
+    );
   },
 
   fitShift(row, target, shift) {
@@ -1984,6 +2251,10 @@ export const SportsScreen = {
   shiftRow(row, shift) {
     const inner = row.firstElementChild;
     if (!inner || Number(row.dataset.shift || 0) === shift) return;
+    if (row.dataset.row === "days") {
+      row.classList.toggle("has-left", shift > 2);
+      row.classList.toggle("has-right", shift < inner.scrollWidth - row.clientWidth - 2);
+    }
     row.dataset.shift = String(shift);
     this.moveTo(inner, `translateX(${-shift}px)`);
   },
@@ -2047,7 +2318,12 @@ export const SportsScreen = {
     }
     const row = target.parentNode?.parentNode;
     if (!row || !row.classList?.contains("sports-row")) return;
-    this.shiftRow(row, this.fitShift(row, target, Number(row.dataset.shift || 0)));
+    this.shiftRow(
+      row,
+      this.zone === "days"
+        ? this.centerDate(row, target)
+        : this.fitShift(row, target, Number(row.dataset.shift || 0))
+    );
   },
 
   focusSidebar() {
@@ -2099,25 +2375,111 @@ export const SportsScreen = {
   },
 
   zoneBelow(zone) {
-    const order = ["top", "days", "sports", "leagues", "list"];
-    for (let i = order.indexOf(zone) + 1; i < order.length; i += 1) {
-      const next = order[i];
-      if (next === "sports" && this.page.allSports.length < 1) continue;
-      if (next === "leagues" && (!this.leagueChoices.length || this.page.league)) continue;
-      return next;
-    }
-    return zone;
+    if (this.browseLeagues) return "directory";
+    if (this.ufcDetail) return "ufcDetail";
+    if (this.ufcData) return this.games.length ? "list" : "top";
+    if (zone === "top") return "days";
+    if (
+      this.leagueChoices.length &&
+      !this.league &&
+      (this.sport === "FOOTBALL" || !this.games.length)
+    )
+      return "leagues";
+    return this.games.length ? "list" : "days";
   },
 
   zoneAbove(zone) {
-    const order = ["top", "days", "sports", "leagues", "list"];
-    for (let i = order.indexOf(zone) - 1; i >= 0; i -= 1) {
-      const next = order[i];
-      if (next === "sports" && this.page.allSports.length < 1) continue;
-      if (next === "leagues" && (!this.leagueChoices.length || this.page.league)) continue;
-      return next;
+    if (this.ufcData || this.browseLeagues) return "top";
+    if (zone === "list" && this.sport === "FOOTBALL" && this.leagueChoices.length && !this.league)
+      return "leagues";
+    return "days";
+  },
+
+  activateLeagueTile(index) {
+    if (index === 0) {
+      this.browseLeagues = true;
+      this.directoryIndex = 0;
+      this.directoryExpanded = false;
+      this.zone = "directory";
+      this.render();
+    } else this.pickLeague(this.leagueChoices[index]);
+  },
+
+  activateDirectory() {
+    const id = this.directoryIds[this.directoryIndex];
+    if (id) {
+      this.directoryReturn = true;
+      this.pickLeague(id);
+    } else {
+      this.directoryExpanded = !this.directoryExpanded;
+      this.render();
     }
-    return zone;
+  },
+
+  onDirectoryKey(code, event) {
+    if (code === KEY.UP || code === KEY.DOWN) {
+      if (code === KEY.UP && this.directoryIndex === 0) return this.toTopBar();
+      this.directoryIndex = clamp(
+        this.directoryIndex + (code === KEY.UP ? -1 : 1),
+        0,
+        this.directoryIds.length - 1
+      );
+      this.applyFocus();
+    } else if (code === KEY.ENTER && !event?.repeat && !this.directoryHold) {
+      const id = this.directoryIds[this.directoryIndex];
+      this.directoryHold = setTimeout(() => {
+        this.directoryHold = null;
+        if (id && this.zone === "directory") this.openLeagueOptions(id);
+      }, HOLD_MS);
+    }
+    return true;
+  },
+
+  openLeagueOptions(id) {
+    const league = leagueOf(id);
+    const follows = SportsFollows.get();
+    const pinned = follows.pins.includes(id) || follows.leagues.includes(id);
+    const inherited = !pinned && SportsFollows.followsLeague(id);
+    const actions = pinned
+      ? [
+          ["Move left", () => SportsFollows.update((f) => moveFollowRow(f, `l:${id}`, -1))],
+          ["Move right", () => SportsFollows.update((f) => moveFollowRow(f, `l:${id}`, 1))]
+        ]
+      : [];
+    if (!inherited)
+      actions.push([
+        `${pinned ? "Unpin" : "Pin"} ${league.name}`,
+        () => SportsFollows.togglePin(id)
+      ]);
+    const select = (host, state, index) => {
+      actions[index]?.[1]();
+      host.closeDialog();
+    };
+    this.openDialog({
+      render: () =>
+        `<h2 class="mui-strong">Order in My Sports</h2>${inherited ? "<p>This league is in My Sports because you follow a team in it.</p>" : ""}${actions.map(([label], index) => `<button class="sports-pill focusable" data-zone="dialog" data-pos="${index}">${escapeHtml(label)}</button>`).join("")}<button class="sports-pill focusable" data-zone="dialog" data-pos="${actions.length}">Close</button>`,
+      focus: (host, state, root) =>
+        host.mark(root.querySelector(`[data-zone="dialog"][data-pos="${state.index}"]`)),
+      onKey: (host, code, state) => {
+        if (code === KEY.ENTER) select(host, state, state.index);
+        else if ([KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN].includes(code)) {
+          state.index = clamp(
+            state.index + (code === KEY.LEFT || code === KEY.UP ? -1 : 1),
+            0,
+            actions.length
+          );
+          this.applyFocus();
+        }
+        return true;
+      },
+      onClick: (host, node, state) => select(host, state, Number(node.dataset.pos))
+    });
+  },
+
+  openLeagueTable() {
+    const tab = SportsExtensions.gameTabs.find((def) => def.id === "table");
+    if (tab?.onOk) tab.onOk(this.games[0] || { leagueId: this.league }, this.host);
+    else this.openPage("tables");
   },
 
   // ---- actions ----------------------------------------------------------
@@ -2135,6 +2497,7 @@ export const SportsScreen = {
   },
 
   pickDay(offset) {
+    this.panelId = "";
     this.day = clamp(Number(offset) || 0, -DAYS_BACK, DAYS_AHEAD);
     this.focusedId = "";
     this.listIndex = 1;
@@ -2145,26 +2508,33 @@ export const SportsScreen = {
   },
 
   // Picking a filter puts the highlight on its first game.
-  pickSport(sport) {
+  pickSport(sport, zone = "days") {
+    this.browseLeagues = false;
+    this.directoryReturn = false;
+    this.ufcDetail = null;
     this.sport = sport;
     this.league = null;
     this.focusedId = "";
     this.listIndex = 1;
     this.listTop = 0;
     this.hubCols = {};
+    this.panelId = "";
+    this.zone = this.league === UFC_LEAGUE_ID && zone === "days" ? "list" : zone;
     this.render();
-    if (this.games.length) this.setZone("list");
   },
 
-  pickLeague(id) {
+  pickLeague(id, zone = "days") {
+    this.browseLeagues = false;
+    this.ufcDetail = null;
     this.league = id;
     if (id === UFC_LEAGUE_ID) void SportsMyFeed.load({ teams: [], pins: [id] });
     this.focusedId = "";
     this.listIndex = 1;
     this.listTop = 0;
     this.hubCols = {};
+    this.panelId = "";
+    this.zone = this.league === UFC_LEAGUE_ID && zone === "days" ? "list" : zone;
     this.render();
-    if (this.games.length) this.setZone("list");
   },
 
   toggleScores() {
@@ -2202,8 +2572,7 @@ export const SportsScreen = {
       else this.playInWindow(best.channel, ev);
       return;
     }
-    this.pendingWatch = { id: ev.id, until: Date.now() + 10 * 60000 };
-    this.notice(`Looking for a channel for ${ev.title}…`);
+    this.openGame(ev);
   },
 
   moveList(index) {
@@ -2214,7 +2583,12 @@ export const SportsScreen = {
     const row = this.sections[this.hubRowIndex()];
     if (row) this.hubCols[row.key] = index - row.start;
     this.applyFocus();
-    this.patchSide();
+    clearTimeout(this.panelTimer);
+    this.panelTimer = setTimeout(() => {
+      if (this.destroyed || this.view !== "hub") return;
+      this.panelId = this.focusedId;
+      this.patchSide();
+    }, 450);
     this.scheduleGuideCheck();
   },
 
@@ -2263,6 +2637,7 @@ export const SportsScreen = {
     }
     if (zone === "top") {
       this.topIndex = index;
+      this.setZone("top");
       this.activateTop();
     } else if (zone === "days") {
       this.dayIndex = index;
@@ -2272,12 +2647,27 @@ export const SportsScreen = {
       this.zone = "sports";
       this.pickSport(this.sportChoices[index] || null);
     } else if (zone === "leagues") {
-      this.zone = "leagues";
-      this.pickLeague(this.leagueChoices[index] || null);
+      this.leagueIndex = index;
+      this.activateLeagueTile(index);
+    } else if (zone === "directory") {
+      this.directoryIndex = index;
+      this.activateDirectory();
+    } else if (zone === "videoSide") {
+      this.videoSideIndex = index;
+      this.activateVideoSide(index);
+    } else if (zone === "highlights") {
+      this.highlightIndex = index;
+      this.playHighlight(index);
+    } else if (zone === "ufcDetail") {
+      this.ufcIndex = index;
+      this.ufcActions[index]?.();
+    } else if (zone === "leagueHead") {
+      this.openLeagueTable();
     } else if (zone === "list") {
       this.zone = "list";
       this.listIndex = index;
       if (index === 0) openMySports(this.host, { editor: "leagues" });
+      else if (this.ufcData) this.showUfcEvent(this.games[index - 1]);
       else this.openGame(this.games[index - 1]);
     } else if (zone === "dialog") {
       this.zone = "dialog";
@@ -2302,6 +2692,12 @@ export const SportsScreen = {
     if (!item) return;
     if (item.kind === "scores") this.toggleScores();
     else if (item.kind === "button") ask(() => item.button.press());
+    else if (item.kind === "sport") {
+      this.view = "hub";
+      this.pageId = "";
+      this.sport = item.sport === "UFC" ? "FIGHTING" : item.sport;
+      this.pickLeague(item.sport === "UFC" ? UFC_LEAGUE_ID : null, "top");
+    }
     // A page (All Events: its first game).
     else this.openPage(item.id);
   },
@@ -2350,6 +2746,12 @@ export const SportsScreen = {
       this.closeGame();
       return true;
     }
+    if (this.ufcDetail && this.zone !== "top") {
+      this.ufcDetail = null;
+      this.zone = "list";
+      this.render();
+      return true;
+    }
     if (this.zone === "top") {
       this.focusSidebar();
       return true;
@@ -2367,6 +2769,20 @@ export const SportsScreen = {
         this.moveList(row.start);
         return true;
       }
+    }
+    if (this.browseLeagues) {
+      this.browseLeagues = false;
+      this.zone = "leagues";
+      this.render();
+      return true;
+    }
+    if (this.directoryReturn && this.league) {
+      this.directoryReturn = false;
+      this.league = null;
+      this.browseLeagues = true;
+      this.zone = "directory";
+      this.render();
+      return true;
     }
     if (this.sport || this.league) {
       if (this.league) this.pickLeague(null);
@@ -2459,7 +2875,54 @@ export const SportsScreen = {
     if (this.zone === "top") handled = this.onTopKey(code);
     else if (this.zone === "days") handled = this.onDaysKey(code);
     else if (this.zone === "sports" || this.zone === "leagues") handled = this.onChipKey(code);
-    else if (this.zone === "list") handled = this.onListKey(code, event);
+    else if (this.zone === "videoSide") {
+      if (code === KEY.ENTER && !event?.repeat) this.activateVideoSide(this.videoSideIndex);
+      if (code === KEY.UP || code === KEY.DOWN || code === KEY.RIGHT || code === KEY.LEFT) {
+        const buttons = Array.from(this.container.querySelectorAll('[data-zone="videoSide"]'));
+        const i = buttons.findIndex((el) => Number(el.dataset.pos) === this.videoSideIndex);
+        if (code === KEY.LEFT && i === 0) this.setZone("list");
+        else {
+          this.videoSideIndex = Number(
+            buttons[
+              clamp(i + (code === KEY.UP || code === KEY.LEFT ? -1 : 1), 0, buttons.length - 1)
+            ]?.dataset.pos || 0
+          );
+          this.applyFocus();
+        }
+      }
+      handled = true;
+    } else if (this.zone === "directory") handled = this.onDirectoryKey(code, event);
+    else if (this.zone === "highlights" || this.zone === "ufcDetail") {
+      const highlights = this.zone === "highlights";
+      const key = highlights ? "highlightIndex" : "ufcIndex";
+      const count = highlights ? this.highlightRows.length : this.ufcActions.length;
+      if (code === KEY.ENTER && !event?.repeat) {
+        if (highlights) this.playHighlight(this[key] || 0);
+        else this.ufcActions[this[key] || 0]?.();
+      } else if ((!highlights && code === KEY.UP) || (highlights && code === KEY.LEFT)) {
+        this[key] = Math.max(0, (this[key] || 0) - 1);
+        this.applyFocus();
+      } else if (
+        (!highlights && code === KEY.DOWN) ||
+        code === KEY.RIGHT ||
+        (!highlights && code === KEY.LEFT)
+      ) {
+        this[key] = clamp(
+          (this[key] || 0) + (code === KEY.LEFT ? -1 : 1),
+          0,
+          Math.max(0, count - 1)
+        );
+        this.applyFocus();
+      } else if (highlights && code === KEY.UP) this.setZone(this.games.length ? "list" : "days");
+      else if (highlights && code === KEY.DOWN && this.leagueChoices.length && !this.league)
+        this.setZone("leagues");
+      handled = true;
+    } else if (this.zone === "leagueHead") {
+      if (code === KEY.ENTER) this.openLeagueTable();
+      if (code === KEY.UP) this.toTopBar();
+      if (code === KEY.DOWN) this.setZone("days");
+      handled = true;
+    } else if (this.zone === "list") handled = this.onListKey(code, event);
     else if (this.zone === "dialog") handled = this.onAnyDialogKey(code);
     else if (this.zone === "page") handled = this.onPageKey(code, event);
     else if (this.zone === "strip") handled = this.onStripKey(code);
@@ -2490,6 +2953,11 @@ export const SportsScreen = {
       this.channelHold = null;
       if (this.zone === "channels") this.playChannel();
       return;
+    }
+    if (code === KEY.ENTER && this.directoryHold) {
+      clearTimeout(this.directoryHold);
+      this.directoryHold = null;
+      if (this.zone === "directory") this.activateDirectory();
     }
     if (code === KEY.ENTER && this.holdTimer) {
       // A short press: the game's page.
@@ -2556,7 +3024,8 @@ export const SportsScreen = {
       return true;
     }
     if (code === KEY.UP) {
-      this.setZone("top");
+      if (this.league && hasStandingsFeed(leagueOf(this.league))) this.setZone("leagueHead");
+      else this.toTopBar();
       return true;
     }
     if (code === KEY.DOWN) {
@@ -2567,28 +3036,24 @@ export const SportsScreen = {
   },
 
   onChipKey(code) {
-    const sports = this.zone === "sports";
-    const count = sports ? this.sportChoices.length : this.leagueChoices.length;
-    const key = sports ? "sportIndex" : "leagueIndex";
+    const items = Array.from(this.container.querySelectorAll('[data-zone="leagues"]'));
+    const at = items.findIndex((node) => Number(node.dataset.pos) === this.leagueIndex);
     if (code === KEY.LEFT || code === KEY.RIGHT) {
-      this[key] = clamp(this[key] + (code === KEY.LEFT ? -1 : 1), 0, Math.max(0, count - 1));
-      this.applyFocus();
-      return true;
-    }
-    if (code === KEY.ENTER) {
-      if (sports) this.pickSport(this.sportChoices[this.sportIndex] || null);
-      else this.pickLeague(this.leagueChoices[this.leagueIndex] || null);
-      return true;
-    }
-    if (code === KEY.UP) {
-      this.setZone(this.zoneAbove(this.zone));
-      return true;
-    }
-    if (code === KEY.DOWN) {
-      this.setZone(this.zoneBelow(this.zone));
-      return true;
-    }
-    return false;
+      const next = items[clamp(at + (code === KEY.LEFT ? -1 : 1), 0, items.length - 1)];
+      if (next) {
+        this.leagueIndex = Number(next.dataset.pos);
+        this.applyFocus();
+      }
+    } else if (code === KEY.ENTER) this.activateLeagueTile(this.leagueIndex);
+    else if (code === KEY.UP) {
+      if (this.games.length && this.sport !== "FOOTBALL") {
+        this.zone = "list";
+        this.moveList(this.sections[this.sections.length - 1].start);
+        this.applyFocus();
+      } else this.setZone("days");
+    } else if (code === KEY.DOWN && this.sport === "FOOTBALL" && this.games.length)
+      this.setZone("list");
+    return true;
   },
 
   onListKey(code, event) {
@@ -2603,12 +3068,22 @@ export const SportsScreen = {
         if (next)
           this.moveList(next.start + clamp(this.hubCols[next.key] || 0, 0, next.events.length - 1));
         else if (code === KEY.UP) this.setZone(this.zoneAbove("list"));
-        else this.moveList(0);
+        else if (this.highlightRows?.length) this.setZone("highlights");
+        else if (this.sport !== "FOOTBALL" && this.leagueChoices.length && !this.league)
+          this.setZone("leagues");
       }
       return true;
     }
     if (code === KEY.LEFT || code === KEY.RIGHT) {
-      if (row)
+      if (
+        row &&
+        code === KEY.RIGHT &&
+        video.current() &&
+        this.listIndex === row.start + row.events.length - 1
+      ) {
+        this.videoSideIndex = 0;
+        this.setZone("videoSide");
+      } else if (row)
         this.moveList(
           clamp(
             this.listIndex + (code === KEY.LEFT ? -1 : 1),
@@ -2619,6 +3094,10 @@ export const SportsScreen = {
       return true;
     }
     if (code === KEY.ENTER) {
+      if (this.ufcData) {
+        if (!event?.repeat) this.showUfcEvent(this.focusedEvent());
+        return true;
+      }
       if (this.listIndex === 0) {
         openMySports(this.host, { editor: "leagues" });
         return true;
