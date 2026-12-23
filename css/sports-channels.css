@@ -280,3 +280,25 @@
   background: #505050;
   box-shadow: 0 0 0 4px var(--secondary-color, #fff);
 }
+
+/* MuiMenus: short menus size to their rows, not to a long picker viewport. */
+.sports-dialog.sports-modern-dialog {
+  height: auto;
+  padding-bottom: 12px;
+}
+.sports-modern-dialog .sports-dialog-row {
+  width: 100%;
+  min-height: 62px;
+  color: #fff;
+  background: transparent;
+  font: inherit;
+  font-size: 27px;
+  text-align: left;
+}
+.sports-modern-dialog .sports-dialog-viewport {
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+}
+.sports-modern-dialog .sports-dialog-row.focused {
+  background: #505050;
+}

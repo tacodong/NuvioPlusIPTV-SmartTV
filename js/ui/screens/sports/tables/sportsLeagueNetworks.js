@@ -60,7 +60,7 @@ function find(channels) {
   const out = new Map();
   channels.forEach((ch) => {
     if (isBanner(ch.name)) return;
-    const name = networkKey(ch.name);
+    const name = ` ${networkKey(ch.name)} `;
     if (archives.some((word) => hasWord(name, word))) return;
     networks.forEach((net) => {
       if (
@@ -146,7 +146,8 @@ function render(host, state) {
     .filter((t) => t.lead)
     .concat(all.filter((t) => !t.lead))
     .map((tile, row) => ({ ...tile, row, col: 0 }));
-  state.video = Boolean(host.videoAvailable?.());
+  const slot = host.videoSlot?.() || "";
+  state.video = Boolean(slot || host.videoAvailable?.());
   const playing = host.playing?.()?.channel;
   const start = Math.max(0, Math.min(state.index - 3, state.cards.length - 8));
   const sections = state.cards
@@ -165,7 +166,7 @@ function render(host, state) {
       ${isPlaying ? '<span class="mui-tag is-live">PLAYING</span>' : ""}</div>`;
     })
     .join("");
-  return `<section class="sports-tables-page sports-networks${state.video ? " has-video" : ""}"><div class="sports-tables-rows sports-networks-list">${sections}</div><aside class="sports-networks-side">${state.video ? '<div class="sports-video-slot"></div>' : ""}<div class="sports-networks-details">${networkDetails(host, state)}</div></aside></section>`;
+  return `<section class="sports-tables-page sports-networks${state.video ? " has-video" : ""}"><div class="sports-tables-rows sports-networks-list">${sections}</div><aside class="sports-networks-side">${slot || (state.video ? '<div class="sports-video-slot"></div>' : "")}<div class="sports-networks-details">${networkDetails(host, state)}</div></aside></section>`;
 }
 
 function mark(host, state, index) {
@@ -304,8 +305,10 @@ function startSearch(host, state) {
 }
 
 const menu = {
+  className: "sports-networks-dialog",
   render: renderMenu,
   focus(host, state, root) {
+    root.classList.toggle("sports-modern-dialog", !["pick", "copies"].includes(state.args.mode));
     const input = root.querySelector("input");
     if (input) {
       input.oninput = () => {

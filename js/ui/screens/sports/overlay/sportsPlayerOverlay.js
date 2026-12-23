@@ -1,3 +1,4 @@
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 // Sports (Nuvio + IPTV): Sports while you watch full screen, ported from
 // Android's LiveTvPlayerScreen.kt Sports parts:
 //   - the score on the info bar and the game card in the corner while the
@@ -273,7 +274,7 @@ class PlayerSportsOverlay {
 
   keyHint() {
     const bits = [];
-    if (this.fromSports) bits.push(`▼ ${keyDot("green")} Games`);
+    if (this.fromSports) bits.push(`${pageIcon("down")} ${keyDot("green")} Games`);
     if (this.gameHere && !this.settings().hideScores) bits.push(`${keyDot("red")} Game`);
     if (this.pinnable()) bits.push(`${keyDot("yellow")} Pin score`);
     if (this.channelId) bits.push(`${keyDot("blue")} Multiview`);

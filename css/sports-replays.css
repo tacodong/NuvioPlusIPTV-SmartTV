@@ -193,3 +193,27 @@
   height: 100%;
   border: 0;
 }
+
+/* MuiHighlights: keep the two-team fallback underneath the visible image. */
+.sports-replay-swatch {
+  position: relative;
+  width: 144px;
+  height: 81px;
+  background: #2d2d2d;
+}
+.sports-replay-swatch img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+.sports-replay-swatch img.is-loaded {
+  visibility: visible;
+}
+.sports-replay-list .sports-replay-line.focused {
+  background: #505050;
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+}

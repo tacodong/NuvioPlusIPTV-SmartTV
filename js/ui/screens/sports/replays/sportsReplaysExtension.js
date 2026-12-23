@@ -49,10 +49,9 @@ function line({ name, detail, zone, index, decoration = "", key = "" }) {
   return `<button type="button" class="sports-replay-line mui-focusable focusable" data-zone="${zone}" data-pos="${index}" data-replay-key="${escapeAttribute(key)}">${decoration}<span class="sports-replay-name"><span>${escapeHtml(name)}</span></span><span class="sports-replay-detail">${escapeHtml(detail)}</span></button>`;
 }
 
-function swatch(ev) {
+function swatch(ev, url) {
   const sides = orderedSides(ev);
-  if (sides.length !== 2) return "";
-  return `<span class="sports-replay-swatch" aria-hidden="true">${sides.map(({ team }) => `<span style="background:rgb(${bandColor(teamColor(team)).join(",")})"></span>`).join("")}</span>`;
+  return `<span class="sports-replay-swatch" aria-hidden="true">${sides.map(({ team }) => `<span style="background:rgb(${bandColor(teamColor(team)).join(",")})"></span>`).join("")}${url ? `<img alt="" data-replay-thumb="${escapeAttribute(url)}">` : ""}</span>`;
 }
 
 function renderList(ev, host, zone) {
@@ -66,8 +65,21 @@ function renderList(ev, host, zone) {
         : "No replays or highlights for this game yet. They're often added a few hours after the game ends.";
     return `<div class="sports-replay-empty" role="status">${escapeHtml(text)}</div>`;
   }
-  const decoration = swatch(ev);
-  return `<div class="sports-replay-list">${rows.map((row, index) => line({ name: row.title, detail: replayDetail(row), zone, index, decoration, key: row.id })).join("")}</div>`;
+  requestAnimationFrame(() =>
+    document.querySelectorAll(".sports-replay-list").forEach(loadVisibleThumbnails)
+  );
+  return `<div class="sports-replay-list">${rows.map((row, index) => line({ name: row.title, detail: replayDetail(row), zone, index, decoration: swatch(ev, row.thumbnail), key: row.id })).join("")}</div>`;
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "scroll",
+    (event) => {
+      if (event.target.classList?.contains("sports-replay-list"))
+        loadVisibleThumbnails(event.target);
+    },
+    true
+  );
 }
 
 export function renderReplayColumn(ev, host) {
@@ -79,6 +91,16 @@ export function replayRowsAvailable(ev, host) {
   return ev?.state === "POST" && rowsFor(ev, host).length > 0;
 }
 
+function loadVisibleThumbnails(list) {
+  const bounds = list.getBoundingClientRect();
+  list.querySelectorAll("img[data-replay-thumb]").forEach((img) => {
+    const box = img.getBoundingClientRect();
+    if (box.bottom <= bounds.top || box.top >= bounds.bottom || img.hasAttribute("src")) return;
+    img.onload = () => img.classList.add("is-loaded");
+    img.src = img.dataset.replayThumb;
+  });
+}
+
 function markRow(host, node) {
   if (!node) return false;
   host.mark(node);
@@ -87,6 +109,7 @@ function markRow(host, node) {
   const row = node.getBoundingClientRect();
   if (row.top < bounds.top + 4) list.scrollTop += row.top - bounds.top - 4;
   else if (row.bottom > bounds.bottom - 4) list.scrollTop += row.bottom - bounds.bottom + 4;
+  loadVisibleThumbnails(list);
   const name = node.querySelector(".sports-replay-name");
   const span = name?.firstElementChild;
   if (span) {

@@ -120,7 +120,7 @@ export class GamePanel {
         <div class="sports-ov-panel-foot">
           <span class="sports-ov-chip is-strong${this.zone === 2 ? " focused" : ""}">Open full game page</span>
           <span class="sports-ov-flex"></span>
-          <span class="sports-ov-dim">◀ ▶ tabs · Back: close</span>
+          <span class="sports-ov-dim">Left or Right: tabs · Back: close</span>
         </div>
       </div>`;
   }

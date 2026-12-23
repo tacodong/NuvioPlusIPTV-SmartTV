@@ -1,3 +1,4 @@
+import { pageIcon } from "./sportsPageIcons.js";
 // Sports (Nuvio + IPTV): the Sports settings (Android SportsSettingsContent.kt),
 // as a dialog from the gear on the Sports top bar. Everything in Brian's
 // SportsSettings that means something on the TV app, saved in
@@ -212,8 +213,8 @@ export const SETTINGS_DIALOG = {
         on = Boolean(sportsSetting(settings, row.name));
         end = `<span class="sports-follow-switch${on ? " is-on" : ""}" aria-label="${on ? "On" : "Off"}"></span>`;
       } else if (row.kind === "choice") {
-        end = `<span class="mysports-setting-value">‹  ${escapeHtml(row.label(sportsSetting(settings, row.name)))}  ›</span>`;
-      } else end = `<span class="mysports-setting-value">›</span>`;
+        end = `<span class="mysports-setting-value">${pageIcon("left")} ${escapeHtml(row.label(sportsSetting(settings, row.name)))} ${pageIcon("right")}</span>`;
+      } else end = `<span class="mysports-setting-value">${pageIcon("right")}</span>`;
       return `
         <div class="sports-dialog-row mysports-setting mui-focusable focusable${on ? " is-on" : ""}${focused}" data-zone="dialog" data-pos="${pos}">
           <span class="mysports-setting-text">
@@ -225,7 +226,7 @@ export const SETTINGS_DIALOG = {
     });
     return `
       <div class="sports-dialog-title">Sports Settings</div>
-      <div class="sports-dialog-sub">OK changes a setting  ·  ◀ ▶ through a choice  ·  Back when you're done</div>
+      <div class="sports-dialog-sub">OK changes a setting  ·  Left or Right through a choice  ·  Back when you're done</div>
       <div class="sports-dialog-viewport"><div class="sports-dialog-list" style="-webkit-transform:translateY(${-top}px);transform:translateY(${-top}px)">${html.join("")}</div></div>
       <div class="mysports-dialog-foot-note">Scores, schedules, team logos and colors come from ESPN's free public feed.</div>`;
   },
