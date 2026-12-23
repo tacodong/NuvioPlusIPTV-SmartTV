@@ -3,7 +3,13 @@ import test from "node:test";
 import { networkProgramme } from "./sportsLeagueNetworks.js";
 import { standingsWindow } from "./sportsTables.js";
 import { followingGridRows } from "../mysports/mySportsEditor.js";
-import { sportsSettingsRows } from "../mysports/mySportsSettings.js";
+import { emptyFollows } from "../../../../livetv/sports/sportsFollowsModel.js";
+import {
+  changeSportsSetting,
+  gameAutoplay,
+  gameAutoplayChecks,
+  sportsSettingsRows
+} from "../mysports/mySportsSettings.js";
 
 test("standings render no more than twenty rows, including at either end", () => {
   assert.deepEqual(standingsWindow(0, 0), [0, 0]);
@@ -33,7 +39,7 @@ test("following rows restart their columns at every section", () => {
 });
 
 test("Sports settings keep Android's section order and the existing card style key", () => {
-  const rows = sportsSettingsRows({ settings: () => ({}) });
+  const rows = sportsSettingsRows({ settings: () => ({}) }, emptyFollows());
   assert.deepEqual(
     rows.filter((r) => r.kind === "heading").map((r) => r.title),
     ["Your Teams", "Watching", "Reminders", "Channels", "Replays & Highlights"]
@@ -42,4 +48,30 @@ test("Sports settings keep Android's section order and the existing card style k
   assert.equal(design.name, "cardStyle");
   assert.equal(design.label(undefined), "Gradient");
   assert.equal(design.label("split"), "Split");
+});
+
+test("autoplay defaults to off and three checks, and round-trips the saved Android keys", () => {
+  const settings = {};
+  const host = {
+    settings: () => settings,
+    render() {},
+    repo: {
+      updateSettings(patch) {
+        Object.assign(settings, patch);
+      }
+    }
+  };
+  const find = (name) => sportsSettingsRows(host, emptyFollows()).find((r) => r.name === name);
+  assert.equal(gameAutoplay(settings), "OFF");
+  assert.equal(gameAutoplayChecks(settings), 3);
+  assert.equal(find("gameAutoplayChecks"), undefined);
+  changeSportsSetting(host, {}, find("gameAutoplay"), 1);
+  assert.equal(gameAutoplay(settings), "IMMEDIATE");
+  changeSportsSetting(host, {}, find("gameAutoplay"), 1);
+  assert.equal(gameAutoplay(settings), "CHECK");
+  changeSportsSetting(host, {}, find("gameAutoplayChecks"), 1);
+  assert.equal(gameAutoplayChecks(settings), 4);
+  assert.deepEqual(settings, { gameAutoplay: "CHECK", gameAutoplayChecks: 4 });
+  assert.equal(gameAutoplay({ gameAutoplay: "invalid" }), "OFF");
+  assert.equal(gameAutoplayChecks({ gameAutoplayChecks: 10 }), 3);
 });

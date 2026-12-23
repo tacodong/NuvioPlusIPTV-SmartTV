@@ -106,6 +106,15 @@ function regionName(code) {
   return found ? found[1] : code;
 }
 
+const AUTOPLAY_MODES = ["OFF", "IMMEDIATE", "CHECK"];
+const AUTOPLAY_COUNTS = [1, 2, 3, 4, 5];
+export function gameAutoplay(settings) {
+  return AUTOPLAY_MODES.includes(settings?.gameAutoplay) ? settings.gameAutoplay : "OFF";
+}
+export function gameAutoplayChecks(settings) {
+  return AUTOPLAY_COUNTS.includes(settings?.gameAutoplayChecks) ? settings.gameAutoplayChecks : 3;
+}
+
 const REGION_CHOICES = [""].concat(REGIONS.map((r) => r[0]));
 
 function toggle(name, title, sub) {
@@ -117,8 +126,7 @@ function choice(name, title, sub, choices, label) {
 }
 
 // The rows, in Android's groups and words.
-export function sportsSettingsRows(host) {
-  const f = SportsFollows.get();
+export function sportsSettingsRows(host, f = SportsFollows.get()) {
   const names = f.teams
     .map((t) => t.name)
     .concat(
@@ -213,6 +221,30 @@ export function sportsSettingsRows(host) {
       "Best Channel First",
       "Sorts by resolution, then FPS. With checks on, working feeds come first."
     ),
+    {
+      ...choice(
+        "gameAutoplay",
+        "Game Autoplay",
+        "What happens when you open a live game's page",
+        AUTOPLAY_MODES,
+        (v) => (v === "IMMEDIATE" ? "Play immediately" : v === "CHECK" ? "Check first" : "Off")
+      ),
+      read: gameAutoplay
+    },
+    ...(gameAutoplay(host.settings()) === "CHECK"
+      ? [
+          {
+            ...choice(
+              "gameAutoplayChecks",
+              "Streams to Check",
+              "How many streams to check before playing",
+              AUTOPLAY_COUNTS,
+              String
+            ),
+            read: gameAutoplayChecks
+          }
+        ]
+      : []),
     { kind: "heading", title: "Reminders" },
     toggle(
       "remindMyTeams",
@@ -311,13 +343,16 @@ function focusables(list) {
   return list.map((row, i) => (row.kind === "heading" ? -1 : i)).filter((i) => i >= 0);
 }
 
-function change(host, state, row, step) {
+export function changeSportsSetting(host, state, row, step) {
   if (!row) return;
   const settings = host.settings();
   if (row.kind === "toggle")
     host.repo.updateSettings({ [row.name]: !sportsSetting(settings, row.name) });
   else if (row.kind === "choice") {
-    const at = Math.max(0, row.choices.indexOf(sportsSetting(settings, row.name)));
+    const at = Math.max(
+      0,
+      row.choices.indexOf(row.read ? row.read(settings) : sportsSetting(settings, row.name))
+    );
     host.repo.updateSettings({
       [row.name]: row.choices[(at + step + row.choices.length) % row.choices.length]
     });
@@ -343,7 +378,7 @@ export const SETTINGS_DIALOG = {
       if (row.kind === "heading")
         return `<div class="sports-parity-settings-heading">${escapeHtml(row.title)}</div>`;
       const pos = stops.indexOf(i);
-      const value = sportsSetting(settings, row.name);
+      const value = row.read ? row.read(settings) : sportsSetting(settings, row.name);
       let end;
       if (row.kind === "toggle")
         end = `<span class="sports-follow-switch${value ? " is-on" : ""}" aria-label="${value ? "On" : "Off"}"></span>`;
@@ -360,14 +395,14 @@ export const SETTINGS_DIALOG = {
     if (code === KEY.UP || code === KEY.DOWN) {
       state.index = clamp(state.index + (code === KEY.UP ? -1 : 1), 0, state.stops.length - 1);
       this.focus(host, state, state.root);
-    } else if (code === KEY.ENTER) change(host, state, row, 1);
+    } else if (code === KEY.ENTER) changeSportsSetting(host, state, row, 1);
     else if ((code === KEY.LEFT || code === KEY.RIGHT) && row?.kind === "choice")
-      change(host, state, row, code === KEY.LEFT ? -1 : 1);
+      changeSportsSetting(host, state, row, code === KEY.LEFT ? -1 : 1);
     return true;
   },
   onClick(host, el, state) {
     state.index = Number(el.dataset.pos || 0);
-    change(host, state, state.list[state.stops[state.index]], 1);
+    changeSportsSetting(host, state, state.list[state.stops[state.index]], 1);
   },
   focus(host, state, root) {
     state.root = root;
