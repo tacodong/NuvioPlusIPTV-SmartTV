@@ -169,7 +169,7 @@ export function createLiveTvSearchMethods() {
 
     computeLiveTvHits(data, q) {
       const hits = searchLiveTvChannels({
-        channels: data?.channels || [],
+        channels: (data?.channels || []).filter((channel) => !LiveTvRepository.isHidden(channel)),
         query: q,
         programmesFor: (channel) => LiveTvGuide.programmesFor(channel),
         now: Date.now()

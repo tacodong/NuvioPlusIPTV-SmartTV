@@ -31,6 +31,7 @@ import {
 import { renderLoadingIndicator } from "../../components/loadingIndicator.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.js";
+import { LiveTvChannelPrefs } from "../../../livetv/data/liveTvChannelPrefs.js";
 import { playlistSignature } from "../../../livetv/data/liveTvChannelCache.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
@@ -86,6 +87,9 @@ const KEY = {
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+const FAVORITES = "__favorites__";
+const STAR_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#f5b041" d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>';
 const ARCHIVE_ICON =
   '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 4v6h6M4 10a8 8 0 1 1 1 7m7-10v5l3 2"/></svg>';
 const GEAR_ICON =
@@ -306,6 +310,7 @@ export const LiveTvScreen = {
       this.zone = this.mode === "browse" ? "groups" : "list";
     }
     this.lastMainZone = this.zone;
+    this.refreshCategories();
     this.refreshGroupChannels();
     this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
     this.keepRowInView();
@@ -326,6 +331,9 @@ export const LiveTvScreen = {
       this.container.addEventListener("input", this.inputBound);
     }
     this.guideUnsubscribe = LiveTvGuide.subscribe(() => this.scheduleGuideRedraw());
+    this.prefsUnsubscribe = LiveTvChannelPrefs.subscribe(({ sourceId }) => {
+      if (this.source?.id === sourceId) this.prefsChanged = true;
+    });
     this.refreshUnsubscribe = LiveTvRepository.onRefresh((data) => this.onPlaylistRefreshed(data));
     this.syncUnsubscribe = LiveTvSetupSync.subscribe((status) => this.onSetupSync(status));
     video.attach();
@@ -355,6 +363,8 @@ export const LiveTvScreen = {
     clearInterval(this.clockTimer);
     this.guideUnsubscribe?.();
     this.guideUnsubscribe = null;
+    this.prefsUnsubscribe?.();
+    this.prefsUnsubscribe = null;
     this.refreshUnsubscribe?.();
     this.refreshUnsubscribe = null;
     this.syncUnsubscribe?.();
@@ -398,7 +408,9 @@ export const LiveTvScreen = {
       if (this.destroyed || this.source !== source) return;
       if (!data) return;
       this.data = data;
-      this.groupIndex = clamp(this.groupIndex, 0, Math.max(0, data.groups.length - 1));
+      this.refreshCategories();
+      this.groupIndex = clamp(this.groupIndex, 0, Math.max(0, this.categories.length - 1));
+      this.panelIndex = clamp(this.panelIndex, 0, this.categories.length);
       this.refreshGroupChannels();
       this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
       this.keepRowInView();
@@ -451,14 +463,15 @@ export const LiveTvScreen = {
   // channel highlighted where they still exist.
   onPlaylistRefreshed(data) {
     if (this.destroyed || !data || data.sourceId !== this.source?.id || !this.data) return;
-    const groupId = this.data.groups?.[this.groupIndex]?.id;
+    const groupId = this.categories[this.groupIndex]?.id;
     const current = this.currentChannel();
     this.data = data;
     const oldGroupIndex = this.groupIndex;
-    const groupIndex = data.groups.findIndex((group) => group.id === groupId);
+    this.refreshCategories();
+    const groupIndex = this.categories.findIndex((group) => group.id === groupId);
     this.groupIndex = groupIndex >= 0 ? groupIndex : 0;
     if (this.panelIndex === oldGroupIndex + 1) this.panelIndex = this.groupIndex + 1;
-    this.panelIndex = clamp(this.panelIndex, 0, data.groups.length);
+    this.panelIndex = clamp(this.panelIndex, 0, this.categories.length);
     this.refreshGroupChannels();
     // M3U IDs follow the list's order, so the name has to match too.
     const channelIndex = current
@@ -476,9 +489,54 @@ export const LiveTvScreen = {
     if (this.mode === "browse") this.render();
   },
 
+  refreshCategories() {
+    const id = this.source?.id;
+    const [all, ...groups] = this.data?.groups || [];
+    const options = (group) => LiveTvChannelPrefs.get(id, "groups", group.id);
+    const order = LiveTvChannelPrefs.get(id, "layout", "categories").order || [];
+    const ordered = new Map(order.map((name, index) => [name, index]));
+    const visible = groups.filter((group) => !options(group).hidden);
+    if (order.length)
+      visible.sort(
+        (a, b) => (ordered.get(a.id) ?? order.length) - (ordered.get(b.id) ?? order.length)
+      );
+    this.categories = all
+      ? [
+          all,
+          {
+            id: FAVORITES,
+            name: "Favorites",
+            count: (this.data.channels || []).filter(
+              (channel) =>
+                LiveTvChannelPrefs.isFavorite(id, channel) && !LiveTvRepository.isHidden(channel)
+            ).length
+          },
+          ...visible.map((group) => ({ ...group, name: options(group).name || group.name }))
+        ]
+      : [];
+  },
+
+  channelName(channel) {
+    return (
+      LiveTvChannelPrefs.get(this.source?.id, "channels", channel.originalId || channel.id).name ||
+      channel.name
+    );
+  },
+
   refreshGroupChannels() {
-    const group = this.data?.groups?.[this.groupIndex];
-    const channels = group ? LiveTvRepository.channelsInGroup(group.id) : [];
+    const group = this.categories?.[this.groupIndex];
+    const raw = group
+      ? LiveTvRepository.channelsInGroup(group.id === FAVORITES ? null : group.id)
+      : [];
+    const options = LiveTvChannelPrefs.get(this.source?.id, "layout", "channels");
+    const channels =
+      group?.id === FAVORITES || options.hasHidden
+        ? raw.filter(
+            (channel) =>
+              !LiveTvRepository.isHidden(channel) &&
+              (group?.id !== FAVORITES || LiveTvChannelPrefs.isFavorite(this.source?.id, channel))
+          )
+        : raw;
     const display = LiveTvGuideDisplay.get();
     const now = Date.now();
     this.groupChannels =
@@ -700,12 +758,12 @@ export const LiveTvScreen = {
 
   panelRow(index) {
     if (index === 0) return { kind: "search" };
-    const group = this.data?.groups?.[index - 1];
+    const group = this.categories?.[index - 1];
     return group && { kind: "group", index: index - 1, label: group.name, count: group.count };
   },
 
   renderGroups() {
-    const groups = this.data?.groups?.length || 0;
+    const groups = this.categories?.length || 0;
     const body = this.container.querySelector(".livetv-body");
     const visible = Math.max(1, Math.floor(((body?.clientHeight || 620) - 81) / 79));
     const start = windowStart(this.panelIndex - 1, groups, visible);
@@ -740,9 +798,9 @@ export const LiveTvScreen = {
     }
     const now = Date.now();
     const programme = this.focusedProgramme();
-    const group = this.data?.groups?.[this.groupIndex]?.name || "";
+    const group = this.categories?.[this.groupIndex]?.name || "";
     const live = Boolean(programme && programme.start <= now && programme.end > now);
-    const channelLine = [channel.number, channel.name].filter(Boolean).join("  ");
+    const channelLine = [channel.number, this.channelName(channel)].filter(Boolean).join("  ");
     const show = (part) => LiveTvGuideDisplay.showsPart(part);
     let meta = "";
     let progress = "";
@@ -836,8 +894,10 @@ export const LiveTvScreen = {
       ? `<span class="livetv-row-number">${escapeHtml(channel.number || String(index + 1))}</span>`
       : "";
     const logo = display.showLogos ? logoHtml(channel, "livetv-row-logo") : "";
+    const channelName = this.channelName(channel);
+    const star = LiveTvChannelPrefs.isFavorite(this.source?.id, channel) ? STAR_ICON : "";
     const name = display.showNames
-      ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>`
+      ? `<span class="livetv-row-name">${escapeHtml(channelName)}</span>`
       : "";
     if (this.tab === "channels") {
       const current = (this.programmesOf(channel) || []).find(
@@ -845,11 +905,11 @@ export const LiveTvScreen = {
       );
       const marks = current && titleMarks(current.title);
       const playing = this.isPreviewing(channel) || channel.id === memory.playedId;
-      return `<div class="livetv-row livetv-channel-item focusable${playing ? " is-playing" : ""}" data-channel="${escapeAttribute(channel.id)}" data-zone="grid" data-row="${index}">${number}${logo}<div class="livetv-channel-copy">${name || (!marks ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>` : "")}${marks ? `<div class="livetv-current-show"><span>${escapeHtml(marks.title)}</span>${tagsHtml(marks)}</div>` : ""}</div></div>`;
+      return `<div class="livetv-row livetv-channel-item focusable${playing ? " is-playing" : ""}" data-channel="${escapeAttribute(channel.id)}" data-zone="grid" data-row="${index}">${number}${logo}<div class="livetv-channel-copy">${name || (!marks ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>` : "")}${marks ? `<div class="livetv-current-show"><span>${escapeHtml(marks.title)}</span>${tagsHtml(marks)}</div>` : ""}</div>${star}</div>`;
     }
     const [mainLabel, feed] = display.detailedRows
-      ? guideFeedLabel(channel.name)
-      : [channel.name, ""];
+      ? guideFeedLabel(channelName)
+      : [channelName, ""];
     const detail = [feed, display.showNumbers ? channel.number || String(index + 1) : ""]
       .filter(Boolean)
       .join(" · ");
@@ -857,7 +917,7 @@ export const LiveTvScreen = {
       ? `<div class="livetv-channel-copy"><span class="livetv-row-name">${escapeHtml(mainLabel)}</span>${detail ? `<span class="livetv-row-number${display.detailedRows ? " is-detail" : ""}">${escapeHtml(detail)}</span>` : ""}</div>`
       : "";
     const quality = /(?:4K|UHD|FHD|HD|SD)\b/i.exec(channel.name);
-    const slots = `<span class="livetv-channel-slots"><span></span><span>${channel.catchup ? ARCHIVE_ICON : ""}</span><span>${quality ? escapeHtml(quality[0].toUpperCase()) : ""}</span></span>`;
+    const slots = `<span class="livetv-channel-slots"><span>${star}</span><span>${channel.catchup ? ARCHIVE_ICON : ""}</span><span>${quality ? escapeHtml(quality[0].toUpperCase()) : ""}</span></span>`;
     return `<div class="${this.rowClass(channel, index)}" data-channel="${escapeAttribute(channel.id)}">
         <div class="livetv-row-channel" data-zone="channel" data-row="${index}" style="width:${this.columnWidth}px">${display.showNames ? "" : number}${logo}${groupName}${slots}</div>
         <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
@@ -1061,6 +1121,10 @@ export const LiveTvScreen = {
 
   onClockTick() {
     if (this.destroyed || !this.isGuideView()) return;
+    if (this.prefsChanged && !this.popup && !this.gearOpen) {
+      this.prefsChanged = false;
+      this.refreshAfterPreferences();
+    }
     const clock = this.container.querySelector("#liveTvClock");
     if (clock) clock.textContent = formatDateTime(Date.now());
     const floor = floorHalfHour(Date.now());
@@ -1380,7 +1444,117 @@ export const LiveTvScreen = {
         this.play(channel);
       }
     });
-    this.openPopup(channel.name, "", choices);
+    const id = this.source.id;
+    const favorite = LiveTvChannelPrefs.isFavorite(id, channel);
+    choices.push({
+      label: favorite ? "Remove from Favorites" : "Add to Favorites",
+      run: () => {
+        LiveTvChannelPrefs.setFavorite(id, channel, !favorite);
+        this.refreshAfterPreferences();
+      }
+    });
+    choices.push({
+      label: "Rename channel",
+      run: () =>
+        this.openTextPrompt("Rename channel", this.channelName(channel), (name) =>
+          this.setPreference("channels", channel.id, { name })
+        )
+    });
+    choices.push({
+      label: "Hide channel",
+      run: () => this.setPreference("channels", channel.id, { hidden: true })
+    });
+    this.openPopup(this.channelName(channel), "", choices);
+  },
+
+  setPreference(kind, id, change) {
+    const sourceId = this.source.id;
+    if (change.hidden)
+      LiveTvChannelPrefs.update(sourceId, "layout", "channels", { hasHidden: true });
+    LiveTvChannelPrefs.update(sourceId, kind, id, change);
+    this.refreshAfterPreferences();
+  },
+
+  refreshAfterPreferences() {
+    this.prefsChanged = false;
+    const group = this.categories[this.groupIndex]?.id;
+    this.popupStack = [];
+    this.popup = null;
+    this.refreshCategories();
+    this.groupIndex = Math.max(
+      0,
+      this.categories.findIndex((entry) => entry.id === group)
+    );
+    this.panelIndex = this.groupIndex + 1;
+    this.refreshGroupChannels();
+    this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
+    this.render();
+  },
+
+  openCategoryMenu() {
+    const group = this.panelRow(this.panelIndex);
+    const category = this.categories[group?.index];
+    if (!category || category.id === FAVORITES || group.index === 0) return;
+    const order = this.categories.slice(2).map(({ id }) => id);
+    const move = (delta) => {
+      const index = order.indexOf(category.id);
+      const destination = clamp(index + delta, 0, order.length - 1);
+      order.splice(index, 1);
+      order.splice(destination, 0, category.id);
+      this.setPreference("layout", "categories", { order });
+    };
+    this.openPopup("Category options", category.name, [
+      {
+        label: "Rename category",
+        run: () =>
+          this.openTextPrompt("Rename category", category.name, (name) =>
+            this.setPreference("groups", category.id, { name })
+          )
+      },
+      { label: "Move up", run: () => move(-1) },
+      { label: "Move down", run: () => move(1) },
+      {
+        label: "Hide category",
+        run: () => this.setPreference("groups", category.id, { hidden: true })
+      }
+    ]);
+  },
+
+  openHidden() {
+    const sourceId = this.source.id;
+    const actions = [];
+    (this.data?.groups || []).forEach((group) => {
+      if (LiveTvChannelPrefs.get(sourceId, "groups", group.id).hidden)
+        actions.push({
+          label: `Show category: ${group.name}`,
+          run: () => this.setPreference("groups", group.id, { hidden: false })
+        });
+    });
+    (this.data?.channels || []).forEach((channel) => {
+      if (LiveTvChannelPrefs.get(sourceId, "channels", channel.id).hidden)
+        actions.push({
+          label: `Show channel: ${this.channelName(channel)}`,
+          run: () => this.setPreference("channels", channel.id, { hidden: false })
+        });
+    });
+    this.openPopup(
+      "Hidden channels and categories",
+      actions.length ? "" : "Nothing is hidden",
+      actions.length ? actions : [{ label: "Close", run: () => this.closePopup() }]
+    );
+  },
+
+  openTextPrompt(title, value, onSave) {
+    const popup = this.openPopup(title, "", [
+      {
+        label: "Save",
+        run: () => onSave(this.container.querySelector(".livetv-popup input").value.trim())
+      },
+      { label: "Cancel", run: () => this.closePopup() }
+    ]);
+    popup.input = value;
+    this.renderPopup();
+    this.container.querySelector(".livetv-popup input")?.focus();
   },
 
   openProgramInfo(channel, programme) {
@@ -1453,7 +1627,7 @@ export const LiveTvScreen = {
   renderPopup() {
     this.container.querySelector(".livetv-popup-layer")?.remove();
     if (!this.popup) return;
-    const { title, text, actions, index } = this.popup;
+    const { title, text, actions, index, input } = this.popup;
     const first = windowStart(index, actions.length, 7);
     const html = actions
       .slice(first, first + 7)
@@ -1466,7 +1640,7 @@ export const LiveTvScreen = {
       .querySelector(".livetv-guide")
       ?.insertAdjacentHTML(
         "beforeend",
-        `<div class="livetv-popup-layer" role="dialog" aria-label="${escapeAttribute(title)}"><div class="livetv-popup mui-card"><h2>${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}${html}</div></div>`
+        `<div class="livetv-popup-layer" role="dialog" aria-label="${escapeAttribute(title)}"><div class="livetv-popup mui-card"><h2>${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}${input !== undefined ? `<input type="text" value="${escapeAttribute(input)}" aria-label="${escapeAttribute(title)}">` : ""}${html}</div></div>`
       );
   },
 
@@ -1599,7 +1773,7 @@ export const LiveTvScreen = {
 
   // Shows a group's channels (the group column stays open).
   showGroup(index) {
-    const groups = this.data?.groups || [];
+    const groups = this.categories || [];
     if (!groups.length || index == null) return false;
     const next = clamp(index, 0, groups.length - 1);
     if (next === this.groupIndex) return false;
@@ -1620,7 +1794,7 @@ export const LiveTvScreen = {
   },
 
   moveGroupFocus(next) {
-    next = clamp(next, 0, this.data?.groups?.length || 0);
+    next = clamp(next, 0, this.categories?.length || 0);
     if (next === this.panelIndex) return;
     this.panelIndex = next;
     this.updateGuide();
@@ -1735,11 +1909,13 @@ export const LiveTvScreen = {
     let index = this.groupChannels.findIndex((channel) => String(channel.number) === wanted);
     if (index < 0 && this.groupIndex !== 0) {
       // Not in this group: look in all channels.
-      const all = LiveTvRepository.channelsInGroup(this.data?.groups?.[0]?.id);
+      const all = LiveTvRepository.channelsInGroup(this.data?.groups?.[0]?.id).filter(
+        (channel) => !LiveTvRepository.isHidden(channel)
+      );
       const found = all.findIndex((channel) => String(channel.number) === wanted);
       if (found >= 0) {
         this.showGroup(0);
-        index = found;
+        index = this.groupChannels.indexOf(all[found]);
       }
     }
     if (index < 0) return;
@@ -1936,14 +2112,19 @@ export const LiveTvScreen = {
       if (this.onPopupKey(code)) event?.preventDefault?.();
       return;
     }
-    if (code === KEY.ENTER && this.zone === "grid" && this.currentChannel()) {
+    if (
+      code === KEY.ENTER &&
+      ((this.zone === "grid" && this.currentChannel()) || this.zone === "groups")
+    ) {
       event?.preventDefault?.();
       if (!event?.repeat && !this.okAction) {
-        this.okAction = () => this.activateProgramme();
+        const groups = this.zone === "groups";
+        this.okAction = () => (groups ? this.activatePanelRow() : this.activateProgramme());
         this.okTimer = setTimeout(() => {
           this.okTimer = null;
           this.okAction = () => {};
-          this.openShowMenu();
+          if (groups) this.openCategoryMenu();
+          else this.openShowMenu();
         }, 540);
       }
       return;
@@ -2195,7 +2376,12 @@ export const LiveTvScreen = {
       },
       {
         divider: true,
-        rows: [[{ id: "playlists", label: "Playlists", note: "Add, choose or reload", link: true }]]
+        rows: [
+          [
+            { id: "playlists", label: "Playlists", note: "Add, choose or reload", link: true },
+            { id: "hidden", label: "Hidden channels and categories", link: true }
+          ]
+        ]
       }
     ];
   },
@@ -2271,6 +2457,10 @@ export const LiveTvScreen = {
     const item = this.gearRows()[this.gearRow]?.[this.gearCol];
     if (!item) return;
     const display = LiveTvGuideDisplay.get();
+    if (item.id === "hidden") {
+      this.openHidden();
+      return;
+    }
     if (item.id === "guideFilters") {
       const set = (change) => {
         LiveTvGuideDisplay.update(change);
@@ -2390,6 +2580,7 @@ export const LiveTvScreen = {
       this.channelIndex = 0;
       this.rowTop = 0;
       this.groupChannels = [];
+      this.categories = [];
     }
     this.openBrowse();
   },
@@ -2474,7 +2665,8 @@ export const LiveTvScreen = {
 
   closeInput(input) {
     if (!input) return;
-    this.formValues[input.dataset.field] = input.value;
+    if (this.popup) this.popup.input = input.value;
+    else this.formValues[input.dataset.field] = input.value;
     input.blur();
     this.applyFocus();
   },

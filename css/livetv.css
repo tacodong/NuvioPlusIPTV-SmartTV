@@ -1096,3 +1096,14 @@
   text-overflow: ellipsis;
   font-size: 21px;
 }
+.livetv-popup input {
+  display: block;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  border: 2px solid #666;
+  background: #171717;
+  color: #fff;
+  font-size: 25px;
+}
