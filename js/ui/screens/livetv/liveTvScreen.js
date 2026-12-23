@@ -264,7 +264,7 @@ function timeLeftLabel(ms) {
 
 function logoHtml(channel, className) {
   const words = String(channel?.name || "")
-    .replace(/^[\[|(]?[A-Za-z]{2,3}[\]|)]\s*/, "")
+    .replace(/^[[|(]?[A-Za-z]{2,3}[\]|)]\s*/, "")
     .split(/[^0-9A-Za-z\u00c0-\u02af\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af]+/)
     .filter(Boolean);
   const real = words.filter(
