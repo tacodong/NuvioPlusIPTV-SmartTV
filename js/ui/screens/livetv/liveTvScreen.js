@@ -1,5 +1,14 @@
 // Live TV: Android 1.2.0 Guide and Channels, with windowed rows on both tabs.
 
+import { promptLiveTvPin, requestUnlock } from "./liveTvPinPrompt.js";
+import {
+  clearPin,
+  hasPin,
+  isLocked,
+  setLocked,
+  setPin,
+  verify
+} from "../../../livetv/data/liveTvLock.js";
 import { Router } from "../../navigation/routerState.js";
 import {
   guideFeedLabel,
@@ -616,7 +625,7 @@ export const LiveTvScreen = {
 
   // Programmes of a channel (all of them, sorted), or null while loading.
   programmesOf(channel) {
-    return LiveTvGuide.programmesFor(channel);
+    return isLocked(this.source?.id, channel) ? [] : LiveTvGuide.programmesFor(channel);
   },
 
   // Browsing later shows (Android's PROGRAM column) rather than resting on now.
@@ -1426,7 +1435,10 @@ export const LiveTvScreen = {
 
   // With the preview window on, OK plays a channel there and OK on the same
   // channel again goes full screen (Android); otherwise straight to full screen.
-  play(channel = this.currentChannel(), { full = false } = {}) {
+  async play(channel = this.currentChannel(), { full = false } = {}) {
+    const source = this.source;
+    if (isLocked(source?.id, channel) && !(await requestUnlock(source.id, channel))) return;
+    if (this.destroyed || this.source !== source) return;
     const params = LiveTvRepository.playbackParams(this.source, channel);
     if (!params) return;
     if (!full && this.previewOn() && !this.isPreviewing(channel)) {
@@ -1458,7 +1470,10 @@ export const LiveTvScreen = {
     else this.play(channel);
   },
 
-  playArchive(channel, programme) {
+  async playArchive(channel, programme) {
+    const source = this.source;
+    if (isLocked(source?.id, channel) && !(await requestUnlock(source.id, channel))) return;
+    if (this.destroyed || this.source !== source) return;
     const params = LiveTvRepository.archivePlaybackParams(this.source, channel, programme);
     if (!params) {
       this.openPopup("Replay unavailable", "This programme cannot be replayed.", [
@@ -1517,6 +1532,7 @@ export const LiveTvScreen = {
       label: "Hide channel",
       run: () => this.setPreference("channels", channel.id, { hidden: true })
     });
+    if (hasPin()) choices.push(this.lockOption("channels", channel.originalId || channel.id));
     this.openPopup(this.channelName(channel), "", choices);
   },
 
@@ -1569,8 +1585,22 @@ export const LiveTvScreen = {
       {
         label: "Hide category",
         run: () => this.setPreference("groups", category.id, { hidden: true })
-      }
+      },
+      ...(hasPin() ? [this.lockOption("groups", category.id)] : [])
     ]);
+  },
+
+  lockOption(kind, id) {
+    const sourceId = this.source.id;
+    const locked = LiveTvChannelPrefs.get(sourceId, kind, id).locked;
+    return {
+      label: locked ? "Remove lock" : "Lock with PIN",
+      run: async () => {
+        if (locked && !(await promptLiveTvPin("Enter PIN to remove lock", verify))) return;
+        setLocked(sourceId, kind, id, !locked);
+        if (!this.destroyed && this.source?.id === sourceId) this.refreshAfterPreferences();
+      }
+    };
   },
 
   openHidden() {
@@ -1673,6 +1703,9 @@ export const LiveTvScreen = {
   },
 
   async openPastShows(channel) {
+    const source = this.source;
+    if (isLocked(source?.id, channel) && !(await requestUnlock(source.id, channel))) return;
+    if (this.destroyed || this.source !== source) return;
     const waiting = this.openPopup("Past shows", "Loading…", [
       { label: "Close", run: () => this.closePopup() }
     ]);
@@ -1883,6 +1916,10 @@ export const LiveTvScreen = {
       (entry) => entry.id === wanted.id && entry.name === wanted.name
     );
     const rect = this.previewRect();
+    if (isLocked(this.source?.id, channel)) {
+      memory.preview = null;
+      return;
+    }
     const params = channel && LiveTvRepository.playbackParams(this.source, channel);
     if (!rect || !params || !video.play(channel, { rect, params })) memory.preview = null;
     else this.previewChannel = channel;
@@ -1931,7 +1968,12 @@ export const LiveTvScreen = {
   },
 
   // OK on a group: show it and go to its channels.
-  selectGroup(index) {
+  async selectGroup(index) {
+    const group = this.categories[index];
+    const source = this.source;
+    const target = group && { group: group.id };
+    if (isLocked(source?.id, target) && !(await requestUnlock(source.id, target))) return;
+    if (this.destroyed || this.source !== source) return;
     clearTimeout(this.groupTimer);
     this.showGroup(index);
     this.resetToNow();
@@ -1950,7 +1992,11 @@ export const LiveTvScreen = {
     this.groupTimer = setTimeout(() => {
       this.groupTimer = null;
       if (this.destroyed || this.zone !== "groups") return;
-      if (this.showGroup(row.index)) this.updateGuide({ groups: true });
+      if (
+        !isLocked(this.source?.id, { group: this.categories[row.index]?.id }) &&
+        this.showGroup(row.index)
+      )
+        this.updateGuide({ groups: true });
     }, GROUP_PREVIEW_MS);
   },
 
@@ -2046,7 +2092,7 @@ export const LiveTvScreen = {
     badge.textContent = this.digits;
   },
 
-  jumpToNumber() {
+  async jumpToNumber() {
     const wanted = this.digits;
     this.digits = "";
     this.digitTimer = null;
@@ -2065,6 +2111,9 @@ export const LiveTvScreen = {
       }
     }
     if (index < 0) return;
+    const target = this.groupChannels[index];
+    if (isLocked(this.source?.id, target) && !(await requestUnlock(this.source.id, target))) return;
+    if (this.destroyed || this.groupChannels[index] !== target) return;
     this.channelIndex = index;
     this.resetToNow();
     this.keepRowInView();
@@ -2525,6 +2574,12 @@ export const LiveTvScreen = {
         ]
       },
       {
+        heading: "Parental controls",
+        rows: [
+          [{ id: "pin", label: hasPin() ? "Remove Live TV PIN" : "Set Live TV PIN", link: true }]
+        ]
+      },
+      {
         divider: true,
         rows: [
           [
@@ -2609,6 +2664,19 @@ export const LiveTvScreen = {
     const item = this.gearRows()[this.gearRow]?.[this.gearCol];
     if (!item) return;
     const display = LiveTvGuideDisplay.get();
+    if (item.id === "pin") {
+      const already = hasPin();
+      void promptLiveTvPin(
+        already ? "Enter PIN to remove parental controls" : "Choose a 4-digit Live TV PIN",
+        already ? clearPin : setPin,
+        already
+          ? "Incorrect PIN. Try again in a moment."
+          : "Secure PIN storage is unavailable on this device."
+      ).then((saved) => {
+        if (saved && !this.destroyed) this.render();
+      });
+      return;
+    }
     if (item.id === "hidden") {
       this.openHidden();
       return;

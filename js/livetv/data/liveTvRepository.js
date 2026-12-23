@@ -15,6 +15,7 @@ import {
 import { buildCatchupUrl, catchupAlternatives, isCatchupAvailable } from "./catchupUrlBuilder.js";
 import { LiveTvGuide } from "./liveTvGuide.js";
 import { isSportsOnly, LiveTvSources } from "./liveTvSources.js";
+import { isLocked } from "./liveTvLock.js";
 import { LiveTvChannelPrefs } from "./liveTvChannelPrefs.js";
 import { playlistSignature, LiveTvChannelCache } from "./liveTvChannelCache.js";
 
@@ -447,6 +448,9 @@ export const LiveTvRepository = {
       behaviorHints: headers ? { proxyHeaders: { request: headers } } : {}
     }));
     return {
+      ...(isLocked(source.id, channel)
+        ? { lockedSourceId: source.id, lockedChannelId: channel.id }
+        : {}),
       streamUrl: streamCandidates[0].url,
       itemId: `livetv:${source.id}:${channel.id}`,
       itemType: "channel",

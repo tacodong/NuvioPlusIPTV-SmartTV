@@ -1187,3 +1187,21 @@
   width: 100%;
   height: 100%;
 }
+.livetv-pin-layer {
+  z-index: 10000;
+}
+.livetv-pin-layer .livetv-popup {
+  width: 540px;
+}
+.livetv-pin-pad {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+}
+.livetv-pin-pad button {
+  width: 31%;
+  margin: 1%;
+  text-align: center;
+  font-family: inherit;
+}
