@@ -2271,7 +2271,7 @@
   box-sizing: border-box;
 }
 .sports-card-row {
-  height: 254px;
+  height: 301px;
   padding: 6px;
   box-sizing: border-box;
 }
@@ -2734,4 +2734,10 @@
 .sports-match-card.sports-game-card,
 .sports-match-card {
   overflow: visible;
+}
+
+.sports-match-card.sports-game-card.focused,
+.sports-match-card.focused {
+  -webkit-transform: none;
+  transform: none;
 }

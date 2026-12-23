@@ -105,7 +105,7 @@ const HOLD_MS = 500;
 const MAX_CHANNEL_CARDS = 12;
 const MAX_STRIP = 30;
 // The focused row's centre sits this far down the list (measured on Android).
-const HUB_ROW_HEIGHT = 254;
+const HUB_ROW_HEIGHT = 301;
 const HUB_WINDOW = 4;
 
 // Every league, a sport at a time (the Edit League List order).

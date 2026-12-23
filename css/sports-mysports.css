@@ -1569,3 +1569,11 @@
 .mysports-row {
   height: 294px;
 }
+
+.mysports-row-viewport {
+  padding-bottom: 63px;
+}
+.mysports-hero-logo img {
+  -webkit-filter: drop-shadow(0 1px 4px #101010);
+  filter: drop-shadow(0 1px 4px #101010);
+}
