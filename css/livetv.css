@@ -1259,6 +1259,10 @@
   font-size: 22px;
   color: #949494;
 }
+/* Without a line under the title, the list still starts below the close button. */
+.livetv-popup.livetv-menu-drawer h2 + :not(p) {
+  margin-top: 51px;
+}
 .livetv-menu-drawer .livetv-drawer-close {
   top: 40px;
   right: 31px;
