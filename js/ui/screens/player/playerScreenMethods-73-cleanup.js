@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 import { detachSleepTimerScreen } from "./playerSleepTimer.js"; // Live TV (fork)
 

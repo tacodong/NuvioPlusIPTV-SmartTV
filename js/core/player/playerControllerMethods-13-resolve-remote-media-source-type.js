@@ -1,8 +1,8 @@
 import { createStreamRedirectReporter } from "./streamRedirect.js";
 import { applyAdaptiveRequestHeaders } from "./adaptiveRequestHeaders.js";
 import { createClearKeyPlaylistLoader } from "./clearKeyEme.js";
+import { createDelayedAudioStreamController } from "./hlsAudioDelay.js";
 import { stripAudioAdaptationSets } from "./dashVideoOnlyManifest.js";
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 
 const HLS_MAX_NETWORK_RECOVERY_ATTEMPTS = 2;
@@ -50,13 +50,14 @@ export function createPlayerControllerMethods13() {
       return responseSourceType || normalizedSourceType;
     },
     buildHlsConfig(requestHeaders = {}) {
-      const forwardedHeaders = this.headersForHls
-        ? this.headersForHls(requestHeaders)
-        : this.normalizePlaybackHeaders(requestHeaders);
+      const forwardedHeaders = this.headersForHls ? this.headersForHls(requestHeaders) : this.normalizePlaybackHeaders(requestHeaders);
       const isWebOs = Platform.isWebOS();
       const isLivePlayback = this.isLivePlaybackItemType();
       const Hls = hlsJsEngine.getConstructor();
       const clearKeyLoader = this.currentClearKeys && Hls ? createClearKeyPlaylistLoader(Hls) : null;
+      const delayedAudioController = this.currentStreamAudioDelay
+        ? createDelayedAudioStreamController(Hls, this.currentStreamAudioDelay)
+        : null;
       return {
         autoStartLoad: false,
         enableWorker: !isWebOs,
@@ -127,7 +128,8 @@ export function createPlayerControllerMethods13() {
         },
         // The ClearKey pairs are already in the CDM: skip the key tag hls.js
         // would otherwise download (see createClearKeyPlaylistLoader).
-        ...(clearKeyLoader ? { loader: clearKeyLoader } : {})
+        ...(clearKeyLoader ? { loader: clearKeyLoader } : {}),
+        ...(delayedAudioController ? { audioStreamController: delayedAudioController } : {})
       };
     },
     playWithHlsJs(url, requestHeaders = {}, playToken = null) {
@@ -398,9 +400,7 @@ export function createPlayerControllerMethods13() {
             }
           }
         });
-        const forwardedHeaders = this.headersForHls
-        ? this.headersForHls(requestHeaders)
-        : this.normalizePlaybackHeaders(requestHeaders);
+        const forwardedHeaders = this.headersForHls ? this.headersForHls(requestHeaders) : this.normalizePlaybackHeaders(requestHeaders);
         if (Object.keys(forwardedHeaders).length || String(url).includes("/proxy/")) {
           player.addRequestInterceptor((request) => applyAdaptiveRequestHeaders(request, forwardedHeaders, url));
         }

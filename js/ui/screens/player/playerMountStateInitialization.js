@@ -1,5 +1,4 @@
 import { LivePlaybackWatchClock } from "./livePlaybackUi.js";
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
 export function initializePlayerMountState(params, initialStreamUrl) {
@@ -16,8 +15,7 @@ export function initializePlayerMountState(params, initialStreamUrl) {
     PAUSE_OVERLAY_DELAY_MS,
     isSeriesItemType,
     createTrackDialogCache,
-    createSubtitleOptionVirtualState,
-    normalizeParentalWarnings
+    createSubtitleOptionVirtualState
   } = internals;
   this.livePlaybackLatched = false;
   this.livePlaybackAvPlayProbeKey = null;
@@ -94,6 +92,7 @@ export function initializePlayerMountState(params, initialStreamUrl) {
   this.startupAudioTrackSetSignature = "";
   this.startupAudioPreferenceRetryTimer = null;
   this.startupAudioPreferenceRetryDeadline = 0;
+  this.startupAudioPreferenceRetryExhausted = false;
   this.startupTrackPreferenceReady = false;
   this.trackDialogCache = createTrackDialogCache();
   this.builtInSubtitleCount = 0;

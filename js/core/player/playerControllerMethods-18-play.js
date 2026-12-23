@@ -2,11 +2,18 @@ import { observeProxyRedirects } from "./proxyRedirectObserver.js";
 import { attachClearKeyMediaKeys, releaseClearKeyGuard } from "./clearKeyEme.js";
 import { normalizeClearKeys } from "../streams/clearKeys.js";
 import { describeSourceHost, isDirectMediaProbeResponse, resolveTizenDirectRedirect } from "../../platform/tizen/tizenRedirectResolver.js";
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 
 export function createPlayerControllerMethods18() {
-  const { Platform, TizenPlaybackProxy, WebOsPlaybackProxy, logEngineFsDebug, logTizenAvPlayDebug, logWebOsPlaybackDebug } = internals;
+  const {
+    Platform,
+    TizenPlaybackProxy,
+    WebOsPlaybackProxy,
+    WebOsPlaybackBuffer,
+    logEngineFsDebug,
+    logTizenAvPlayDebug,
+    logWebOsPlaybackDebug
+  } = internals;
 
   return {
     setClearKeyAudioDisabled(value) {
@@ -60,6 +67,7 @@ export function createPlayerControllerMethods18() {
         requestHeaders = {},
         mediaSourceType = null,
         clearKeys = null,
+        streamAudioDelay = null,
         forceEngine = null,
         streamIdentity = null,
         cloudSessionToken = null,
@@ -72,6 +80,7 @@ export function createPlayerControllerMethods18() {
       if (!this.video) return;
       this.stopWebOsDtsAudioTranscode({ resetFailures: true });
       this.stopTizenDtsAudioTranscode({ resetFailures: true });
+      this.stopWebOsPlaybackBuffer();
 
       const requestedUrl = String(url || "").trim();
       const playToken = Number(this.playRequestToken || 0) + 1;
@@ -121,6 +130,7 @@ export function createPlayerControllerMethods18() {
         this.currentPlaybackUrl = requestedUrl;
         this.currentPlaybackHeaders = { ...(requestHeaders || {}) };
         this.currentClearKeys = normalizeClearKeys(clearKeys);
+        this.currentStreamAudioDelay = streamAudioDelay;
         if (this.currentClearKeys) {
           this.clearKeyPlaybackUrl = requestedUrl;
         } else if (!this.clearKeySession || requestedUrl !== this.clearKeyPlaybackUrl) {
@@ -153,7 +163,7 @@ export function createPlayerControllerMethods18() {
           }
         }
         let preferredEngine = forceEngine || this.choosePlaybackEngine(url, sourceType, itemType);
-        if (this.currentClearKeys) {
+        if (this.currentClearKeys && !this.video.loadNativeSource) {
           // ClearKey only exists in the MSE path: the native pipelines cannot be
           // handed any key. DASH and HLS run on their MSE engine whatever the
           // setting or the caller asked for.
@@ -163,7 +173,7 @@ export function createPlayerControllerMethods18() {
         if (!this.isPlaybackRequestActive(playToken, requestedUrl)) {
           return;
         }
-        if (this.currentClearKeys || this.clearKeySession) {
+        if ((this.currentClearKeys && !this.video.loadNativeSource) || this.clearKeySession) {
           await this.prepareClearKeyPlayback();
           if (!this.isPlaybackRequestActive(playToken, requestedUrl)) {
             return;
@@ -328,6 +338,40 @@ export function createPlayerControllerMethods18() {
           if (resolution.redirected && (status === 200 || status === 206)) {
             playbackUrl = resolution.url;
             this.currentPlaybackUrl = playbackUrl;
+          }
+        }
+
+        if (
+          Platform.isWebOS() &&
+          WebOsPlaybackBuffer.isSupported() &&
+          WebOsPlaybackBuffer.getRequestedMb() > 0 &&
+          WebOsPlaybackBuffer.canBufferSource(requestedUrl) &&
+          preferredEngine === "native-file" &&
+          !isAdaptiveSource &&
+          !this.isLivePlaybackItemType(itemType || this.currentItemType) &&
+          !this.isEngineFsPlaybackUrl(requestedUrl) &&
+          !this.isEngineFsPlaybackUrl(playbackUrl) &&
+          this.isRemoteDirectHttpSource(requestedUrl)
+        ) {
+          const bufferResult = await WebOsPlaybackBuffer.resolve(requestedUrl, requestHeaders, {
+            fallbackUrl: playbackUrl,
+            sourceType
+          });
+          if (!this.isPlaybackRequestActive(playToken)) {
+            if (bufferResult?.sessionId) WebOsPlaybackBuffer.stop(bufferResult.sessionId);
+            return;
+          }
+          if (bufferResult?.status === "success" && bufferResult.url) {
+            playbackUrl = bufferResult.url;
+            this.webOsPlaybackBufferSessionId = bufferResult.sessionId;
+            this.currentPlaybackUrl = playbackUrl;
+            this.cancelProxyRedirectObservation?.();
+            this.cancelProxyRedirectObservation = null;
+            logWebOsPlaybackDebug("PlayerController: webOS playback buffer selected", {
+              bufferMb: bufferResult.bufferMb,
+              requestedMb: bufferResult.requestedMb,
+              sourceHost: describeSourceHost(requestedUrl)
+            });
           }
         }
 

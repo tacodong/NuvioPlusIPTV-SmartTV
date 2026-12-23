@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 
 export function createPlayerControllerMethods01() {
@@ -196,9 +195,11 @@ export function createPlayerControllerMethods01() {
       return this.normalizeMimeType(mimeType) === "application/vnd.ms-sstr+xml";
     },
     canUseHlsJs() {
+      if (this.video?.loadNativeSource) return false;
       return hlsJsEngine.isSupported();
     },
     canUseDashJs() {
+      if (this.video?.loadNativeSource) return false;
       return dashJsEngine.isSupported();
     },
     canPlayNatively(mimeType) {
