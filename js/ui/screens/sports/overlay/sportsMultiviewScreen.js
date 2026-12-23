@@ -364,7 +364,7 @@ export const SportsMultiviewScreen = {
       .join(" ");
     let center = "";
     if (!channel) {
-      center = `<div class="sports-mv-center"><span class="sports-mv-plus">+</span><b>Add a channel</b><span class="sports-ov-dim">OK to pick a game</span></div>`;
+      center = `<div class="sports-mv-center"><span class="sports-mv-plus">+</span><b class="mui-strong">Add a channel</b><span class="sports-ov-dim">OK to pick a game</span></div>`;
     } else if (status === "tile") {
       center = this.renderTile(id, settings);
     } else if (status === "error") {
@@ -376,9 +376,9 @@ export const SportsMultiviewScreen = {
           : next.length === 1
             ? `OK: try another stream · Next: ${next[0].channel.name}`
             : `OK: try another stream · Next: ${next[0].channel.name} · ${next.length - 1} more`;
-      center = `<div class="sports-mv-center"><b>Stream unavailable</b><span>${escapeHtml(hint)}</span></div>`;
+      center = `<div class="sports-mv-center"><b class="mui-strong">Stream unavailable</b><span>${escapeHtml(hint)}</span></div>`;
     } else if (status === "starting") {
-      center = `<div class="sports-mv-center"><b>Loading…</b></div>`;
+      center = `<div class="sports-mv-center"><b class="mui-strong">Loading…</b></div>`;
     }
     const show = channel ? this.nowOn(channel) : null;
     const hint = full ? "Back: all panes" : channel ? "Hold OK: full screen" : "";
@@ -389,7 +389,7 @@ export const SportsMultiviewScreen = {
     const empty = !channel ? `<span class="sports-mv-pnum">P${id + 1}</span>` : "";
     const sound = audible
       ? shown
-        ? `<span class="sports-mv-sound">🔊 SOUND</span>`
+        ? `<span class="sports-mv-sound">🔊 Sound</span>`
         : `<span class="sports-mv-sound is-faint">🔊</span>`
       : "";
     return `<div class="${cls}" style="${style}" data-pane="${id}">${empty}${center}${label}${full ? "" : sound}</div>`;
@@ -447,7 +447,7 @@ export const SportsMultiviewScreen = {
     const pictures = this.panes.mode === "one" && this.count() > 1 ? " · 1 live picture" : "";
     return `
       <div class="sports-mv-bar">
-        <div class="sports-mv-bar-title"><span class="sports-ov-dim">SPORTS</span><b>Multiview</b></div>
+        <div class="sports-mv-bar-title"><span>MULTIVIEW</span></div>
         ${html}
         <span class="sports-mv-divider"></span>
         <span class="sports-ov-dim">${escapeHtml(sound + pictures)}</span>

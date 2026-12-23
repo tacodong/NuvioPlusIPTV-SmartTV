@@ -8,6 +8,8 @@ import { LiveTvRepository } from "../../../../livetv/data/liveTvRepository.js";
 // broken cards, Sort channels and the region pill, Recheck) and
 // "gameActions" (Watch live channel, Fix channel); see sportsExtensions.js.
 
+import { listDialog } from "./channelDialogList.js";
+import { escapeHtml } from "../../home/homeUtils.js";
 import { registerSports } from "../sportsExtensions.js";
 import { Router } from "../../../navigation/routerState.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
@@ -22,6 +24,7 @@ import {
 } from "../../../../livetv/sports/sportsMatcher.js";
 import {
   ProbeStatus,
+  bestChannelKey,
   SportsProbeAccounts,
   SportsProbeCache,
   checkSummary,
@@ -162,7 +165,7 @@ const queue = new SportsProbeQueue({
   },
   accountHoldReason: accountHold,
   onChange: () => {
-    if (host && !host.isLeaving() && host.gameEvent()?.id === queue.event) host.scheduleRender();
+    if (host && !host.isLeaving() && host.gameEvent()?.id === queue.event) host.patchGame?.();
   }
 });
 
@@ -232,13 +235,17 @@ function view(groups, ev, h) {
   let rows = sportsGameChannelRows(shownRows, queue.results, checks, bestFirst, sort);
   // Your own picks stay at the top whatever the checks found.
   rows = rows.filter((r) => r[0].score >= 150).concat(rows.filter((r) => r[0].score < 150));
-  // The badge says what the check measured (else what the name says).
+  const best = bestChannelKey(
+    rows.map((group) => group[0]),
+    queue.results,
+    checks
+  );
   rows = rows.map((group) =>
-    group.map((m) => {
-      const q = sportsRowQuality(m, checks ? queue.results.get(m.channel.id) : null);
-      if (!q || !q.tier) return m;
-      return { ...m, quality: { height: q.height, frameRate: q.frameRate, label: q.tier } };
-    })
+    group.map((m) => ({
+      ...m,
+      best: m.channel.id === best,
+      quality: sportsRowQuality(m, checks ? queue.results.get(m.channel.id) : null)
+    }))
   );
   const probeChannels = [];
   const seen = new Set();
@@ -432,60 +439,13 @@ registerSports("channelInfo", {
     return queue.results.get(m.channel.id)?.status === ProbeStatus.UNAVAILABLE;
   },
 
-  headButtons(ev, h) {
-    if (ev.state === "POST") return [];
-    const v = viewFor(ev, h);
-    const buttons = [];
-    if (playlist().channels.length)
-      buttons.push({
-        key: "sort",
-        label: "Channel Order",
-        press: () => h.openDialog(CHANNEL_ORDER, { groupNames })
-      });
-    const choice = v.choice;
-    const codes = new Set(v.regionCodes.map((c) => (c == null ? "" : c)));
-    if (v.matches.length && (choice || codes.size > 1)) {
-      buttons.push({
-        key: "region",
-        label: `🌐 ${regionShortName(choice)}`,
-        press: () =>
-          h.openDialog(REGION_DIALOG, {
-            codes: v.regionCodes,
-            current: choice,
-            onPick: (code) => {
-              h.closeDialog();
-              SportsRepository.updateSettings({ channelRegion: code });
-            }
-          })
-      });
-    }
-    // "+ 3 from other regions" (Android puts it under the list).
-    if (choice && !v.region.noneInRegion && v.region.elsewhere > 0) {
-      const open = otherRegions.get(ev.id) === choice;
-      buttons.push({
-        key: "otherRegions",
-        label: open
-          ? `Only ${regionShortName(choice)} channels`
-          : `+ ${v.region.elsewhere} from other regions`,
-        selected: open,
-        press: () => {
-          if (open) otherRegions.delete(ev.id);
-          else otherRegions.set(ev.id, choice);
-          memo.key = "";
-          h.render();
-        }
-      });
-    }
-    return buttons;
-  },
-
   recheck(ev, h) {
     const v = viewFor(ev, h);
     track(ev, h, v);
     if (queue.recheck(ev.id)) {
       manual.add(ev.id);
       memo.key = "";
-      h.scheduleRender();
+      h.patchGame?.();
     } else h.notice("No channels are ready to check.");
   }
 });
@@ -519,3 +479,106 @@ registerSports("gameActions", {
 
 // For a render check without a playlist (see the report): the page's state.
 export const SportsChannelsDebug = { queue, cache, found, manual, view: viewFor };
+
+const CHANNEL_MENU = listDialog({
+  drawer: "narrow",
+  head(h, state) {
+    return `<div class="sports-chan-title mui-strong">${escapeHtml(state.args.title)}</div><div class="sports-chan-sub">${escapeHtml(state.args.subtitle)}</div>`;
+  },
+  rows(h, state) {
+    return state.args.options.map((option) => ({ key: option.key, cells: [option] }));
+  }
+});
+
+export function openChannelOptions(screen, ev, channel) {
+  const h = screen.host;
+  const defs = screen.gameGroups(ev);
+  const options = [];
+  if (channel) {
+    options.push({
+      key: "play",
+      label: "Watch channel",
+      press: () => {
+        h.closeDialog();
+        screen.watchChannel(channel, ev);
+      }
+    });
+    options.push({
+      key: "full",
+      label: "Full screen",
+      press: () => {
+        h.closeDialog();
+        screen.fullScreen(channel);
+      }
+    });
+    options.push({
+      key: "fix",
+      label: "Fix channel",
+      press: () => h.openDialog(FIX_CHANNEL, { ev, ctx: dialogContext })
+    });
+  } else {
+    const settings = settingsOf(h);
+    const v = viewFor(ev, h);
+    if (playlist().channels.length)
+      options.push({
+        key: "sort",
+        label: "Channel order",
+        press: () => h.openDialog(CHANNEL_ORDER, { groupNames })
+      });
+    options.push({
+      key: "recheck",
+      label: "Recheck",
+      detail: defs.length ? "" : "No channels are ready to check.",
+      press: () => {
+        h.closeDialog();
+        screen.recheck(ev);
+      }
+    });
+    if (v.matches.length && (v.choice || new Set(v.regionCodes).size > 1))
+      options.push({
+        key: "region",
+        label: "Channels from",
+        detail: regionShortName(v.choice),
+        press: () =>
+          h.openDialog(REGION_DIALOG, {
+            codes: v.regionCodes,
+            current: v.choice,
+            onPick: (code) => {
+              h.closeDialog();
+              SportsRepository.updateSettings({ channelRegion: code });
+            }
+          })
+      });
+    if (v.choice && !v.region.noneInRegion && v.region.elsewhere > 0) {
+      const open = otherRegions.get(ev.id) === v.choice;
+      options.push({
+        key: "otherRegions",
+        label: open
+          ? `Only ${regionShortName(settings.channelRegion)} channels`
+          : `+ ${v.region.elsewhere} from other regions`,
+        press: () => {
+          if (open) otherRegions.delete(ev.id);
+          else otherRegions.set(ev.id, v.choice);
+          memo.key = "";
+          h.closeDialog();
+        }
+      });
+    }
+    if (defs.length)
+      options.push({
+        key: "watch",
+        label: "Watch best match",
+        press: () => {
+          h.closeDialog();
+          screen.watchBest(ev);
+        }
+      });
+  }
+  screen.openDialog(CHANNEL_MENU, {
+    title: channel?.name || "Channels for this game",
+    subtitle: channel
+      ? SportsRepository.sourceFor(channel)?.name || ""
+      : "Put them in your order, or check them again",
+    options
+  });
+}

@@ -11,7 +11,6 @@ import {
   regionOf
 } from "../../../../livetv/sports/sportsCatalog.js";
 import {
-  hasOdds,
   periodHeading,
   periodsAddUp,
   withExtraMoments
@@ -123,43 +122,9 @@ function standingRow(st, wide) {
 }
 
 // One scoring play: the scoring team's colour along the line, its logo, its number bold.
-function playRow(p, sport, sides) {
-  const ab = String(p.teamAbbr || "").toLowerCase();
-  const scorer = ab
-    ? sides.find((side) => String(side.team.abbr || "").toLowerCase() === ab)
-    : null;
-  const c = scorer ? bandColor(teamColor(scorer.team)) : null;
-  const style = c
-    ? ` style="background:-webkit-linear-gradient(left, ${rgb(c, 0.55)} 0%, ${rgb(c, 0.12)} 45%, rgba(0,0,0,0) 80%);background:linear-gradient(to right, ${rgb(c, 0.55)} 0%, ${rgb(c, 0.12)} 45%, rgba(0,0,0,0) 80%)"`
-    : "";
-  let who = "";
-  if (scorer) who = teamLogo(scorer.team, 36, "sgt-play-logo");
-  else if (p.teamAbbr) who = `<span class="sgt-play-abbr">${esc(p.teamAbbr)}</span>`;
-  let score = "";
-  if (p.awayScore != null && p.homeScore != null) {
-    const hf = homeFirst(sport);
-    const first = hf ? p.homeScore : p.awayScore;
-    const second = hf ? p.awayScore : p.homeScore;
-    const firstScored = Boolean(scorer) && scorer.home === hf;
-    const secondScored = Boolean(scorer) && !firstScored;
-    score = `
-      <span class="sgt-play-score">
-        <span class="${secondScored ? "is-dim" : ""}${firstScored ? " is-scored" : ""}">${esc(first)}</span><span class="is-dim"> – </span><span class="${firstScored ? "is-dim" : ""}${secondScored ? " is-scored" : ""}">${esc(second)}</span>
-      </span>`;
-  }
-  return `
-    <div class="sgt-play"${style}>
-      <span class="sgt-play-bar"${c ? ` style="background:${rgb(c)}"` : ""}></span>
-      <span class="sgt-play-clock">${esc(p.clock)}</span>
-      ${who}
-      <span class="sgt-play-text">${esc(p.text)}</span>
-      ${score}
-    </div>`;
-}
-
 // The Overview tab: the score by period above, then what the game is about.
-export function overviewHtml(ev, data, ctx, focusedBox) {
-  const { sport, sides, hide, league } = ctx;
+export function overviewHtml(ev, data, ctx, focusedBox, state) {
+  const { sport, sides, hide } = ctx;
   const showScore = showsScore(ev, hide);
   const periods = data?.periods || {};
   const withPeriods = sides.map((side) => ({
@@ -179,40 +144,35 @@ export function overviewHtml(ev, data, ctx, focusedBox) {
   }
   const plays = hide ? [] : data?.plays || [];
   const standings = data?.standings || [];
-  let body;
-  if (hide && ev.state !== "PRE") {
-    body = `<div class="sgt-ov-dim">Select Show Scores in the Sports Hub.</div>`;
-  } else if (standings.length) {
-    // A race's finishing order (running order while it's on), a golf leaderboard.
-    let heading;
-    if (sport === "TENNIS") heading = "MATCHES";
-    else if (sport === "FIGHTING") heading = ev.state === "PRE" ? "FIGHT CARD" : "RESULTS";
-    else if (sport === "GOLF") heading = ev.state === "LIVE" ? "LEADERBOARD" : "FINAL LEADERBOARD";
-    else heading = ev.state === "LIVE" ? "RUNNING ORDER" : "RESULTS";
-    const wide = standings.some((st) => String(st.pos).length > 4);
-    body = `${title(heading)}${standings.map((st) => standingRow(st, wide)).join("")}`;
-  } else if (!hide && (data?.extras?.moments?.length || data?.extras?.incidents?.length)) {
-    body = eventsHtml(ev, data.extras, plays);
-  } else if (plays.length) {
-    body = `${title("LATEST SCORING")}${plays
-      .slice(-4)
-      .reverse()
-      .map((p) => playRow(p, sport, sides))
-      .join("")}`;
-  } else if (ev.state === "PRE") {
-    body = `<div class="sgt-ov-date">${esc(`${fullDate(ev.startMs)} · ${startLabel(ev)}`)}</div>`;
-    if (ev.broadcasts?.length)
-      body += `<div class="sgt-ov-dim">${esc(`On TV: ${ev.broadcasts.join(", ")}`)}</div>`;
-  } else if (ev.state === "LIVE" && !(ev.away?.score && ev.home?.score)) {
-    body = `<div class="sgt-ov-dim">No live score for this event. The time bar runs from the start time.</div>`;
-  } else {
-    body = `<div class="sgt-ov-dim sgt-lines-3">${esc(ev.note || ev.subtitle || league?.name || "")}</div>`;
+  let body = "";
+  const extras = data?.extras;
+  if (!hide && (plays.length || extras?.moments?.length || extras?.incidents?.length)) {
+    body += `<div class="sgt-card">${title("WHAT'S HAPPENED")}${eventsHtml(ev, extras || { moments: [], incidents: [] }, plays)}</div>`;
   }
-  if (!hide && data?.extras?.stats?.length) body += statsHtml(data.extras, ctx);
-  if (!hide && data?.extras?.lineups?.length) body += lineupsHtml(data.extras);
-  // What the show or event is (wrestling).
-  if (ev.about) body += `<div class="sgt-ov-about">${esc(ev.about)}</div>`;
-  out += `<div class="sgt-card sgt-card-details focusable${focusedBox ? " focused" : ""}" data-zone="tab:overview" data-pos="0">${body}</div>`;
+  if (!hide && standings.length) {
+    const heading =
+      sport === "TENNIS"
+        ? "MATCHES"
+        : sport === "FIGHTING"
+          ? ev.state === "PRE"
+            ? "FIGHT CARD"
+            : "RESULTS"
+          : sport === "GOLF"
+            ? ev.state === "POST"
+              ? "FINAL LEADERBOARD"
+              : "LEADERBOARD"
+            : ev.state === "LIVE"
+              ? "RUNNING ORDER"
+              : "RESULTS";
+    const wide = standings.some((st) => String(st.pos).length > 4);
+    body += `<div class="sgt-card">${title(heading)}${standings.map((st) => standingRow(st, wide)).join("")}</div>`;
+  }
+  if (!hide && extras?.lineups?.length)
+    body += `<div class="sgt-card"><button class="sports-game-control sports-lineups-toggle focusable" data-zone="tab:overview" data-pos="lineups" type="button">${state?.lineups ? "Hide lineups" : "Lineups"}</button>${state?.lineups ? lineupsHtml(extras) : ""}</div>`;
+  if (!hide && extras?.stats?.length)
+    body += `<div class="sgt-card">${statsHtml(extras, ctx)}</div>`;
+  if (ev.about) body += `<div class="sgt-card sgt-ov-about">${esc(ev.about)}</div>`;
+  out += `<div class="sgt-card-details focusable${focusedBox ? " focused" : ""}" data-zone="tab:overview" data-pos="0">${body}</div>`;
   return out;
 }
 
@@ -264,27 +224,29 @@ function chanceBar(ev, x, ctx) {
   return `<div class="sgt-chance-bar">${bar}</div><div class="sgt-chance-labels">${labels}</div>`;
 }
 
-export function infoHtml(ev, x, ctx, showOdds) {
-  let out = `<div class="sgt-card">${title("GAME INFO")}${ev.startMs ? `<div class="sgt-info-line">${esc(`${fullDate(ev.startMs)} · ${startLabel(ev)}`)}</div>` : ""}${ev.broadcasts?.length ? `<div class="sgt-info-line">${esc(ev.broadcasts.join(" · "))}</div>` : ""}</div>`;
-  if (x.venue != null || x.tempF != null || x.referee != null || x.attendance != null) {
-    out += title("MATCH INFO");
-    const lines = [];
-    const place = [x.venue, x.city].filter(Boolean).join(", ");
-    if (place) lines.push(place);
-    if (x.tempF != null) {
-      const t = ctx.us ? `${x.tempF}°F` : `${Math.round((x.tempF - 32) / 1.8)}°C`;
-      lines.push([x.conditions, t].filter(Boolean).join(" · "));
-    }
-    if (x.referee) lines.push(`Referee: ${x.referee}`);
-    if (x.attendance) lines.push(`Attendance: ${thousands(x.attendance)}`);
-    lines.forEach((line, i) => {
-      out += `<div class="sgt-info-line${i === 0 ? " is-first" : ""}">${esc(line)}</div>`;
-    });
-  }
-  if (showOdds && hasOdds(x)) {
-    out += `<div class="sgt-gap">${title("WIN PROBABILITY")}</div>${chanceBar(ev, x, ctx)}`;
-  }
-  return out;
+export function infoHtml(ev, x, ctx) {
+  const weather = [
+    x.conditions,
+    x.tempF == null ? "" : ctx.us ? `${x.tempF}°F` : `${Math.round((x.tempF - 32) / 1.8)}°C`
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const fields = [
+    [
+      ctx.sport === "FOOTBALL" ? "Kick-off" : "Starts",
+      ev.startMs ? `${fullDate(ev.startMs)} · ${startLabel(ev)}` : ""
+    ],
+    ["Stadium", [x.venue || ev.venue, x.city].filter(Boolean).join(", ")],
+    ["Referee", x.referee],
+    ["Attendance", x.attendance ? thousands(x.attendance) : ""],
+    ["Weather", weather],
+    ["On TV", ev.broadcasts?.join(" · ")],
+    ["Round", ev.round || x.round]
+  ];
+  return `<dl class="sgt-info">${fields
+    .filter(([, value]) => value)
+    .map(([label, value]) => `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`)
+    .join("")}</dl>`;
 }
 
 function upperText(text) {
@@ -470,7 +432,7 @@ export function eventsHtml(ev, x, plays) {
       .reverse()
       .map((m) => momentRow(m, m.home === true ? home : m.home === false ? away : null))
       .join("");
-    return `<div class="sgt-ev-head">Newest first</div>${rows}`;
+    return rows;
   }
   // Hockey, basketball, baseball and the rest: what the feed reports.
   if (x.incidents.length) {
@@ -489,13 +451,9 @@ export function eventsHtml(ev, x, plays) {
         return incidentRow(i, team);
       })
       .join("");
-    return `<div class="sgt-ev-head">Newest first</div>${rows}`;
+    return rows;
   }
-  return `<div class="sgt-ev-head">Scoring, newest first</div>${plays
-    .slice()
-    .reverse()
-    .map(simplePlayRow)
-    .join("")}`;
+  return `${plays.slice().reverse().map(simplePlayRow).join("")}`;
 }
 
 // ---- Top Players (SportsTopPlayers.kt) ---------------------------------------------
