@@ -1,12 +1,12 @@
 import { pageIcon } from "./sportsPageIcons.js";
-// Sports (Nuvio + IPTV): the Sports settings (Android SportsSettingsContent.kt),
-// as a dialog from the gear on the Sports top bar. Everything in Brian's
-// SportsSettings that means something on the TV app, saved in
-// SportsRepository.settings() under his names (other parts of Sports read
-// the same keys). OK turns a switch on or off; a choice steps with OK or ◀ ▶.
-
 import { registerSports } from "../sportsExtensions.js";
 import { escapeHtml } from "../../home/homeUtils.js";
+import { CHANNEL_ORDER, REGION_DIALOG } from "../channels/channelDialogs.js";
+import {
+  channelRegionCode,
+  regionName as channelRegionName
+} from "../../../../livetv/sports/sportsChannelRegion.js";
+import { preferredGroups } from "../../../../livetv/sports/sportsChannelSort.js";
 import { clamp } from "../sportsParts.js";
 import { REGIONS, deviceRegion } from "../../../../livetv/sports/sportsCatalog.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
@@ -23,7 +23,83 @@ import { openArrange } from "./mySportsEditor.js";
 import { openMySports } from "./mySportsPage.js";
 
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
-const KEEP_ABOVE = 120;
+const fixKeys = [
+  "eventChannels",
+  "teamChannels",
+  "leagueChannels",
+  "networkChannels",
+  "leagueNetworkChannels"
+];
+const action = (title, sub, press, detail) => ({ kind: "action", title, sub, press, detail });
+const changeDialog = (host, dialog, args) => {
+  host.closeDialog();
+  host.openDialog(dialog, args);
+};
+const groupNames = (host) =>
+  Array.from(
+    new Set(
+      host.repo
+        .sportsChannels()
+        .channels.map((ch) => ch.group)
+        .filter(Boolean)
+    )
+  );
+
+function settingsMenu(title, items) {
+  return {
+    className: "mui-drawer sports-parity-drawer",
+    render(host, d) {
+      const start = Math.max(0, Math.min(d.index - 4, items.length - 12));
+      return `<div class="sports-parity-title mui-strong">${escapeHtml(title)}</div>${items
+        .slice(start, start + 12)
+        .map(
+          ([label], i) =>
+            `<button type="button" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${start + i}"><span class="mui-ellipsis">${escapeHtml(label)}</span></button>`
+        )
+        .join("")}`;
+    },
+    focus(host, d, root) {
+      d.root = root;
+      host.mark(root.querySelector(`[data-pos="${d.index}"]`));
+    },
+    onKey(host, code, d) {
+      if (code === KEY.ENTER) items[d.index]?.[1]();
+      if (code === KEY.UP || code === KEY.DOWN) {
+        d.index = clamp(d.index + (code === KEY.UP ? -1 : 1), 0, items.length - 1);
+        if (d.root?.querySelector(`[data-pos="${d.index}"]`)) this.focus(host, d, d.root);
+        else host.render();
+      }
+      return true;
+    },
+    onClick(host, el) {
+      items[Number(el.dataset.pos)]?.[1]();
+    }
+  };
+}
+
+function linkEntries(settings) {
+  return [].concat(
+    ...fixKeys.map((field) => Object.keys(settings[field] || {}).map((key) => [field, key]))
+  );
+}
+
+function showLinks(host) {
+  const items = linkEntries(host.settings()).map(([field, key]) => [
+    key,
+    () => {
+      const map = { ...host.settings()[field] };
+      delete map[key];
+      host.repo.updateSettings({ [field]: map });
+      host.closeDialog();
+      showLinks(host);
+    }
+  ]);
+  changeDialog(
+    host,
+    settingsMenu("Your Channel Links", items.concat([["Done", () => host.closeDialog()]])),
+    {}
+  );
+}
 
 function regionName(code) {
   const found = REGIONS.find((r) => r[0] === code);
@@ -41,7 +117,7 @@ function choice(name, title, sub, choices, label) {
 }
 
 // The rows, in Android's groups and words.
-function rows(host) {
+export function sportsSettingsRows(host) {
   const f = SportsFollows.get();
   const names = f.teams
     .map((t) => t.name)
@@ -49,7 +125,7 @@ function rows(host) {
       f.pins.length ? [`${f.pins.length} ${f.pins.length === 1 ? "league" : "leagues"}`] : []
     );
   return [
-    { kind: "heading", title: "YOUR TEAMS" },
+    { kind: "heading", title: "Your Teams" },
     {
       kind: "action",
       title: "Teams and Leagues I Follow",
@@ -75,9 +151,9 @@ function rows(host) {
       "Your Region",
       "All Events shows your region's leagues, plus anything you follow",
       REGION_CHOICES,
-      (code) => (code ? regionName(code) : `Same as this TV (${regionName(deviceRegion())})`)
+      (code) => (code ? regionName(code) : `${regionName(deviceRegion())} (this TV)`)
     ),
-    { kind: "heading", title: "WATCHING" },
+    { kind: "heading", title: "Watching" },
     toggle(
       "hideScores",
       "Hide Scores",
@@ -89,6 +165,13 @@ function rows(host) {
       "IPTV runs behind the live game. Scores, game clocks, results and scoring alerts wait this long so they don't show before you see it",
       SCORE_DELAY_CHOICES,
       scoreDelayLabel
+    ),
+    choice(
+      "cardStyle",
+      "Match Card Design",
+      "The look of cards with two team crests",
+      ["gradient", "split"],
+      (v) => (v === "split" ? "Split" : "Gradient")
     ),
     toggle(
       "scoreOnInfoBar",
@@ -121,11 +204,16 @@ function rows(host) {
       "Leaves out games none of your channels show. Games of teams you follow always show"
     ),
     toggle(
+      "includeHiddenGroups",
+      "Include Hidden Groups",
+      "Find channels in hidden Live TV groups. Hidden channels are still excluded."
+    ),
+    toggle(
       "bestChannelFirst",
       "Best Channel First",
       "Sorts by resolution, then FPS. With checks on, working feeds come first."
     ),
-    { kind: "heading", title: "REMINDERS" },
+    { kind: "heading", title: "Reminders" },
     toggle(
       "remindMyTeams",
       "Remind Me About My Teams",
@@ -142,11 +230,9 @@ function rows(host) {
       "Scoring Alerts for My Teams",
       "A small card in the corner when one of your teams scores, and the final score when the game ends, wherever you are in the app"
     ),
-    { kind: "heading", title: "CHANNELS" },
-    toggle(
-      "includeHiddenGroups",
-      "Include hidden groups",
-      "Find channels for games in groups you’ve hidden from Live TV. Hidden channels are still excluded."
+    { kind: "heading", title: "Channels" },
+    action("Channel Order", "Change the order Sports tries your channels", () =>
+      changeDialog(host, CHANNEL_ORDER, { groupNames: () => groupNames(host) })
     ),
     {
       kind: "action",
@@ -158,7 +244,56 @@ function rows(host) {
         host.notice("Updating Sports…");
       }
     },
-    { kind: "heading", title: "REPLAYS & HIGHLIGHTS" },
+    action(
+      "Channels From",
+      "Filter game channels by region or language",
+      () =>
+        changeDialog(host, REGION_DIALOG, {
+          codes: host.repo.sportsChannels().channels.map(channelRegionCode),
+          current: host.settings().channelRegion || "",
+          onPick: (code) => {
+            host.repo.updateSettings({ channelRegion: code });
+            host.closeDialog();
+            host.openDialog(SETTINGS_DIALOG, {});
+          }
+        }),
+      host.settings().channelRegion
+        ? channelRegionName(host.settings().channelRegion)
+        : "All regions"
+    ),
+    action(
+      "Preferred Channel Groups",
+      "Put these groups first when Sports finds channels",
+      () => changeDialog(host, CHANNEL_ORDER, { groupNames: () => groupNames(host) }),
+      String(preferredGroups(host.settings()).length || "None")
+    ),
+    action(
+      "Your Channel Links",
+      "Channels you linked to games, teams, leagues or networks",
+      () => showLinks(host),
+      String(linkEntries(host.settings()).length || "None")
+    ),
+    action("Forget My Channel Fixes", "Go back to automatic matching", () =>
+      changeDialog(
+        host,
+        settingsMenu("Forget My Channel Fixes", [
+          ["Keep my fixes", () => host.closeDialog()],
+          [
+            "Forget fixes",
+            () => {
+              const reset = { blocked: [] };
+              fixKeys.forEach((key) => {
+                reset[key] = {};
+              });
+              host.repo.updateSettings(reset);
+              host.closeDialog();
+            }
+          ]
+        ]),
+        {}
+      )
+    ),
+    { kind: "heading", title: "Replays & Highlights" },
     toggle(
       "showHighlights",
       "Show Highlights",
@@ -177,15 +312,15 @@ function focusables(list) {
 }
 
 function change(host, state, row, step) {
+  if (!row) return;
   const settings = host.settings();
-  if (row.kind === "toggle") {
-    SportsRepository.updateSettings({ [row.name]: !sportsSetting(settings, row.name) });
-  } else if (row.kind === "choice") {
-    const value = sportsSetting(settings, row.name);
-    let at = row.choices.indexOf(value);
-    if (at < 0) at = 0;
-    const next = row.choices[(at + step + row.choices.length) % row.choices.length];
-    SportsRepository.updateSettings({ [row.name]: next });
+  if (row.kind === "toggle")
+    host.repo.updateSettings({ [row.name]: !sportsSetting(settings, row.name) });
+  else if (row.kind === "choice") {
+    const at = Math.max(0, row.choices.indexOf(sportsSetting(settings, row.name)));
+    host.repo.updateSettings({
+      [row.name]: row.choices[(at + step + row.choices.length) % row.choices.length]
+    });
     if (row.name === "region") state.regionChanged = true;
   } else if (row.kind === "action") {
     row.press();
@@ -195,48 +330,36 @@ function change(host, state, row, step) {
 }
 
 export const SETTINGS_DIALOG = {
+  className: "mui-drawer sports-parity-drawer is-wide sports-parity-settings",
   render(host, state) {
     keepHost(host);
-    const list = rows(host);
+    const list = sportsSettingsRows(host);
     const stops = focusables(list);
+    state.list = list;
+    state.stops = stops;
     state.index = clamp(state.index || 0, 0, stops.length - 1);
     const settings = host.settings();
-    const top = state.top || 0;
     const html = list.map((row, i) => {
       if (row.kind === "heading")
-        return `<div class="sports-dialog-heading">${escapeHtml(row.title)}</div>`;
+        return `<div class="sports-parity-settings-heading">${escapeHtml(row.title)}</div>`;
       const pos = stops.indexOf(i);
-      const focused = pos === state.index ? " focused" : "";
-      let end = "";
-      let on = false;
-      if (row.kind === "toggle") {
-        on = Boolean(sportsSetting(settings, row.name));
-        end = `<span class="sports-follow-switch${on ? " is-on" : ""}" aria-label="${on ? "On" : "Off"}"></span>`;
-      } else if (row.kind === "choice") {
-        end = `<span class="mysports-setting-value">${pageIcon("left")} ${escapeHtml(row.label(sportsSetting(settings, row.name)))} ${pageIcon("right")}</span>`;
-      } else end = `<span class="mysports-setting-value">${pageIcon("right")}</span>`;
-      return `
-        <div class="sports-dialog-row mysports-setting mui-focusable focusable${on ? " is-on" : ""}${focused}" data-zone="dialog" data-pos="${pos}">
-          <span class="mysports-setting-text">
-            <span class="mysports-setting-title">${escapeHtml(row.title)}</span>
-            <span class="mysports-setting-sub">${escapeHtml(row.sub || "")}</span>
-          </span>
-          ${end}
-        </div>`;
+      const value = sportsSetting(settings, row.name);
+      let end;
+      if (row.kind === "toggle")
+        end = `<span class="sports-follow-switch${value ? " is-on" : ""}" aria-label="${value ? "On" : "Off"}"></span>`;
+      else if (row.kind === "choice")
+        end = `<span class="sports-parity-setting-value">${escapeHtml(row.label(value))} ${pageIcon("right")}</span>`;
+      else
+        end = `<span class="sports-parity-setting-value">${row.detail ? escapeHtml(row.detail) : ""} ${pageIcon("right")}</span>`;
+      return `<button type="button" tabindex="-1" class="sports-parity-row sports-parity-setting mui-focusable focusable" data-zone="dialog" data-pos="${pos}"><span class="sports-parity-setting-text"><span>${escapeHtml(row.title)}</span><small>${escapeHtml(row.sub || "")}</small></span>${end}</button>`;
     });
-    return `
-      <div class="sports-dialog-title">Sports Settings</div>
-      <div class="sports-dialog-sub">OK changes a setting  ·  Left or Right through a choice  ·  Back when you're done</div>
-      <div class="sports-dialog-viewport"><div class="sports-dialog-list" style="-webkit-transform:translateY(${-top}px);transform:translateY(${-top}px)">${html.join("")}</div></div>
-      <div class="mysports-dialog-foot-note">Scores, schedules, team logos and colors come from ESPN's free public feed.</div>`;
+    return `<div class="sports-parity-title mui-strong">Sports settings</div><div class="sports-parity-sub">Scores and schedules, and which of your channels show each game</div><div class="sports-parity-settings-list">${html.join("")}</div>`;
   },
   onKey(host, code, state) {
-    const list = rows(host);
-    const stops = focusables(list);
-    const row = list[stops[state.index || 0]];
+    const row = state.list[state.stops[state.index]];
     if (code === KEY.UP || code === KEY.DOWN) {
-      state.index = clamp((state.index || 0) + (code === KEY.UP ? -1 : 1), 0, stops.length - 1);
-      host.render();
+      state.index = clamp(state.index + (code === KEY.UP ? -1 : 1), 0, state.stops.length - 1);
+      this.focus(host, state, state.root);
     } else if (code === KEY.ENTER) change(host, state, row, 1);
     else if ((code === KEY.LEFT || code === KEY.RIGHT) && row?.kind === "choice")
       change(host, state, row, code === KEY.LEFT ? -1 : 1);
@@ -244,32 +367,22 @@ export const SETTINGS_DIALOG = {
   },
   onClick(host, el, state) {
     state.index = Number(el.dataset.pos || 0);
-    const list = rows(host);
-    change(host, state, list[focusables(list)[state.index]], 1);
+    change(host, state, state.list[state.stops[state.index]], 1);
   },
   focus(host, state, root) {
-    root?.classList?.add("mysports-dialog", "sports-gear-dialog", "is-wide");
-    const target = root?.querySelector(`[data-zone="dialog"][data-pos="${state.index || 0}"]`);
-    if (!target) return;
+    state.root = root;
+    const target = root?.querySelector(`[data-pos="${state.index}"]`);
+    const list = root?.querySelector(".sports-parity-settings-list");
+    if (!target || !list) return;
     host.mark(target);
-    // The highlighted row stays in view, with a little of what's above it.
-    const list = root.querySelector(".sports-dialog-list");
-    const viewport = root.querySelector(".sports-dialog-viewport");
-    if (!list || !viewport) return;
     let top = state.top || 0;
     const y = target.offsetTop;
-    if (y - top < KEEP_ABOVE) top = Math.max(0, y - KEEP_ABOVE);
-    else if (y + target.offsetHeight - top > viewport.clientHeight - 24)
-      top = y + target.offsetHeight - viewport.clientHeight + 24;
-    if (state.index === 0) top = 0;
-    if (top !== (state.top || 0)) {
-      state.top = top;
-      list.style.webkitTransform = `translateY(${-top}px)`;
-      list.style.transform = `translateY(${-top}px)`;
-    }
+    if (y - top < 65) top = Math.max(0, y - 65);
+    else if (y + target.offsetHeight - top > list.clientHeight - 12)
+      top = y + target.offsetHeight - list.clientHeight + 12;
+    list.scrollTop = state.top = state.index === 0 ? 0 : top;
   },
   onClose(host, state) {
-    // A new region: its leagues for the days already open.
     if (state.regionChanged) void SportsRepository.load({ force: true });
   }
 };

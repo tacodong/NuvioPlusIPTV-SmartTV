@@ -2,7 +2,7 @@ import { countryFlagArtwork } from "../../../components/countryFlags.js";
 import { pageIcon } from "./sportsPageIcons.js";
 // Modern Follow page (MuiFollowPage.kt / MuiLeagueList.kt).
 import { escapeHtml, escapeAttribute } from "../../home/homeUtils.js";
-import { clamp, teamLogo } from "../sportsParts.js";
+import { clamp, leagueMark, teamLogo } from "../sportsParts.js";
 import {
   SPORTS,
   isShown,
@@ -50,25 +50,49 @@ function flag(l) {
   return `<span class="sports-follow-flag flag-${drawn}${!drawn && !art && code ? " is-code" : ""}" title="${escapeAttribute(label)}">${drawn ? "" : art ? `<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">${art}</svg>` : code ? escapeHtml(code.toUpperCase()) : pageIcon("globe")}</span>`;
 }
 
-function following(f) {
-  const teams = f.teams.map((t) => ({
-    label: t.name,
-    logo: teamLogo(t, 47),
-    press: () => SportsFollows.update((p) => removeTeam(p, teamKey(t)))
-  }));
-  const leagues = Array.from(new Set(f.pins.concat(f.leagues))).map((id) => ({
-    label: leagueOf(id)?.name || id,
-    logo: leagueOf(id) ? flag(leagueOf(id)) : "",
-    press: () => SportsFollows.update((p) => setPins(p, [id], false))
-  }));
-  return teams.concat(
-    leagues,
-    f.words.map((w) => ({
-      label: w,
-      logo: "",
-      press: () => SportsFollows.update((p) => removeWord(p, w))
-    }))
+const star = '<span class="sports-follow-star" aria-hidden="true">★</span>';
+
+function crest(league, logos) {
+  return leagueMark(
+    { leagueId: league?.id, leagueLogo: logos.get(league?.id) },
+    "sports-follow-crest"
   );
+}
+
+function following(f, logos, suggested) {
+  return [
+    [
+      "TEAMS",
+      f.teams.map((t) => ({
+        label: t.name,
+        logo: teamLogo(t, 60, "sports-follow-crest"),
+        press: () => SportsFollows.update((p) => removeTeam(p, teamKey(t)))
+      }))
+    ],
+    [
+      "LEAGUES",
+      Array.from(new Set(f.pins.concat(f.leagues))).map((id) => ({
+        label: leagueOf(id)?.name || id,
+        logo: crest(leagueOf(id), logos),
+        press: () => SportsFollows.update((p) => setPins(p, [id], false))
+      }))
+    ],
+    [
+      "NAMES",
+      f.words.map((w) => ({ label: w, press: () => SportsFollows.update((p) => removeWord(p, w)) }))
+    ],
+    [
+      "SUGGESTED FROM YOUR LEAGUES",
+      suggested
+        .filter((t) => !followsTeam(f, t.leagueId, t.id))
+        .map((t) => ({
+          label: t.name,
+          logo: teamLogo(t, 60, "sports-follow-crest"),
+          suggested: true,
+          press: () => SportsFollows.update((p) => toggleTeam(p, t))
+        }))
+    ]
+  ].filter(([, cards]) => cards.length);
 }
 
 function model(host, ed) {
@@ -88,9 +112,35 @@ function model(host, ed) {
   const leagues = groups.find(([key]) => key === sport)?.[1] || [];
   if (!leagues.some((l) => l.id === ed.league)) ed.league = leagues[0]?.id;
   const league = leagues.find((l) => l.id === ed.league);
-  ed.leagueIndex = leagues.indexOf(league);
-  const teams = sport === FOL ? following(f) : ed.loaded === ed.league ? ed.teams : [];
-  return { settings, f, list, all, rail, sport, leagues, league, teams };
+  const selectedIndex = leagues.indexOf(league);
+  if (!leagues[ed.leagueIndex] || ed.zone !== "league") ed.leagueIndex = selectedIndex;
+  const logos = new Map();
+  host.events().forEach((ev) => {
+    if (ev.leagueLogo && !logos.has(ev.leagueId)) logos.set(ev.leagueId, ev.leagueLogo);
+  });
+  const sections = sport === FOL ? following(f, logos, ed.suggested || []) : [];
+  const teams =
+    sport === FOL
+      ? [].concat(...sections.map(([, cards]) => cards))
+      : ed.loaded === ed.league
+        ? ed.teams
+        : [];
+  const result = {
+    settings,
+    f,
+    list,
+    all,
+    rail,
+    sport,
+    leagues,
+    league,
+    selectedIndex,
+    teams,
+    sections,
+    logos
+  };
+  ed.model = result;
+  return result;
 }
 
 function visibleSettings(host, leagues, on, f) {
@@ -108,7 +158,7 @@ function visibleSettings(host, leagues, on, f) {
 }
 
 function action(zone, index, cls, content, selected) {
-  return `<button type="button" class="focusable mui-focusable ${cls}${selected ? " is-selected" : ""}" data-zone="page:mySports" data-pos="${zone}:${index}">${content}</button>`;
+  return `<button type="button" tabindex="-1" class="focusable mui-focusable ${cls}${selected ? " is-selected" : ""}" data-zone="page:mySports" data-pos="${zone}:${index}">${content}</button>`;
 }
 
 function railHtml(ed, m) {
@@ -118,7 +168,8 @@ function railHtml(ed, m) {
       const n =
         s === FOL
           ? m.f.teams.length + new Set(m.f.pins.concat(m.f.leagues)).size + m.f.words.length
-          : leagues.filter((l) => mine(m.f, l.id)).length;
+          : m.f.teams.filter((t) => leagueOf(t.leagueId)?.sport === s).length +
+            new Set(m.f.pins.concat(m.f.leagues).filter((id) => leagueOf(id)?.sport === s)).size;
       const total = m.list
         ? `${leagues.filter((l) => mine(m.f, l.id) || isShown(l, m.settings)).length}/${leagues.length}`
         : n || "";
@@ -126,136 +177,189 @@ function railHtml(ed, m) {
         "rail",
         i,
         "sports-follow-rail-row",
-        `<span>${s === FOL ? `${pageIcon("star")} Following` : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
+        `<i>${s === FOL ? star : `<span class="sports-follow-sport-icon">${SPORTS[s]?.icon || ""}</span>`}</i><span class="mui-ellipsis${i === ed.rail ? " mui-strong" : ""}">${s === FOL ? "Following" : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
         i === ed.rail
       );
     })
     .join("");
 }
 
+function teamCard(t, i, m) {
+  const picked = m.sport === FOL ? !t.suggested : followsTeam(m.f, t.leagueId, t.id);
+  return action(
+    "row",
+    i,
+    `sports-follow-team${picked ? " is-followed" : ""}`,
+    `${m.sport === FOL ? t.logo || "" : teamLogo(t, 60, "sports-follow-crest")}<span class="sports-follow-team-label">${escapeHtml(t.label || t.name)}</span><i>${picked ? star : pageIcon("add")}</i>`
+  );
+}
+
 function rightHtml(ed, m) {
   if (m.list) {
-    const start = Math.max(0, Math.min(ed.row - 3, m.leagues.length - 7));
+    const start = Math.max(0, Math.min(ed.row - 3, m.leagues.length - 13));
     const count = m.leagues.filter((l) => mine(m.f, l.id) || isShown(l, m.settings)).length;
-    return `<div class="sports-follow-toolbar"><div><b>${escapeHtml(SPORTS[m.sport]?.label || m.sport || "")}</b><small>${count} of ${m.leagues.length} on</small></div>${action("tools", 0, "mui-pill", "Turn All On")}${action("tools", 1, "mui-pill", "Turn All Off")}</div><div class="sports-follow-list">${m.leagues
-      .slice(start, start + 7)
+    return `<div class="sports-follow-toolbar"><div><div class="mui-strong">${escapeHtml(SPORTS[m.sport]?.label || m.sport || "")}</div><small>${count} of ${m.leagues.length} on</small></div>${action("tools", 0, "mui-pill", "Turn all on")}${action("tools", 1, "mui-pill", "Turn all off")}</div><div class="sports-follow-list">${m.leagues
+      .slice(start, start + 13)
       .map((l, j) => {
         const isMine = mine(m.f, l.id),
           on = isMine || isShown(l, m.settings);
         return action(
           "row",
           start + j,
-          "sports-follow-list-row",
-          `${flag(l)}<span><b>${escapeHtml(l.name)}</b><small>${escapeHtml([isWomen(l) ? "Women" : "", originFor(l).label, isMine ? "Following" : ""].filter(Boolean).join(" · "))}</small></span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
+          `sports-follow-list-row${on ? " is-on" : ""}`,
+          `<i class="sports-follow-league-disc">${crest(l, m.logos)}</i><span class="sports-follow-list-label">${escapeHtml(l.name)}${isMine ? "<small>Following</small>" : ""}</span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
         );
       })
       .join("")}</div>`;
   }
   const start = Math.max(0, Math.floor(ed.row / 4) - 3) * 4;
-  const grid = m.teams
-    .slice(start, start + 20)
-    .map((t, j) => {
-      const selected = m.sport === FOL || followsTeam(m.f, t.leagueId, t.id);
-      return action(
-        "row",
-        start + j,
-        `sports-follow-team mui-card${selected ? " is-followed" : ""}`,
-        `${t.logo && m.sport === FOL ? t.logo : m.sport === FOL ? "" : teamLogo(t, 47)}<span>${escapeHtml(t.label || t.name)}</span>${selected ? `<i>${pageIcon("check")}</i>` : ""}`
-      );
-    })
-    .join("");
-  const at = Math.max(
-    0,
-    m.leagues.findIndex((l) => l.id === ed.league)
-  );
-  const first = Math.max(0, at - 1);
+  if (m.sport === FOL) {
+    let offset = 0;
+    const parts = m.sections
+      .map(([label, cards], i) => {
+        const first = offset;
+        offset += cards.length;
+        const begin = Math.max(0, Math.floor((start - first) / 4)) * 4;
+        const end = Math.min(cards.length, start + 32 - first);
+        if (begin >= end) return "";
+        const hint =
+          i === 0 && label !== "SUGGESTED FROM YOUR LEAGUES"
+            ? "<small>OK stops following</small>"
+            : "";
+        return `<div class="sports-follow-section">${label}${label === "SUGGESTED FROM YOUR LEAGUES" ? "" : ` · ${cards.length}`}${hint}</div><div class="sports-follow-grid">${cards
+          .slice(begin, end)
+          .map((t, j) => teamCard(t, first + begin + j, m))
+          .join("")}</div>`;
+      })
+      .join("");
+    return `<div class="sports-follow-list">${parts || `<small>You don't follow anything yet. Pick a sport on the left, then a league and its teams.</small>`}</div>`;
+  }
+  const first = Math.max(0, Math.min(ed.leagueIndex - 2, m.leagues.length - 8));
   const isEvery = m.league && every(m.f, m.league.id);
-  const top =
-    m.sport === FOL
-      ? `<div class="sports-follow-section">YOUR TEAMS AND LEAGUES</div>`
-      : m.league
-        ? `
-    <div class="sports-follow-pills">${m.leagues
-      .slice(first, first + 6)
-      .map((l, i) =>
-        action(
-          "league",
-          first + i,
-          "mui-pill",
-          `${flag(l)}${escapeHtml(l.name)}${mine(m.f, l.id) ? pageIcon("check") : ""}`,
-          l.id === m.league.id
-        )
-      )
-      .join("")}</div>
-    <div class="sports-follow-toolbar"><div><b>${flag(m.league)}${escapeHtml(m.league.name)}</b></div>${action("tools", 0, "mui-pill", isEvery ? `${pageIcon("check")} Following Every Game` : `${pageIcon("add")} Follow Every Game`, isEvery)}</div>`
-        : "";
-  return `${top}<div class="sports-follow-grid">${grid || `<small>${m.sport === FOL ? "Nothing yet. Pick some teams or leagues to follow." : ed.loaded !== ed.league ? "Getting the teams…" : "No teams to show."}</small>`}</div>`;
+  const top = m.league
+    ? `<div class="sports-follow-pills">${m.leagues
+        .slice(first, first + 8)
+        .map((l, i) => {
+          const picked = l.id === ed.league;
+          return action(
+            "league",
+            first + i,
+            `mui-pill has-label${picked ? " mui-strong" : ""}`,
+            `${flag(l)}${escapeHtml(l.name)}`,
+            picked
+          );
+        })
+        .join(
+          ""
+        )}</div><div class="sports-follow-toolbar"><div class="mui-strong">${escapeHtml(m.league.name)}</div>${action("tools", 0, "mui-pill", isEvery ? "Following every game" : "Follow every game", isEvery)}</div>`
+    : "";
+  const grid = m.teams
+    .slice(start, start + 32)
+    .map((t, i) => teamCard(t, start + i, m))
+    .join("");
+  return `${top}<div class="sports-follow-list"><div class="sports-follow-grid">${grid || `<small>${ed.loaded !== ed.league ? "Loading teams…" : "No teams to pick here. Follow every game instead."}</small>`}</div></div>`;
 }
 
 export function renderEditor(host, state) {
   const ed = state.editor,
     m = model(host, ed);
-  return `<div class="sports-follow mui-screen"><div class="sports-follow-head"><div><b>${m.list ? "Edit League List" : "Pick Your Teams"}</b><small>${m.list ? "OK turns a league on or off. Hold OK to move it." : "Pick the teams and leagues you want to follow."}</small></div>${action("head", 0, "mui-pill", `${pageIcon("star")} Pick Your Teams`, !m.list)}${action("head", 1, "mui-pill", `${pageIcon("check")} Edit League List`, m.list)}${action("head", 2, "mui-round", pageIcon("close"))}</div><div class="sports-follow-content"><div class="sports-follow-rail">${railHtml(ed, m)}</div><div class="sports-follow-right">${rightHtml(ed, m)}</div></div></div>`;
+  return `<div class="sports-follow"><div class="sports-follow-head"><div><div class="sports-follow-title mui-strong">${m.list ? "Edit League List" : "Pick Your Teams"}</div><small>${m.list ? "Leagues that are on show up in Sports. Hold OK to move one." : "Followed teams and leagues fill My Sports and the Calendar."}</small></div>${action("head", 0, `mui-pill has-label${m.list ? "" : " mui-strong"}`, `${pageIcon("star")}<span>Pick Your Teams</span>`, !m.list)}${action("head", 1, `mui-pill has-label${m.list ? " mui-strong" : ""}`, `${pageIcon("check")}<span>Edit League List</span>`, m.list)}${action("head", 2, "mui-round", pageIcon("close"))}</div><div class="sports-follow-content"><div class="sports-follow-rail">${railHtml(ed, m)}</div><div class="sports-follow-right">${rightHtml(ed, m)}</div></div></div>`;
+}
+
+function inView(target, viewport) {
+  if (!viewport) return;
+  if (target.offsetTop - 5 < viewport.scrollTop) viewport.scrollTop = target.offsetTop - 5;
+  if (target.offsetTop + target.offsetHeight + 5 > viewport.scrollTop + viewport.clientHeight)
+    viewport.scrollTop = target.offsetTop + target.offsetHeight + 5 - viewport.clientHeight;
+  if (target.offsetLeft - 5 < viewport.scrollLeft) viewport.scrollLeft = target.offsetLeft - 5;
+  if (target.offsetLeft + target.offsetWidth + 5 > viewport.scrollLeft + viewport.clientWidth)
+    viewport.scrollLeft = target.offsetLeft + target.offsetWidth + 5 - viewport.clientWidth;
 }
 
 export function editorFocus(host, state, root) {
   const ed = state.editor;
-  if (!ed || !root) return;
-  const index = ed.zone === "league" ? ed.leagueIndex : ed[ed.zone];
+  const editor =
+    root?.querySelector(".sports-follow") ||
+    (root?.classList.contains("sports-follow") ? root : null);
+  if (!ed || !editor) return;
+  ed.root = editor;
   const target =
-    root.querySelector(`[data-pos="${ed.zone}:${index}"]`) ||
-    root.querySelector(`[data-pos="rail:${ed.rail}"]`) ||
-    root.querySelector('[data-pos="head:0"]');
-  if (target) {
-    host.mark(target);
-    if (ed.zone === "rail") {
-      const rail = target.parentNode;
-      if (target.offsetTop < rail.scrollTop) rail.scrollTop = target.offsetTop;
-      if (target.offsetTop + target.offsetHeight > rail.scrollTop + rail.clientHeight)
-        rail.scrollTop = target.offsetTop + target.offsetHeight - rail.clientHeight + 5;
-    }
-  }
+    editor.querySelector(
+      `[data-pos="${ed.zone}:${ed[ed.zone === "league" ? "leagueIndex" : ed.zone]}"]`
+    ) ||
+    editor.querySelector(`[data-pos="rail:${ed.rail}"]`) ||
+    editor.querySelector('[data-pos="head:0"]');
+  if (!target) return;
+  host.mark(target);
+  inView(target, target.closest(".sports-follow-rail, .sports-follow-list, .sports-follow-pills"));
 }
 
 function redraw(host, state, rail = false, right = true) {
-  const root = document.querySelector(".sports-follow");
-  if (!root || host.isLeaving()) return;
-  const ed = state.editor,
-    m = model(host, ed);
+  const ed = state.editor;
+  const root = ed?.root;
+  if (!root?.isConnected || host.isLeaving()) return;
+  const m = model(host, ed);
   if (rail) root.querySelector(".sports-follow-rail").innerHTML = railHtml(ed, m);
   if (right) root.querySelector(".sports-follow-right").innerHTML = rightHtml(ed, m);
   editorFocus(host, state, root);
 }
 
 function load(host, state) {
-  const ed = state.editor,
-    m = model(host, ed);
+  const ed = state.editor;
+  clearTimeout(ed.loadTimer);
+  const m = ed.model || model(host, ed);
   const league = m.league;
-  if (m.list || !league || ed.loaded === league.id || ed.loading === league.id) return;
-  ed.loading = league.id;
-  void teamsOf(league)
-    .catch(() => [])
-    .then((teams) => {
-      if (state.editor !== ed || ed.loading !== league.id) return;
-      ed.loaded = league.id;
-      ed.loading = null;
-      ed.teams = teams;
-      redraw(host, state);
-    });
+  if (m.list) return;
+  if (m.sport === FOL) {
+    if (ed.suggested) return;
+    const ids = Array.from(new Set(m.f.teams.map((t) => t.leagueId).concat(m.f.pins, m.f.leagues)))
+      .map(leagueOf)
+      .filter((l) => l?.kind === "TEAMS")
+      .slice(0, 3);
+    if (!ids.length) return;
+    ed.loadTimer = setTimeout(async () => {
+      const out = [];
+      for (const id of ids) {
+        const teams = await teamsOf(id).catch(() => []);
+        teams
+          .filter((t) => !followsTeam(SportsFollows.get(), t.leagueId, t.id))
+          .slice(0, 4)
+          .forEach((t) => {
+            if (!out.some((o) => o.id === t.id)) out.push(t);
+          });
+        if (out.length >= 8) break;
+      }
+      ed.suggested = out.slice(0, 8);
+      if (state.editor === ed && ed.model.sport === FOL) redraw(host, state);
+    }, 400);
+    return;
+  }
+  if (!league || ed.loaded === league.id) return;
+  ed.loadTimer = setTimeout(() => {
+    void teamsOf(league)
+      .catch(() => [])
+      .then((teams) => {
+        if (state.editor !== ed || ed.league !== league.id || ed.tab !== "teams") return;
+        ed.loaded = league.id;
+        ed.teams = teams;
+        redraw(host, state);
+      });
+  }, 300);
 }
 
 const MOVE_DIALOG = {
-  className: "sports-modern-dialog",
+  className: "mui-drawer sports-parity-drawer",
   render(host, d) {
-    return `<div class="sports-dialog-title">${escapeHtml(d.args.name)}</div><div class="sports-dialog-sub">Order in Sports</div><div class="sports-dialog-list">${["Move Up", "Move Down", "Close"].map((label, i) => `<button type="button" class="sports-dialog-row mui-focusable focusable" data-zone="dialog" data-pos="${i}">${label}</button>`).join("")}</div>`;
+    return `<div class="sports-parity-title mui-strong">${escapeHtml(d.args.name)}</div><div class="sports-parity-sub">Order in Sports</div><div>${["Move up", "Move down", "Done"].map((label, i) => `<button type="button" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${i}">${label}</button>`).join("")}</div>`;
   },
   focus(host, d, root) {
+    d.root = root;
     host.mark(root?.querySelector(`[data-pos="${d.index}"]`));
   },
   onKey(host, code, d) {
     if (code === KEY.UP || code === KEY.DOWN) {
       d.index = clamp(d.index + (code === KEY.UP ? -1 : 1), 0, 2);
-      host.render();
+      this.focus(host, d, d.root);
     }
     if (code === KEY.ENTER) this.press(host, d);
     return true;
@@ -300,6 +404,17 @@ function press(host, state) {
     }
     return;
   }
+  if (ed.zone === "league") {
+    const id = m.leagues[ed.leagueIndex]?.id;
+    if (id && id !== ed.league) {
+      ed.league = id;
+      ed.row = 0;
+      redraw(host, state);
+      load(host, state);
+    }
+    return;
+  }
+  if (ed.zone === "rail") return;
   if (ed.zone === "tools") {
     if (m.list) visibleSettings(host, m.leagues, ed.tools === 0, m.f);
     else if (m.league)
@@ -321,9 +436,19 @@ function press(host, state) {
   redraw(host, state, true);
 }
 
+export function followingGridRows(sectionLengths) {
+  let offset = 0;
+  const rows = [];
+  sectionLengths.forEach((size) => {
+    for (let i = 0; i < size; i += 4) rows.push([offset + i, Math.min(4, size - i)]);
+    offset += size;
+  });
+  return rows;
+}
+
 export function editorKey(host, code, state, event) {
   const ed = state.editor,
-    m = model(host, ed);
+    m = ed.model || model(host, ed);
   if (code === KEY.ENTER) {
     if (event?.repeat || ed.hold) return true;
     if (ed.zone === "row" && m.list && m.leagues[ed.row]) {
@@ -333,15 +458,13 @@ export function editorKey(host, code, state, event) {
         if (host.isLeaving()) return;
         if (state.editor === ed && ed.zone === "row" && m.leagues[ed.row]?.id === l.id)
           host.openDialog(MOVE_DIALOG, { index: 0, name: l.name, id: l.id, state });
-      }, 540);
+      }, 500);
     } else press(host, state);
     return true;
   }
   if ([KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN].indexOf(code) < 0) return true;
   clearTimeout(ed.hold);
   ed.hold = null;
-  const startZone = ed.zone,
-    startRow = ed.row;
   const right = code === KEY.RIGHT,
     left = code === KEY.LEFT,
     up = code === KEY.UP;
@@ -354,55 +477,58 @@ export function editorKey(host, code, state, event) {
     else if (!up) ed.zone = "rail";
   } else if (ed.zone === "rail") {
     if (right && (m.league || count)) ed.zone = nextArea;
-    else if (up && ed.rail === 0) ed.zone = "head";
-    else if (!left && !right) {
+    else if (up && ed.rail === 0) {
+      ed.zone = "head";
+      ed.head = m.list ? 1 : 0;
+    } else if (!left && !right) {
       const next = clamp(ed.rail + (up ? -1 : 1), 0, m.rail.length - 1);
       if (next !== ed.rail) {
         ed.rail = next;
         ed.league = null;
         ed.row = ed.tools = 0;
         redrawRail = redrawRight = true;
-        load(host, state);
       }
     }
   } else if (ed.zone === "league") {
-    const at = m.leagues.findIndex((l) => l.id === ed.league);
+    const at = ed.leagueIndex;
     if (left && at <= 0) ed.zone = "rail";
     else if (up) ed.zone = "head";
     else if (!left && !right) ed.zone = "tools";
-    else {
-      ed.league = m.leagues[clamp(at + (right ? 1 : -1), 0, m.leagues.length - 1)]?.id;
-      if (ed.league !== m.league?.id) {
-        ed.row = 0;
-        redrawRight = true;
-        load(host, state);
-      }
-    }
+    else ed.leagueIndex = clamp(at + (right ? 1 : -1), 0, m.leagues.length - 1);
   } else if (ed.zone === "tools") {
     if (left && ed.tools === 0) ed.zone = "rail";
     else if (left || right) ed.tools = clamp(ed.tools + (right ? 1 : -1), 0, m.list ? 1 : 0);
     else if (up) ed.zone = m.list ? "head" : "league";
     else if (count) ed.zone = "row";
   } else if (ed.zone === "row") {
+    const rows =
+      m.sport === FOL ? followingGridRows(m.sections.map(([, cards]) => cards.length)) : null;
     const columns = m.list ? 1 : 4;
-    if (left && ed.row % columns === 0) ed.zone = "rail";
-    else if (up && ed.row < columns) ed.zone = m.sport === FOL ? "head" : "tools";
+    const at = rows
+      ? rows.findIndex(([first, length]) => ed.row >= first && ed.row < first + length)
+      : -1;
+    const col = at >= 0 ? ed.row - rows[at][0] : ed.row % columns;
+    if (left && col === 0) ed.zone = "rail";
+    else if (up && (at >= 0 ? at === 0 : ed.row < columns))
+      ed.zone = m.sport === FOL ? "head" : "tools";
     else if (!left && !right) {
-      const next = ed.row + (up ? -columns : columns);
-      if (next >= 0 && next < count) ed.row = next;
-    } else if (columns !== 1 && !(right && ed.row % columns === columns - 1))
+      if (at >= 0) {
+        const other = rows[at + (up ? -1 : 1)];
+        if (other) ed.row = other[0] + Math.min(col, other[1] - 1);
+      } else {
+        const next = ed.row + (up ? -columns : columns);
+        if (next >= 0 && next < count) ed.row = next;
+      }
+    } else if (columns !== 1 && (!right || col < (at >= 0 ? rows[at][1] : columns) - 1))
       ed.row = clamp(ed.row + (right ? 1 : -1), 0, count - 1);
-    redrawRight =
-      ed.row !== startRow && (m.list || Math.floor(ed.row / 4) !== Math.floor(startRow / 4));
   }
-  if (ed.zone === "league") model(host, ed);
-  if (
-    redrawRail ||
-    redrawRight ||
-    startZone !== ed.zone ||
-    ["head", "tools", "row"].indexOf(ed.zone) >= 0
-  )
-    redraw(host, state, redrawRail, redrawRight);
+  if (ed.zone === "row" || ed.zone === "league") {
+    const index = ed.zone === "row" ? ed.row : ed.leagueIndex;
+    redrawRight = redrawRight || !ed.root?.querySelector(`[data-pos="${ed.zone}:${index}"]`);
+  }
+  if (redrawRail || redrawRight) redraw(host, state, redrawRail, redrawRight);
+  else editorFocus(host, state, ed.root);
+  if (redrawRail) load(host, state);
   return true;
 }
 
@@ -422,17 +548,16 @@ export function editorClick(host, el, state) {
   const index = Number(raw) || 0;
   ed.zone = zone;
   if (zone === "league") {
-    ed.league = model(host, ed).leagues[index]?.id;
     ed.leagueIndex = index;
-    ed.row = 0;
-    load(host, state);
-    redraw(host, state);
+    press(host, state);
   } else {
     ed[zone] = index;
     if (zone === "rail") {
       ed.league = null;
       ed.row = 0;
+      redraw(host, state, true);
       load(host, state);
+      return;
     }
     press(host, state);
   }
@@ -448,7 +573,10 @@ export function openEditor(host, state, { quiet = false, tab } = {}) {
     tools: 0,
     teams: []
   };
-  if (ed.tab === "teams" && !following(SportsFollows.get()).length) ed.rail = 1;
+  if (ed.tab === "leagues") {
+    ed.zone = "head";
+    ed.head = 1;
+  }
   state.editor = ed;
   if (!quiet) host.render();
   load(host, state);
@@ -456,6 +584,7 @@ export function openEditor(host, state, { quiet = false, tab } = {}) {
 
 export function closeEditor(host, state) {
   clearTimeout(state.editor?.hold);
+  clearTimeout(state.editor?.loadTimer);
   state.editor = null;
   state.focus = "hero";
   void SportsMyFeed.load(SportsFollows.get());
