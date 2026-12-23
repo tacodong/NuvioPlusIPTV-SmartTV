@@ -59,6 +59,7 @@ import {
   SportsVideoWindow as video,
   SPORTS_VIDEO_RECTS as VIDEO_SLOTS
 } from "../../../livetv/sports/sportsVideoWindow.js";
+import { isLockedParams, unlockParams } from "../livetv/liveTvLockGate.js";
 import "./sportsExtensionList.js";
 import {
   ufcPageData,
@@ -206,12 +207,14 @@ export const SportsScreen = {
     // leagues arrive (Android focuses the first row once the day is in).
     this.pinFirst = !back;
     this.playlistState = "";
-    this.sidebarProfile = null;
     memory.view = "";
+    // The last known picture stays until the new one is in, so the menu doesn't jump.
     getSidebarProfileState({ cacheOnly: true })
       .then((profile) => {
-        if (profile && !this.destroyed && Router.getCurrent() === ROUTE)
-          this.sidebarProfile = profile;
+        if (!profile || this.destroyed || Router.getCurrent() !== ROUTE) return;
+        const changed = JSON.stringify(profile) !== JSON.stringify(this.sidebarProfile);
+        this.sidebarProfile = profile;
+        if (changed) this.render();
       })
       .catch(() => {});
     if (!this.clickBound) {
@@ -385,6 +388,13 @@ export const SportsScreen = {
     const rect = this.slotRect() || VIDEO_SLOTS[this.view === "game" ? "game" : "hub"];
     const params = SportsRepository.playbackParams(channel);
     if (!params) return false;
+    if (isLockedParams(params)) {
+      // What plays now goes on until the PIN is right.
+      void unlockParams(params).then((open) => {
+        if (open && !this.destroyed) this.playInWindow(channel, ev);
+      });
+      return true;
+    }
     const previous = this.playingEventId;
     this.playingEventId = ev?.id || "";
     if (!video.play(channel, { rect, params })) {
@@ -1300,12 +1310,21 @@ export const SportsScreen = {
       this.gameTabs(ev).map((t) => t.id),
       this.actionButtons(ev).map((b) => b.label)
     ]);
+    const inWindow =
+      (video.current() || this.returnParams?.sportsVideoReturn) && this.windowInUse();
+    const score = `<div class="sports-sheet-score">${modernScoreBand(ev, hide, this.now, true)}</div>`;
+    const sides = orderedSides(ev);
+    const matchup =
+      sides.length === 2
+        ? `${sides[0].team.name} ${homeFirst(leagueOf(ev.leagueId)?.sport) ? "vs" : "at"} ${sides[1].team.name}`
+        : ev.title;
     return `<div class="sports-page sports-game-page">
       <div class="mui-veil" data-close-sheet></div>
       <section class="sports-game-sheet" aria-label="Game page">
         <div class="sports-game-body"><div class="sports-game-left">
-          ${(video.current() || this.returnParams?.sportsVideoReturn) && this.windowInUse() ? `<div class="sports-video-slot is-game">${this.videoSlotInner()}</div>` : ""}
-          <div class="sports-sheet-score">${modernScoreBand(ev, hide, this.now, true)}</div>
+          ${inWindow ? `<div class="sports-sheet-watch"><div class="sports-video-slot is-game">${this.videoSlotInner()}</div>${score}</div>` : score}
+          <div class="sports-sheet-title mui-ellipsis">${escapeHtml(matchup)}</div>
+          ${ev.subtitle ? `<div class="sports-sheet-detail mui-ellipsis">${escapeHtml(ev.subtitle)}</div>` : ""}
           <div class="sports-sheet-note">${escapeHtml(this.sheetNotes())}</div>
           ${this.renderActions(ev)}
           ${this.renderTabs(ev)}

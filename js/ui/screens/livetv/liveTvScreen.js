@@ -27,6 +27,7 @@ import { titleMarks } from "../../../livetv/data/titleMarks.js";
 import { ScreenUtils } from "../../navigation/screen.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
 import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
+import { scrollFocusedIntoContainer } from "../../navigation/scrollFocusedIntoContainer.js";
 import { requestAppExit } from "../../navigation/appExit.js";
 import { allowDpadRepeat, resetDpadRepeat } from "../../navigation/dpadRepeatThrottle.js";
 import {
@@ -353,12 +354,13 @@ export const LiveTvScreen = {
     this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
     this.keepRowInView();
 
-    this.sidebarProfile = null;
+    // The last known picture stays until the new one is in, so the menu doesn't jump.
     getSidebarProfileState({ cacheOnly: true })
       .then((profile) => {
-        if (profile && !this.destroyed && Router.getCurrent() === ROUTE) {
-          this.sidebarProfile = profile;
-        }
+        if (!profile || this.destroyed || Router.getCurrent() !== ROUTE) return;
+        const changed = JSON.stringify(profile) !== JSON.stringify(this.sidebarProfile);
+        this.sidebarProfile = profile;
+        if (changed) this.render();
       })
       .catch(() => {});
 
@@ -1404,6 +1406,7 @@ export const LiveTvScreen = {
     if (!target) return;
     target.classList.add("focused");
     focusWithoutScroll(target);
+    if (this.zone === "gear" && !this.popup) this.keepGearRowInView(target);
     if (!this.popup) this.lastMainZone = this.zone;
     if (!this.layoutPrefs?.modernSidebar) {
       setLegacySidebarExpanded(this.container, false);
@@ -2724,9 +2727,40 @@ export const LiveTvScreen = {
           <span class="livetv-gear-title">Guide display</span>
           <span class="livetv-gear-hint">The guide changes as you go</span>
         </div>
-        ${sections}
+        <div class="livetv-gear-list">${sections}</div>
       </div>
     `;
+  },
+
+  // A new PIN is typed twice: a slip would lock its channels for good.
+  async choosePin() {
+    let chosen = "";
+    const first = await promptLiveTvPin("Choose a 4-digit Live TV PIN", (pin) => {
+      chosen = pin;
+      return true;
+    });
+    if (!first) return false;
+    let same = false;
+    const saved = await promptLiveTvPin(
+      "Enter the new PIN again",
+      (pin) => {
+        same = pin === chosen;
+        return same && setPin(pin);
+      },
+      () => (same ? "This TV can’t store a PIN safely." : "That’s not the same PIN. Try again.")
+    );
+    chosen = "";
+    return saved;
+  },
+
+  // The panel is taller than the screen. A change redraws it, so it goes back
+  // to where it was scrolled first.
+  keepGearRowInView(target) {
+    const list = this.container.querySelector(".livetv-gear-list");
+    if (!list) return;
+    list.scrollTop = this.gearScroll || 0;
+    scrollFocusedIntoContainer(list, target, { isTopRow: this.gearRow === 0 });
+    this.gearScroll = list.scrollTop;
   },
 
   openGear() {
@@ -2734,6 +2768,7 @@ export const LiveTvScreen = {
     this.gearOpen = true;
     this.gearRow = 0;
     this.gearCol = 0;
+    this.gearScroll = 0;
     this.zone = "gear";
     this.render();
   },
@@ -2754,14 +2789,10 @@ export const LiveTvScreen = {
       return;
     }
     if (item.id === "pin") {
-      const already = hasPin();
-      void promptLiveTvPin(
-        already ? "Enter PIN to remove parental controls" : "Choose a 4-digit Live TV PIN",
-        already ? clearPin : setPin,
-        already
-          ? "Incorrect PIN. Try again in a moment."
-          : "Secure PIN storage is unavailable on this device."
-      ).then((saved) => {
+      const change = hasPin()
+        ? promptLiveTvPin("Enter PIN to remove parental controls", clearPin)
+        : this.choosePin();
+      void change.then((saved) => {
         if (saved && !this.destroyed) this.render();
       });
       return;

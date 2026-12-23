@@ -143,3 +143,29 @@
   left: 0;
   background: rgba(0, 0, 0, 0.55);
 }
+
+/* Text weight. As on Android TV, the app draws every weight as regular
+   (css/base.css pins the variable font), and 1.2.0 makes only a few things
+   really bold (MuiText strong): the selected pill, headings and match titles.
+   Sports uses it for most of its labels, so it takes the real weights. */
+.livetv-shell button,
+.livetv-popup-layer button {
+  font-variation-settings: inherit;
+}
+
+.livetv-shell .mui-pill.is-selected,
+.livetv-shell .livetv-hero-title,
+.livetv-shell .livetv-ruler-date {
+  font-variation-settings: "wght" 700;
+}
+
+.sports-shell,
+.sports-ov-root,
+.sports-mv {
+  font-variation-settings: normal;
+}
+
+/* The menu looks the same on every page. */
+.sports-shell .root-sidebar {
+  font-variation-settings: var(--app-font-variation);
+}

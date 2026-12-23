@@ -47,6 +47,7 @@ function setup(t, tizen = false) {
     userAgent: "fixture"
   }));
   t.mock.method(SportsRepository, "playlist", () => ({ channels: [channel] }));
+  t.mock.method(SportsRepository, "sportsChannels", () => ({ channels: [channel], version: 1 }));
   t.mock.method(ProfileManager, "getActiveProfileId", () => 1);
   windowPlayer.attach(host);
   t.after(() => {

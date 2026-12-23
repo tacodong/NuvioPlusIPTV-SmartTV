@@ -312,7 +312,7 @@ export const SportsVideoWindow = {
     )
       return false;
     // M3U IDs are positional, so check the name too after a playlist refresh.
-    const next = SportsRepository.playlist()?.channels.find(
+    const next = SportsRepository.sportsChannels().channels.find(
       (c) => c.id === request.id && c.name === request.name
     );
     return this.play(next, { rect: target });

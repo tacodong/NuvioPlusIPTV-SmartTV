@@ -71,7 +71,7 @@ export function promptLiveTvPin(
       value = "";
       busy = false;
       if (valid) close(true);
-      else update(failure);
+      else update(typeof failure === "function" ? failure() : failure);
     };
     const release = (event) => {
       event.preventDefault();

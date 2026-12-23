@@ -372,7 +372,8 @@
 
 .livetv-form-button {
   display: inline-block;
-  width: 260px;
+  min-width: 260px;
+  white-space: nowrap;
   margin-right: 12px;
   text-align: center;
   padding: 20px 28px;
@@ -390,6 +391,7 @@
   position: absolute;
   top: 0;
   right: 0;
+  bottom: 24px;
   z-index: 10;
   width: 940px;
   padding: 20px 24px 24px;
@@ -398,6 +400,15 @@
   box-sizing: border-box;
   background: #18191b;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+}
+
+.livetv-gear-list {
+  position: absolute;
+  top: 74px;
+  right: 24px;
+  bottom: 16px;
+  left: 24px;
+  overflow: hidden;
 }
 
 .livetv-gear-head {
@@ -667,7 +678,7 @@
   line-height: 22px;
   vertical-align: middle;
 }
-.livetv-tag-new {
+.mui-tag.livetv-tag-new {
   color: var(--secondary-color, #fff);
 }
 .livetv-groups {
@@ -773,7 +784,7 @@
 .livetv-row {
   display: -webkit-flex;
   display: flex;
-  height: var(--livetv-row-pitch);
+  height: var(--livetv-row-pitch, 102px);
 }
 .livetv-row-channel {
   display: -webkit-flex;
