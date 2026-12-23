@@ -31,7 +31,11 @@ function entry(ev, host) {
     .then(() => {
       result.loading = false;
       result.until = host.now() + (result.failed ? 60000 : 10 * 60000);
-      if (!host.isLeaving() && host.gameEvent()?.id === ev.id) host.scheduleRender();
+      if (
+        !host.isLeaving() &&
+        (host.gameEvent()?.id === ev.id || host.hasHighlights?.(ev.leagueId))
+      )
+        host.scheduleRender();
     });
   return result;
 }
@@ -340,3 +344,21 @@ registerSports("gameActions", {
         ]
       : []
 });
+
+export function shelfClips(events, host) {
+  if (host.settings().showHighlights === false) return [];
+  const byId = new Map();
+  events.slice(0, 4).forEach((ev) =>
+    rowsFor(ev, host).forEach((row) => {
+      if (["play", "highlights", "recap"].includes(row.kind)) byId.set(row.id, row);
+    })
+  );
+  return Array.from(byId.values()).slice(0, 8);
+}
+
+export function highlightTile(row, zone, index) {
+  const duration = row.seconds
+    ? `${Math.floor(row.seconds / 60)}:${String(row.seconds % 60).padStart(2, "0")}`
+    : "";
+  return `<button class="sports-highlight-tile focusable" data-zone="${zone}" data-pos="${index}"><span class="sports-highlight-picture">${row.thumbnail ? `<img src="${escapeAttribute(row.thumbnail)}" alt="" onerror="this.style.display='none'">` : ""}<span class="sports-highlight-play">▶</span><span class="sports-highlight-kind">${escapeHtml(row.short ? "Shorts" : row.kind === "recap" ? "Recap" : "Highlights")}</span>${duration ? `<span class="sports-highlight-duration">${duration}</span>` : ""}</span><span class="sports-highlight-title">${escapeHtml(row.title)}</span><span class="sports-highlight-source">${escapeHtml(row.from || "")}</span></button>`;
+}
