@@ -60,7 +60,7 @@ function find(channels) {
   const out = new Map();
   channels.forEach((ch) => {
     if (isBanner(ch.name)) return;
-    const name = networkKey(ch.name);
+    const name = ` ${networkKey(ch.name)} `;
     if (archives.some((word) => hasWord(name, word))) return;
     networks.forEach((net) => {
       if (
@@ -304,8 +304,10 @@ function startSearch(host, state) {
 }
 
 const menu = {
+  className: "sports-networks-dialog",
   render: renderMenu,
   focus(host, state, root) {
+    root.classList.toggle("sports-modern-dialog", !["pick", "copies"].includes(state.args.mode));
     const input = root.querySelector("input");
     if (input) {
       input.oninput = () => {

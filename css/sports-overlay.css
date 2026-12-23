@@ -1395,3 +1395,21 @@
   font-size: 19px;
   color: #ffb3b5;
 }
+
+/* Size both the crest slot and its actual image; leagueMark owns only markup. */
+.sports-ov-game-league {
+  display: block;
+  overflow: hidden;
+}
+.sports-ov-game-league img,
+.sports-ov-game-league .sports-league-text {
+  display: block;
+  max-width: 32px;
+  max-height: 32px;
+  width: auto;
+  height: auto;
+}
+.sports-mv-picker,
+.sports-mv-picker.is-right {
+  background: #191919;
+}

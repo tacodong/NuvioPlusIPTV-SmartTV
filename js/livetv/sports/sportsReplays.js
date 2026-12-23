@@ -28,7 +28,7 @@ export function youtubeId(value) {
   );
 }
 
-function video(provider, id, title, kind, seconds, urls) {
+function video(provider, id, title, kind, seconds, urls, thumbnail = "") {
   if (!title || !urls.length) return null;
   return {
     id: `${provider.toLowerCase()}:${id || urls[0]}`,
@@ -38,6 +38,7 @@ function video(provider, id, title, kind, seconds, urls) {
     seconds: Number(seconds) > 0 ? Math.floor(seconds) : null,
     url: urls[0],
     urls,
+    thumbnail,
     ytId: youtubeId(urls[0]),
     short: /youtube\.com\/shorts\//i.test(urls[0])
   };
@@ -50,6 +51,12 @@ export function replayDetail(row) {
     ? `${Math.floor(seconds / 60)}:${remainder < 10 ? "0" : ""}${remainder}`
     : "";
   return [LABELS[row.kind], row.from, clock].filter(Boolean).join(" · ");
+}
+
+function distance(image) {
+  return image.width > 0 && image.height > 0
+    ? Math.abs(image.width - 440) + Math.abs(image.height - 248)
+    : 1e6;
 }
 
 export function parseEspnReplays(root) {
@@ -66,7 +73,16 @@ export function parseEspnReplays(root) {
               /game highlights/i.test(title)
             ? "highlights"
             : "play";
-      return video("ESPN", v?.id, title, kind, v?.duration, Array.from(new Set(urls)));
+      const thumbnail =
+        (Array.isArray(v?.thumbnail) ? v.thumbnail.slice() : [v?.thumbnail])
+          .map((image) => ({
+            url: https(typeof image === "string" ? image : image?.href),
+            width: Number(image?.width),
+            height: Number(image?.height)
+          }))
+          .filter((image) => image.url)
+          .sort((a, b) => distance(a) - distance(b))[0]?.url || "";
+      return video("ESPN", v?.id, title, kind, v?.duration, Array.from(new Set(urls)), thumbnail);
     })
     .filter(Boolean);
 }

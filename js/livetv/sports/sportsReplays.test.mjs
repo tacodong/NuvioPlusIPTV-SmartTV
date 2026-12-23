@@ -32,6 +32,31 @@ test("ESPN summary prioritizes HLS and labels coverage", () => {
   assert.equal(replayDetail(rows[0]), "Highlights · ESPN · 2:05");
 });
 
+test("ESPN thumbnail accepts HTTPS text and objects and prefers TV-sized pictures", () => {
+  const small = "https://images.example/440.jpg";
+  const large = "https://images.example/1920.jpg";
+  const sources = [
+    small,
+    { href: small },
+    "http://images.example/440.jpg",
+    undefined,
+    [
+      { href: large, width: 1920, height: 1080 },
+      { href: small, width: 440, height: 248 }
+    ]
+  ];
+  const videos = sources.map((thumbnail, id) => ({
+    id,
+    headline: `Clip ${id}`,
+    thumbnail,
+    links: { source: { href: MP4 } }
+  }));
+  assert.deepEqual(
+    parseEspnReplays({ videos }).map((row) => row.thumbnail),
+    [small, small, "", "", small]
+  );
+});
+
 const event = {
   startMs: Date.parse("2026-08-04T22:00Z"),
   away: { team: { name: "Blue Jays", fullName: "Toronto Blue Jays" } },

@@ -32,9 +32,19 @@ const mine = (f, id) =>
   f.pins.indexOf(id) >= 0 || f.leagues.indexOf(id) >= 0 || f.teams.some((t) => t.leagueId === id);
 const every = (f, id) => f.pins.indexOf(id) >= 0 || f.leagues.indexOf(id) >= 0;
 const isWomen = (l) => Boolean(l.women || l.womens);
+function originFor(l) {
+  return;
+  l.id === "football/cfl"
+    ? { flag: "ca", label: "Canada" }
+    : l.id === "football/ufl"
+      ? { flag: "us", label: "United States" }
+      : leagueOrigin(l);
+}
+
 function flag(l) {
-  const { flag: code, label } = leagueOrigin(l);
-  if (!label) return "";
+  const origin = originFor(l);
+  const { flag: code, label } = origin;
+  if (!label) return '<span class="sports-follow-flag is-empty" aria-hidden="true"></span>';
   const drawn = code === "gb-eng" ? "eng" : code === "gb-sct" ? "sco" : "";
   const bands = {
     fr: ["#0055a4", "#fff", "#ef4135"],
@@ -60,6 +70,7 @@ function flag(l) {
     us: '<rect width="42" height="42" fill="#fff"/><path d="M0 3h42M0 15h42M0 27h42M0 39h42" stroke="#b22234" stroke-width="6"/><rect width="22" height="22" fill="#3c3b6e"/>',
     eu: '<rect width="42" height="42" fill="#003399"/><circle cx="21" cy="21" r="11" fill="none" stroke="#ffcc00" stroke-width="3" stroke-dasharray="2 4"/>',
     br: '<rect width="42" height="42" fill="#009c3b"/><path d="M3 21 21 8l18 13-18 13Z" fill="#ffdf00"/><circle cx="21" cy="21" r="8" fill="#002776"/>',
+    ca: '<rect width="42" height="42" fill="#fff"/><path d="M0 0h9v42H0zM33 0h9v42h-9zM21 9l3 8 4-2-1 6 4 2-9 5v6h-2v-6l-9-5 4-2-1-6 4 2z" fill="#d80621"/>',
     jp: '<rect width="42" height="42" fill="#fff"/><circle cx="21" cy="21" r="10" fill="#bc002d"/>'
   }[code];
   const art = boxes || custom;
@@ -162,7 +173,7 @@ function rightHtml(ed, m) {
           "row",
           start + j,
           "sports-follow-list-row",
-          `${flag(l)}<span><b>${escapeHtml(l.name)}</b><small>${escapeHtml([isWomen(l) ? "Women" : "", leagueOrigin(l).label, isMine ? "Following" : ""].filter(Boolean).join(" · "))}</small></span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
+          `${flag(l)}<span><b>${escapeHtml(l.name)}</b><small>${escapeHtml([isWomen(l) ? "Women" : "", originFor(l).label, isMine ? "Following" : ""].filter(Boolean).join(" · "))}</small></span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
         );
       })
       .join("")}</div>`;
