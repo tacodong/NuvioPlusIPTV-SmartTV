@@ -427,7 +427,12 @@ export function pinnedScoreGames() {
     .filter(Boolean);
 }
 
-if (typeof window !== "undefined" && typeof document !== "undefined") {
+// Only in the app: a test's stand-in page has no elements, and the timers would keep it running.
+if (
+  typeof window !== "undefined" &&
+  typeof document !== "undefined" &&
+  typeof document.getElementById === "function"
+) {
   setTimeout(() => {
     tickFeeds();
     tickReminders();

@@ -1,0 +1,145 @@
+/* The Modern look of Nuvio + IPTV 1.2.0 (Android MuiTheme.kt, MuiKit.kt), shared
+   by Live TV and Sports. Android sizes are on a 1200 dp wide design: 1 dp = 1.6px
+   on this 1920 x 1080 canvas. Plain px and prefixed flex only: the oldest TVs run
+   Chrome 38 (no gap, min() or grid).
+
+   Colours: page #0d0d0d, card #242424, raised #2d2d2d, focused row #505050,
+   line #2e2e2e, track #444444, logo tile #3a3a3a, dim text #808080, live #ff5a5f
+   on #3f2427, star #f5b041, veil rgba(0, 0, 0, 0.55). Accent = --secondary-color,
+   text on it = --on-secondary. */
+
+.mui-screen {
+  background: #0d0d0d;
+  color: #ffffff;
+}
+
+.mui-topbar {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 80px;
+}
+
+.mui-topbar-clock {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-left: 29px;
+  color: #808080;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.mui-card {
+  border-radius: 42px;
+  background: #242424;
+}
+
+/* Focus: the accent ring sits outside the item, so nothing moves. */
+.mui-focusable.focused {
+  background: #505050;
+  box-shadow: 0 0 0 4px var(--secondary-color, #ffffff);
+  outline: none;
+}
+
+.mui-pill {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  height: 70px;
+  padding: 0 24px;
+  margin-right: 16px;
+  box-sizing: border-box;
+  border-radius: 40px;
+  background: #242424;
+  color: #ffffff;
+  font-size: 27px;
+  white-space: nowrap;
+}
+
+.mui-pill.is-selected {
+  background: var(--secondary-color, #ffffff);
+  color: var(--on-secondary, #000000);
+  font-weight: 600;
+}
+
+/* Selected and focused: a dark gap keeps the ring apart from the fill. */
+.mui-pill.is-selected.focused {
+  background: var(--secondary-color, #ffffff);
+  box-shadow:
+    0 0 0 3px #0d0d0d,
+    0 0 0 7px var(--secondary-color, #ffffff);
+}
+
+.mui-round {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 70px;
+  height: 70px;
+  margin-left: 16px;
+  border-radius: 50%;
+  background: #242424;
+  color: #ffffff;
+}
+
+.mui-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 10px;
+  background: #2d2d2d;
+  color: #808080;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 26px;
+}
+
+.mui-tag.is-live {
+  background: #3f2427;
+  color: #ff5a5f;
+}
+
+.mui-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: #444444;
+  overflow: hidden;
+}
+
+.mui-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--secondary-color, #ffffff);
+}
+
+.mui-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A drawer or dialog over the page: the veil dims it, never hides it. */
+.mui-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.55);
+}

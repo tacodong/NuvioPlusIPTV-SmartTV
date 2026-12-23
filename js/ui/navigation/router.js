@@ -8,7 +8,8 @@ import { ProfileSelectionScreen } from "../../core/profile/profileSelectionScree
 import { ExperienceModeSelectionScreen } from "../screens/onboarding/experienceModeSelectionScreen.js";
 import { EssentialAddonSetupScreen } from "../screens/onboarding/essentialAddonSetupScreen.js";
 import { LiveTvScreen } from "../screens/livetv/liveTvScreen.js";
-import { SportsScreen } from "../screens/sports/sportsScreen.js"; // Live TV (fork): Sports
+// Live TV (fork): Sports
+import { SportsScreen } from "../screens/sports/sportsScreen.js";
 import { Platform } from "../../platform/index.js";
 import { TizenCapabilities } from "../../platform/tizen/tizenCapabilities.js";
 import { markBootTiming } from "../../core/diagnostics/bootTiming.js";

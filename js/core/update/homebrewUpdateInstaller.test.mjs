@@ -33,7 +33,7 @@ test("the package needs the exact asset, a checksum and an official URL", () => 
 test("a 1280x720 graphics plane takes the Full HD package when the release has one", () => {
   const asset = (name) => ({
     name,
-    browser_download_url: `https://github.com/NuvioMedia/NuvioTVSmart/releases/download/1.9.0/${name}`,
+    browser_download_url: `https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/download/1.9.0/${name}`,
     digest: `sha256:${HASH}`
   });
   const uhd = asset("NuvioTV-webOS-1.9.0.ipk");

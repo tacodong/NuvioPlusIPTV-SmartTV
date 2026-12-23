@@ -100,6 +100,9 @@ export function detachSleepTimerScreen(screen) {
 
 /** Methods mixed into the player screen. */
 export const PlayerSleepTimerMethods = {
+  detachSleepTimer() {
+    detachSleepTimerScreen(this);
+  },
   getSleepTimerControl() {
     const minutesLeft = sleepTimerMinutesLeft(getSleepTimerRemainingMs());
     return {

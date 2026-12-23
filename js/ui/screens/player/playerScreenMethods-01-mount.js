@@ -7,8 +7,10 @@ import { currentContentEndPercent } from "../../../core/player/playerContentEndP
 import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../images/tvPosterRescaler.js";
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
-import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js"; // Live TV (fork)
-import { attachSleepTimerScreen } from "./playerSleepTimer.js"; // Live TV (fork)
+// Live TV (fork)
+import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js";
+// Live TV (fork)
+import { attachSleepTimerScreen } from "./playerSleepTimer.js";
 
 export function createPlayerScreenMethods01() {
   const {

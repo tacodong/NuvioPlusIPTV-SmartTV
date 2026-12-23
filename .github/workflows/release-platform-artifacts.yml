@@ -115,7 +115,7 @@ jobs:
         run: |
           node ./scripts/package-webos.mjs --resolution=1280x720
           PACKAGE_NAME="NuvioTV-webOS-FullHD-${TAG_NAME}.ipk"
-          mv space.nuvio.webos_*_1280x720_all.ipk "$PACKAGE_NAME"
+          mv space.nuvioplusiptv.webos_*_1280x720_all.ipk "$PACKAGE_NAME"
           gh release upload "$TAG_NAME" "$PACKAGE_NAME" --clobber
 
   update-webos-metadata:
@@ -246,6 +246,8 @@ jobs:
           gh release upload "$TAG_NAME" "$PACKAGE_NAME.json" "$PACKAGE_NAME" --clobber
 
   build-vega-release:
+    # This fork ships Samsung and LG packages only.
+    if: github.repository == 'NuvioMedia/NuvioTVSmart'
     needs: resolve-release-payload
     uses: ./.github/workflows/vega.yml
     with:
