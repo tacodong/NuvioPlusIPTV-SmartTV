@@ -46,7 +46,7 @@ export function teamChannelKey(leagueId, teamId) {
 export function pickKey(sourceId, channel) {
   if (!channel) return "";
   const stream = channel.streamId ? `#xt${channel.streamId}` : "";
-  return `${sourceId || ""}|${channel.tvgId || ""}|${channel.name || ""}${stream}`;
+  return `${channel.sourceId || sourceId || ""}|${channel.tvgId || ""}|${channel.name || ""}${stream}`;
 }
 
 // "playlist|tvg-id", or null without a tvg-id.
@@ -86,7 +86,8 @@ export function channelIndex(channels, sourceId) {
       if (!byStable.has(stable)) byStable.set(stable, []);
       byStable.get(stable).push(channel);
     }
-    if (channel.streamId) byStream.set(String(channel.streamId), channel);
+    if (channel.streamId)
+      byStream.set(`${channel.sourceId || sourceId || ""}|${channel.streamId}`, channel);
   });
   const index = {
     sourceId,
@@ -94,7 +95,8 @@ export function channelIndex(channels, sourceId) {
       if (!key) return null;
       if (byKey.has(key)) return byKey.get(key);
       const stream = streamOfKey(key);
-      if (stream && byStream.has(stream)) return byStream.get(stream);
+      const scopedStream = `${String(key).split("|")[0]}|${stream}`;
+      if (stream && byStream.has(scopedStream)) return byStream.get(scopedStream);
       const stable = stableId(key);
       const candidates = stable ? byStable.get(stable) : null;
       if (!candidates || !candidates.length) return null;
@@ -223,7 +225,7 @@ export function picksSignature(settings = {}) {
     settings.teamChannels || {},
     settings.leagueChannels || {},
     settings.networkChannels || {},
-    (settings.blocked || []).length
+    settings.blocked || []
   ]);
 }
 

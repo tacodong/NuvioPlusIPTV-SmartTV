@@ -47,6 +47,7 @@ export function fixStale(ev, now) {
     ...ev,
     state: GameState.POST,
     status: "Ended",
+    scoreStale: true,
     progress: null,
     situation: null,
     home: noScore(ev.home),
@@ -168,4 +169,28 @@ export function createFeedCache(load, clock = Date.now) {
     pending.set(key, job);
     return job;
   };
+}
+
+// Authorization/availability refusals cool down individually; ESPN's rate limit
+// applies to its API, not to independent public score providers.
+export class SportsScoreRefusals {
+  constructor() {
+    this.denied = new Map();
+    this.rateLimitedUntil = 0;
+  }
+
+  codeFor(leagueId, provider, now) {
+    if (provider !== "ESPN") return null;
+    if (now < this.rateLimitedUntil) return 429;
+    const refusal = this.denied.get(leagueId);
+    return refusal && now < refusal.retryAt ? refusal.code : null;
+  }
+
+  record(leagueId, code, now) {
+    if ([401, 403, 451].indexOf(code) !== -1)
+      this.denied.set(leagueId, { code, retryAt: now + 2 * MINUTE });
+    else if (code === 429)
+      this.rateLimitedUntil = Math.max(this.rateLimitedUntil, now + 30 * MINUTE);
+    else if (code >= 200 && code < 300) this.denied.delete(leagueId);
+  }
 }
