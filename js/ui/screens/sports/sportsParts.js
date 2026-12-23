@@ -7,6 +7,12 @@ import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { SPORTS, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
 import { dayStart } from "../../../livetv/sports/sportsRepository.js";
+import { matchCardArt, matchCardStyle } from "../../../livetv/sportsCardLook.js";
+import {
+  hasStandingsFeed,
+  loadStandings,
+  tableSnapshot
+} from "../../../livetv/sports/sportsStandings.js";
 
 export const MINUTE = 60000;
 export const HOUR = 60 * MINUTE;
@@ -316,3 +322,145 @@ export function guideLine(ev, match, now) {
   if (Array.isArray(list)) return { kind: "none", text: "Not in this channel's guide" };
   return { kind: "none", text: "No guide info" };
 }
+
+// MuiCardStyles: cache the palette, not artwork/DOM, across score updates.
+const matchBackgrounds = new Map();
+function matchBackground(ev, choice) {
+  const sides = orderedSides(ev);
+  const base = rgbOf(leagueOf(ev.leagueId)?.color) || [57, 64, 78];
+  const a = sides.length === 2 ? teamColor(sides[0].team) : base;
+  const b = sides.length === 2 ? teamColor(sides[1].team) : base.map((v) => Math.round(v * 0.65));
+  const key = [matchCardStyle(choice), a.join(","), b.join(",")].join(":");
+  if (matchBackgrounds.has(key)) return matchBackgrounds.get(key);
+  const art = matchCardArt(a, b, choice);
+  const solid = (c) => `rgb(${c.join(",")})`;
+  let result;
+  if (art.halves) {
+    const half = (colors, angle) =>
+      `linear-gradient(${angle}deg,${solid(colors[0])},${solid(colors[1])} 52%,${solid(colors[2])})`;
+    result = {
+      style: "",
+      split: `<span class="sports-art-split" style="background:${half(art.halves[0], 210)}"></span><span class="sports-art-split is-right" style="background:${half(art.halves[1], 150)}"></span>`
+    };
+  } else {
+    const [x, y] = art.bloomSize;
+    const bloom = (c, cx, cy) =>
+      `radial-gradient(ellipse ${x}% ${y}% at ${cx}% ${cy}%,${[0, 0.2, 0.4, 0.6, 0.8, 1].map((s) => `rgba(${c.join(",")},${Math.round(0.348 * Math.pow(1 - s * s, 2) * 1000) / 1000}) ${s * 100}%`).join(",")})`;
+    const bridge = art.stops.map((color, i) => `${solid(color)} ${(i * 100) / 14}%`).join(",");
+    result = {
+      style: `background:${solid(art.stops[7])};background:${bloom(art.blooms[0], 17.66, 47.82)},${bloom(art.blooms[1], 82.34, 60.18)},linear-gradient(108deg,${bridge})`,
+      split: ""
+    };
+  }
+  if (matchBackgrounds.size >= 256) matchBackgrounds.delete(matchBackgrounds.keys().next().value);
+  matchBackgrounds.set(key, result);
+  return result;
+}
+
+export function shortSportsChannel(name) {
+  if (!name) return "";
+  return (
+    name
+      .split(" | ")[0]
+      .trim()
+      .replace(/^[A-Z]{2,3}\s*\((.+)\)\s*$/, "$1")
+      .replace(/^(?:[A-Z]{2,3}|VIP)\s*[:|]\s*/, "")
+      .replace(/\s+(?:SD|HD|FHD|UHD|4K|HEVC|H265|50FPS|60FPS)$/i, "")
+      .trim() || name.trim()
+  );
+}
+
+export function matchCard({
+  ev,
+  now,
+  hide,
+  channel,
+  more,
+  choice,
+  reminded,
+  playing,
+  zone,
+  pos,
+  extra = "",
+  focused = false
+}) {
+  const art = matchBackground(ev, choice);
+  const sides = orderedSides(ev);
+  const score =
+    showsScore(ev, hide) && sides.length === 2 && sides.every((side) => side.score != null);
+  const status =
+    ev.state === "LIVE"
+      ? hide
+        ? "LIVE"
+        : ev.status || "LIVE"
+      : ev.state === "POST"
+        ? hide
+          ? "Over"
+          : "Final"
+        : ev.hasTime
+          ? formatTime(ev.startMs)
+          : ev.note || "";
+  return `<button type="button" class="sports-match-card ${extra} focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}" data-match-id="${escapeAttribute(ev.id)}" aria-label="${escapeAttribute(ev.title || sides.map((side) => side.team.name).join(" v "))}">
+    <span class="sports-match-art" style="${art.style}">${art.split}</span>
+    ${leagueMark(ev, "sports-match-league")}
+    ${sides.length === 2 ? sides.map((side, i) => teamLogo(side.team, 102, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}</span>`}
+    <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
+    <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(`${playing ? "▶ " : reminded ? "◷ " : ""}${status}`)}</span>
+    <span class="sports-match-channel">${escapeHtml(channel ? `${shortSportsChannel(channel)}${more ? ` +${more}` : ""}` : "")}</span>
+  </button>`;
+}
+
+// Only these strings depend on the ticking score. Keep the focused button and artwork alive.
+export function patchMatchCard(node, html) {
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  for (const selector of [
+    ".sports-match-result",
+    ".sports-match-status",
+    ".sports-match-channel"
+  ]) {
+    const old = node.querySelector(selector),
+      value = next.querySelector(selector);
+    if (old && value) {
+      if (old.className !== value.className) old.className = value.className;
+      if (old.textContent !== value.textContent) old.textContent = value.textContent;
+    }
+  }
+}
+
+// MuiMySports.SpotlightTable, also used underneath the hub's score band.
+export function spotlightTable(host, ev) {
+  const league = leagueOf(ev.leagueId);
+  if (!league || host.settings().hideScores || !hasStandingsFeed(league)) return "";
+  const entry = tableSnapshot(league);
+  if (!entry.until && !spotlightRequests.has(league.id)) {
+    spotlightRequests.add(league.id);
+    void loadStandings(league).then(({ table }) => {
+      spotlightRequests.delete(league.id);
+      if (table && !host.isLeaving()) host.refreshPanel();
+    });
+  }
+  const table = entry.table;
+  if (!table?.groups.length) return "";
+  const teams = orderedSides(ev).map((side) => side.team);
+  const isGame = (row) =>
+    teams.some(
+      (t) =>
+        String(t.id) === String(row.id) ||
+        [row.name, row.shortName].some(
+          (name) => name && name.toLowerCase() === String(t.name).toLowerCase()
+        )
+    );
+  const group = table.groups.find((g) => g.rows.some(isGame)) || table.groups[0];
+  const at = group.rows.findIndex(isGame);
+  const start = clamp(at - 1, 0, Math.max(0, group.rows.length - 5));
+  const key = table.columns?.[table.columns.length - 1]?.key;
+  return `<section class="sports-spot-table mui-card"><div class="sports-spot-table-title">${escapeHtml(table.groups.length > 1 ? group.name : league.name)} table</div>${group.rows
+    .slice(start, start + 5)
+    .map(
+      (row) =>
+        `<div class="sports-spot-table-row${isGame(row) ? " is-game" : ""}"><span>${escapeHtml(row.pos)}</span><span class="mui-ellipsis">${escapeHtml(row.shortName || row.name)}</span><strong>${escapeHtml(row.values?.[key] || "")}</strong></div>`
+    )
+    .join("")}</section>`;
+}
+const spotlightRequests = new Set();

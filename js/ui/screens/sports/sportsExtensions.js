@@ -24,6 +24,16 @@
 //   host.notice(text)          a short message at the bottom of the screen
 //   host.gameEvent()           the game on the game page (or null)
 //   host.isLeaving()           true once the screen is going away
+//   host.playing()             { channel, eventId } in the video window, or null
+//   host.pageId()              id of the registered page on screen, or ""
+//   host.toMenu()              move focus to the root menu (returns true)
+//   host.openLeague(id)        open the hub filtered to that league
+//   host.refreshPanel()       refresh score/spotlight content without moving focus
+//   host.videoSlot()           HTML for the optional .sports-video-slot, or ""
+//   host.returningVideo()     true while restoring the window from full screen
+//   host.videoAvailable()     video enabled and the current page has a slot
+//   host.playHere(channel)     play in that slot; true if handled (same channel: full screen)
+// A page can supply its own .sports-video-slot. The player stops if the next page lacks one.
 // Drawing helpers (team bands, logos, times…) are in sportsParts.js.
 //
 // Focus: anything focusable is `class="focusable"` with `data-zone` set to
@@ -41,6 +51,8 @@
 //     focus(host, state, root)           after a redraw while the page has focus:
 //                                        host.mark() the element you're on
 //     onKey(host, code, state, event) -> bool    Up from your top row: return host.toTopBar()
+//     refresh(host, state, root) -> bool   optional: patch feed changes; false asks for redraw
+//     onKeyUp(host, code, state, event) -> bool optional: distinguish held keys
 //     onBack(host, state) -> bool        optional: Back inside the page (else the top bar)
 //     onClick(host, el, state)           optional: pointer on one of your focusables }
 //
@@ -48,8 +60,9 @@
 //   { id, order, buttons(host) -> [{ key, label, icon?: "<svg path d>", emoji?,
 //     selected?, press() }] }
 //
-// "gameTabs": game page tabs after Overview (highlighting a tab shows it).
-//   A def with id "overview" replaces the built-in Overview panel.
+// "gameTabs": game sheet tabs (highlighting a tab shows it).
+//   IDs overview, form, table, info, players and chance follow the Android tab order.
+//   ID highlights is Replays on a finished game and occupies the first tab.
 //   { id, order, label(ev, host) -> text, available(ev, host) -> bool,
 //     render(ev, host, state) -> html,
 //     focusable(ev, host, state) -> bool   optional: Down from the tab enters the body
@@ -70,7 +83,7 @@
 //     headButtons(ev, host) -> [{ key, label, disabled?, selected?, press() }]
 //     recheck(ev, host)                       optional: Recheck was pressed }
 //
-// "gameColumns": what takes YOUR CHANNELS' place on the game page (Android:
+// "gameColumns": legacy contents for the primary tab in the game sheet (Android:
 //   a finished game shows REPLAYS & HIGHLIGHTS there). The first available wins.
 //   { id, order, zone: "<data-zone of its focusables>",
 //     available(ev, host) -> bool, render(ev, host) -> html,
