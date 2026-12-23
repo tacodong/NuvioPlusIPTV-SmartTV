@@ -26,6 +26,16 @@ export const USE_12_HOUR = (() => {
 })();
 
 export const ICONS = {
+  play: "M8 5v14l11-7z",
+  pause: "M6 5h4v14H6zm8 0h4v14h-4z",
+  next: "m9 18 6-6-6-6-1.4 1.4 4.6 4.6-4.6 4.6z",
+  previous: "m15 18 1.4-1.4-4.6-4.6 4.6-4.6L15 6l-6 6z",
+  check: "m9 16.2-4.2-4.2L3.4 13.4 9 19l12-12-1.4-1.4z",
+  all: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z",
+  dot: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+  star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1z",
+  edit: "m3 17 12-12 4 4L7 21H3zm13-13 2-2 4 4-2 2z",
+  bell: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM4 18v-2l2-2V9a6 6 0 0 1 5-6V2h2v1a6 6 0 0 1 5 6v5l2 2v2z",
   event:
     "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
   eye: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
@@ -213,7 +223,7 @@ export function showsScore(ev, hideScores) {
 
 // The badge for a game's state: LIVE, FINAL, postponed or its start time.
 export function stateBadge(ev) {
-  if (ev.state === "LIVE") return `<span class="sports-badge is-live">● LIVE</span>`;
+  if (ev.state === "LIVE") return `<span class="sports-badge is-live">${icon("dot")}LIVE</span>`;
   if (ev.state === "POST") return `<span class="sports-badge is-final">FINAL</span>`;
   if (ev.state === "OFF")
     return `<span class="sports-badge is-off">${escapeHtml((ev.status || "Postponed").toUpperCase())}</span>`;
@@ -405,7 +415,7 @@ export function matchCard({
     ${leagueMark(ev, "sports-match-league")}
     ${sides.length === 2 ? sides.map((side, i) => teamLogo(side.team, 102, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}</span>`}
     <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
-    <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(`${playing ? "▶ " : reminded ? "◷ " : ""}${status}`)}</span>
+    <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${playing ? icon("play") : reminded ? icon("bell") : ""}<span>${escapeHtml(status)}</span></span>
     <span class="sports-match-channel">${escapeHtml(channel ? `${shortSportsChannel(channel)}${more ? ` +${more}` : ""}` : "")}</span>
   </button>`;
 }
@@ -423,7 +433,7 @@ export function patchMatchCard(node, html) {
       value = next.querySelector(selector);
     if (old && value) {
       if (old.className !== value.className) old.className = value.className;
-      if (old.textContent !== value.textContent) old.textContent = value.textContent;
+      if (old.innerHTML !== value.innerHTML) old.innerHTML = value.innerHTML;
     }
   }
 }

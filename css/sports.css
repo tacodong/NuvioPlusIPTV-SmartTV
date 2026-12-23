@@ -2561,3 +2561,12 @@
   background: #fff;
   color: #111;
 }
+.sports-match-status .sports-icon,
+.sports-badge .sports-icon,
+.sports-chip-badge .sports-icon,
+.sports-leagues-edit .sports-icon,
+.sports-ufc-watch .sports-icon {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}

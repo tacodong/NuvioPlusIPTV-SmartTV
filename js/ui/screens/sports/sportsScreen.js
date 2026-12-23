@@ -424,14 +424,14 @@ export const SportsScreen = {
   videoSlotInner() {
     const state = video.state;
     if (video.current() && (state === "playing" || state === "paused"))
-      return state === "paused" ? `<div class="sports-video-paused">❚❚</div>` : "";
+      return state === "paused" ? `<div class="sports-video-paused">${icon("pause")}</div>` : "";
     if (video.current() && state === "starting")
       return `<div class="sports-video-idle"><div class="sports-video-idle-title">Starting ${escapeHtml(video.current().name || "")}…</div></div>`;
     if (state === "error")
       return `<div class="sports-video-idle"><div class="sports-video-idle-title">Couldn't play this channel</div><div class="sports-video-idle-note">Try another of the game's channels.</div></div>`;
     return `
       <div class="sports-video-idle">
-        <div class="sports-video-idle-icon">▶</div>
+        <div class="sports-video-idle-icon">${icon("play")}</div>
         <div class="sports-video-idle-title">Pick a game to watch here</div>
         <div class="sports-video-idle-note">Hold OK on a game, or open it and pick a channel</div>
       </div>`;
@@ -490,7 +490,7 @@ export const SportsScreen = {
       .join("");
     let state;
     if (ev.state === "LIVE")
-      state = `<div class="sports-mini-state is-live">● ${escapeHtml(hide ? "LIVE" : ev.status || "LIVE")}</div>`;
+      state = `<div class="sports-mini-state is-live">${icon("dot")}${escapeHtml(hide ? "LIVE" : ev.status || "LIVE")}</div>`;
     else if (ev.state === "POST")
       state = `<div class="sports-mini-state">${escapeHtml(hide ? "Over" : "Final")}</div>`;
     else
@@ -1053,7 +1053,7 @@ export const SportsScreen = {
     const chips = this.sportChoices.map((sport, index) => {
       const info = sport ? SPORTS[sport] : null;
       const selected = (sport || null) === (this.page.sport || null);
-      return `<button type="button" class="sports-pill sports-chip focusable${selected ? " is-selected" : ""}" data-zone="sports" data-pos="${index}"><span class="sports-chip-icon">${info ? info.icon : "▦"}</span><span class="sports-pill-label">${escapeHtml(info ? info.label : "All")}</span></button>`;
+      return `<button type="button" class="sports-pill sports-chip focusable${selected ? " is-selected" : ""}" data-zone="sports" data-pos="${index}"><span class="sports-chip-icon">${info ? info.icon : icon("all")}</span><span class="sports-pill-label">${escapeHtml(info ? info.label : "All")}</span></button>`;
     });
     return `<div class="sports-row sports-chips" data-row="sports"><div class="sports-row-inner">${chips.join("")}</div></div>`;
   },
@@ -1063,7 +1063,7 @@ export const SportsScreen = {
     const chips = this.leagueChoices.map((id, index) => {
       const label = id ? leagueOf(id)?.name || id : "All leagues";
       const selected = (id || null) === (this.page.league || null);
-      return `<button type="button" class="sports-pill sports-chip sports-league-chip focusable${selected ? " is-selected" : ""}" data-zone="leagues" data-pos="${index}">${id ? leagueMark({ leagueId: id }, "sports-league-disc") : `<span class="sports-league-disc">›</span>`}<span class="sports-pill-label">${escapeHtml(label)}</span></button>`;
+      return `<button type="button" class="sports-pill sports-chip sports-league-chip focusable${selected ? " is-selected" : ""}" data-zone="leagues" data-pos="${index}">${id ? leagueMark({ leagueId: id }, "sports-league-disc") : `<span class="sports-league-disc">${icon("next")}</span>`}<span class="sports-pill-label">${escapeHtml(label)}</span></button>`;
     });
     return `<div class="sports-row sports-chips sports-league-circles" data-row="leagues"><div class="sports-row-inner">${chips.join("")}</div></div>`;
   },
@@ -1072,7 +1072,7 @@ export const SportsScreen = {
     const shown = orderedLeagues(this.settings).filter((league) =>
       isShown(league, this.settings)
     ).length;
-    const edit = `<button type="button" class="sports-leagues-bar focusable" data-zone="list" data-pos="0"><span class="sports-leagues-count">Showing ${shown} leagues</span><span class="sports-leagues-edit">Edit League List ›</span></button>`;
+    const edit = `<button type="button" class="sports-leagues-bar focusable" data-zone="list" data-pos="0"><span class="sports-leagues-count">Showing ${shown} leagues</span><span class="sports-leagues-edit">Edit League List ${icon("next")}</span></button>`;
     if (!this.games.length) {
       const loading = SportsRepository.isLoading() && !SportsRepository.dayLoaded(this.day);
       const text = loading
@@ -1138,7 +1138,7 @@ export const SportsScreen = {
   renderGameCard(ev, index) {
     const matches = this.matches.get(ev.id) || [];
     if (ev.id === this.ufcData?.next?.id)
-      return `<button type="button" class="sports-ufc-hero focusable" data-zone="list" data-pos="${index}"><span class="sports-ufc-mark">UFC</span><span><span class="sports-ufc-kicker">NEXT EVENT · ${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><strong>${escapeHtml(ev.title)}</strong><span>${escapeHtml([ev.subtitle, ev.note].filter(Boolean).join(" · "))}</span><span class="sports-ufc-watch">▶ Watch</span></span></button>`;
+      return `<button type="button" class="sports-ufc-hero focusable" data-zone="list" data-pos="${index}"><span class="sports-ufc-mark">UFC</span><span><span class="sports-ufc-kicker">NEXT EVENT · ${escapeHtml(fullDate(ev.startMs))}${ufcHasRealTime(ev) ? ` ${escapeHtml(formatTime(ev.startMs))}` : ""}</span><strong>${escapeHtml(ev.title)}</strong><span>${escapeHtml([ev.subtitle, ev.note].filter(Boolean).join(" · "))}</span><span class="sports-ufc-watch">${icon("play")} Watch</span></span></button>`;
     return matchCard({
       ev,
       hide: Boolean(this.settings.hideScores),
@@ -1231,7 +1231,7 @@ export const SportsScreen = {
       const focused = this.zone === "dialog" && index === this.dialogIndex;
       return `${heading}
         <div class="sports-dialog-row focusable${focused ? " focused" : ""}${on ? " is-on" : ""}" data-zone="dialog" data-pos="${index}">
-          <span class="sports-dialog-check">${on ? "✓" : ""}</span>
+          <span class="sports-dialog-check">${on ? icon("check") : ""}</span>
           <span class="sports-dialog-name">${escapeHtml(league.name)}</span>
         </div>`;
     });
@@ -1333,7 +1333,7 @@ export const SportsScreen = {
       const league = leagueOf(ev.leagueId);
       let status;
       if (ev.state === "LIVE")
-        status = `<span class="sports-strip-status is-live">● ${escapeHtml(this.settings.hideScores ? "LIVE" : ev.status || "LIVE")}</span>`;
+        status = `<span class="sports-strip-status is-live">${icon("dot")}${escapeHtml(this.settings.hideScores ? "LIVE" : ev.status || "LIVE")}</span>`;
       else if (ev.state === "POST") status = `<span class="sports-strip-status">Final</span>`;
       else
         status = `<span class="sports-strip-status">${escapeHtml(ev.hasTime ? formatTime(ev.startMs) : "")}</span>`;
@@ -1687,7 +1687,7 @@ export const SportsScreen = {
           : "";
       const focused = this.zone === "channels" && index === this.channelIndex;
       if (video.current()?.id === m.channel.id)
-        badge = `<span class="sports-chip-badge is-playing">▶ PLAYING</span>`;
+        badge = `<span class="sports-chip-badge is-playing">${icon("play")}PLAYING</span>`;
       return `
         <div class="sports-channel-card focusable${info.dim ? " is-dim" : ""}${focused ? " focused" : ""}" data-zone="channels" data-pos="${index}">
           <span class="sports-channel-tile">${channelLogo(m.channel)}</span>

@@ -1525,13 +1525,22 @@
   position: relative;
   height: 256px;
 }
-.mysports-row.has-earlier::after {
-  content: "‹";
+.mysports-earlier {
+  display: none;
   position: absolute;
-  top: 102px;
+  top: 114px;
   left: 0;
   color: #bcbcbc;
-  font-size: 40px;
+}
+.mysports-row.has-earlier .mysports-earlier {
+  display: inline-block;
+}
+.mysports-earlier .sports-icon,
+.mysports-last-result .sports-icon,
+.mysports-hero-arrows .sports-icon {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
 }
 .mysports-row-viewport {
   padding-left: 20px;
