@@ -11,7 +11,7 @@
 
 .search-results-row .livetv-search-card .livetv-search-tile {
   height: 202px;
-  background: #15171c;
+  background: var(--mui-card, #242424);
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
@@ -83,4 +83,27 @@ body:not(.performance-constrained)
 
 .livetv-search-card .search-result-name {
   display: block;
+}
+
+.livetv-search-prompt.livetv-popup {
+  width: 606px;
+  padding: 34px;
+  border-radius: 24px;
+}
+.livetv-search-prompt.livetv-popup h2 {
+  font-size: 30px;
+  font-weight: 400;
+  margin: 0 0 22px;
+}
+.livetv-search-prompt.livetv-popup input {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid var(--mui-line, #2e2e2e);
+  border-radius: 0;
+}
+.livetv-search-prompt.livetv-popup button {
+  width: auto;
+  min-width: 114px;
+  font-size: 21px;
+  border-radius: 32px;
 }
