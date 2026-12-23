@@ -8,8 +8,8 @@ import { suspendIdleArtworkWorkers, suspendIdleHomeArtworkWorkers } from "../../
 import * as internals from "./playerScreenContext.js";
 import { initializePlayerMountState } from "./playerMountStateInitialization.js";
 // Live TV (fork)
-// Live TV (fork)
 import { attachLivePlayerOverlay } from "../livetv/player/livePlayerOverlay.js";
+// Live TV (fork)
 import { attachSportsOverlay } from "../sports/overlay/sportsPlayerOverlay.js";
 // Live TV (fork)
 import { attachSleepTimerScreen } from "./playerSleepTimer.js";

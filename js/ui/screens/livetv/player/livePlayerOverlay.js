@@ -1,5 +1,6 @@
 import { PlayerController } from "../../../../core/player/playerController.js";
 import { LocalStore } from "../../../../core/storage/localStore.js";
+import { catchUpAction } from "../../../../livetv/data/catchUpAction.js";
 import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
 import { ALL_CHANNELS_GROUP, LiveTvRepository } from "../../../../livetv/data/liveTvRepository.js";
 import { LiveTvSources } from "../../../../livetv/data/liveTvSources.js";
@@ -9,6 +10,9 @@ import {
   matchingFeeds,
   nextFeedAfterFailure
 } from "../../../../livetv/player/stationBackups.js";
+import * as sportsWatch from "../../../../livetv/sports/sportsWatch.js";
+import { LiveTvChannelPrefs } from "../../../../livetv/data/liveTvChannelPrefs.js";
+import { livePlayerIcon as icon } from "./livePlayerIcons.js";
 import { Platform } from "../../../../platform/index.js";
 import { Router } from "../../../navigation/routerState.js";
 import { escapeHtml as esc } from "../../home/homeUtils.js";
@@ -21,7 +25,7 @@ import {
 const BAR_MS = 4500;
 const ROWS = 10;
 const RECENT_LIMIT = 30;
-const FAVORITES = "nuvio_live_player_favorites";
+const REMINDER_ARM_MS = 700;
 const REMINDERS = "nuvio_live_player_reminders";
 let recent = [];
 let registered = false;
@@ -112,7 +116,7 @@ class LivePlayerOverlay {
     this.tab = "channels";
     this.root = document.createElement("div");
     this.root.className = "live-player";
-    this.root.innerHTML = `<div class="live-player-clock"></div><div class="live-player-bar"><div class="live-player-info"></div><div class="live-player-actions"></div></div><div class="live-player-sheet-host"></div><div class="live-player-notice" role="status" hidden></div><div class="live-player-error" hidden><strong>This channel isn’t playing</strong><span>Press Up or Down for another channel</span></div>`;
+    this.root.innerHTML = `<div class="live-player-clock"></div><div class="live-player-bar"><div class="live-player-info"></div><div class="live-player-actions"></div></div><div class="live-player-sheet-host"></div><div class="live-player-notice" role="status" hidden></div><div class="live-player-spinner" role="status" aria-label="Loading channel" hidden></div><div class="live-player-error" hidden><strong>This channel isn’t playing</strong><span>Press Up or Down for another channel</span></div>`;
     this.bar = this.root.querySelector(".live-player-bar");
     this.clock = this.root.querySelector(".live-player-clock");
     this.info = this.root.querySelector(".live-player-info");
@@ -120,6 +124,7 @@ class LivePlayerOverlay {
     this.host = this.root.querySelector(".live-player-sheet-host");
     this.noticeNode = this.root.querySelector(".live-player-notice");
     this.error = this.root.querySelector(".live-player-error");
+    this.spinner = this.root.querySelector(".live-player-spinner");
     this.root.addEventListener("click", (event) => {
       const button = event.target.closest?.("[data-live-action]");
       if (!button || this.sportsOpen()) return;
@@ -147,7 +152,11 @@ class LivePlayerOverlay {
     this.refreshCatalogs();
     this.unsubscribe = LiveTvRepository.onRefresh(() => this.refreshCatalogs());
     this.unsubscribeSources = LiveTvSources.onChange(() => this.refreshCatalogs());
-    this.unsubscribeGuide = LiveTvGuide.subscribe(() => this.update());
+    this.unsubscribePrefs = LiveTvChannelPrefs.subscribe(() => this.update());
+    this.unsubscribeGuide = LiveTvGuide.subscribe(() => {
+      this.update();
+      if (this.sheet === "channels") this.renderSheet({ requestGuide: false });
+    });
     this.timer = setInterval(() => this.update(), 1000);
     this.show();
   }
@@ -267,13 +276,14 @@ class LivePlayerOverlay {
     clearTimeout(this.noticeTimer);
     this.unsubscribe?.();
     this.unsubscribeSources?.();
+    this.unsubscribePrefs?.();
     this.unsubscribeGuide?.();
     this.screen.uiRefs?.root?.classList.remove("live-player-active");
     this.root.remove();
   }
 
-  programme(now) {
-    const list = LiveTvGuide.programmesFor(this.feed.channel) || [];
+  programme(now, channel = this.feed.channel) {
+    const list = LiveTvGuide.programmesFor(channel) || [];
     const current = list.find((p) => p.start <= now && now < p.end);
     const next = list.find((p) => p.start >= (current?.end || now));
     return { current, next };
@@ -281,6 +291,11 @@ class LivePlayerOverlay {
 
   update() {
     const now = Date.now();
+    const eventId = this.screen.params.sportsEventId;
+    if (eventId && !this.rememberedSportsChannel && this.screen.hasPresentedPlaybackFrame) {
+      sportsWatch.rememberWorkingChannel?.(eventId, this.feed.channel.id);
+      this.rememberedSportsChannel = true;
+    }
     const native = this.nativePanel();
     if (this.wasNative && !native) {
       this.wasNative = false;
@@ -293,6 +308,8 @@ class LivePlayerOverlay {
     this.bar.hidden = !this.visible || covered;
     this.clock.hidden = this.bar.hidden || Boolean(this.sheet);
     this.error.hidden = covered || !this.screen.isStartupErrorVisible?.();
+    this.spinner.hidden =
+      !this.error.hidden || !(this.screen.loadingVisible || this.screen.bufferingActive);
     if (!covered && !this.sheet && !this.switching) this.checkReminders(now);
     if (this.bar.hidden) return;
     const { current, next } = this.programme(now);
@@ -317,7 +334,7 @@ class LivePlayerOverlay {
               : height > 0
                 ? "SD"
                 : feedQuality(channel.name);
-    const info = `<div class="live-player-logo">${image(channel.logo) || "▣"}</div><div class="live-player-programme"><div class="live-player-station">${esc([this.number(channel), channel.name].filter(Boolean).join("  "))}</div><strong class="mui-ellipsis">${esc(current?.title || "No programme information")}</strong><div class="live-player-timing"${current ? "" : " hidden"}><span>${start ? esc(time(start)) : ""}</span><div class="mui-progress"><span></span></div><span>${end ? esc(time(end)) : ""}</span></div>${next ? `<div class="live-player-next mui-ellipsis">Next · ${esc(time(next.start))} · ${esc(next.title)}</div>` : ""}</div>`;
+    const info = `<div class="live-player-logo">${image(channel.logo) || icon("tv")}</div><div class="live-player-programme"><div class="live-player-station">${esc([this.number(channel), channel.name].filter(Boolean).join("  "))}</div><strong class="mui-ellipsis">${esc(current?.title || "No programme information")}</strong><div class="live-player-timing"${current ? "" : " hidden"}><span>${start ? esc(time(start)) : ""}</span><div class="mui-progress"><span></span></div><span>${end ? esc(time(end)) : ""}</span></div>${next ? `<div class="live-player-next mui-ellipsis">Next · ${esc(time(next.start))} · ${esc(next.title)}</div>` : ""}</div>`;
     if (info !== this.infoMarkup) {
       this.info.innerHTML = info;
       this.infoMarkup = info;
@@ -336,29 +353,26 @@ class LivePlayerOverlay {
   }
 
   renderActions(quality, next) {
-    const favorites = LocalStore.get(FAVORITES, []);
-    const favorite = favorites.includes(this.key);
+    const { source, channel } = this.feed;
+    const favorite = LiveTvChannelPrefs.isFavorite(source.id, channel);
     const old = this.actions?.[this.buttonIndex]?.id;
     const action = (id, glyph, label, run, text = false) => ({ id, glyph, label, run, text });
     this.actions = [
-      action("back", "‹", "Back", () => this.leave()),
-      action("channels", "▣", "Channels", () => this.open("channels"), true),
+      action("back", "back", "Back", () => this.leave()),
+      action("channels", "tv", "Channels", () => this.open("channels"), true),
       action(
         "favorite",
-        favorite ? "★" : "☆",
+        favorite ? "star" : "starBorder",
         "Favorite",
         () => {
-          LocalStore.set(
-            FAVORITES,
-            favorite ? favorites.filter((key) => key !== this.key) : favorites.concat(this.key)
-          );
+          LiveTvChannelPrefs.setFavorite(source.id, channel, !favorite);
           this.show();
         },
         true
       ),
       action(
         "audio",
-        "♫",
+        "headphones",
         "Languages",
         () => {
           if ((this.screen.getAudioEntries?.()?.length || 0) > 1)
@@ -369,7 +383,7 @@ class LivePlayerOverlay {
       ),
       action(
         "guide",
-        "▤",
+        "layers",
         "Guide",
         () => {
           if (this.screen.params.returnRoute === "liveTv") this.leave();
@@ -377,26 +391,31 @@ class LivePlayerOverlay {
         },
         true
       ),
-      action("rewind", "↶", "Back 30 seconds", () => this.seek(-30)),
-      action("pause", this.screen.paused ? "▶" : "Ⅱ", this.screen.paused ? "Play" : "Pause", () => {
-        this.screen.togglePause?.({ focusControls: false });
-        this.show();
-      }),
-      action("forward", "↷", "Forward 30 seconds", () => this.seek(30))
+      action("rewind", "rewind", "Back 30 seconds", () => this.seek(-30)),
+      action(
+        "pause",
+        this.screen.paused ? "play" : "pause",
+        this.screen.paused ? "Play" : "Pause",
+        () => {
+          this.screen.togglePause?.({ focusControls: false });
+          this.show();
+        }
+      ),
+      action("forward", "forward", "Forward 30 seconds", () => this.seek(30))
     ];
     if (this.backups.length)
-      this.actions.push(action("backups", "⇄", "Backup feeds", () => this.open("backups")));
-    this.actions.push(action("remind", "♧", "Remind me", () => this.toggleReminder(next)));
+      this.actions.push(action("backups", "swap", "Backup feeds", () => this.open("backups")));
+    this.actions.push(action("remind", "bell", "Remind me", () => this.toggleReminder(next)));
     if (this.screen.sportsOverlay?.gameHere)
       this.actions.push(
-        action("sports", "◉", "Sports", () => {
+        action("sports", "sports", "Sports", () => {
           this.screen.sportsOverlay?.openPanel();
           this.update();
         })
       );
     this.actions.push(
-      action("recent", "◷", "Recent channels", () => this.open("recent")),
-      action("more", "⋯", "More", () => this.open("more"))
+      action("recent", "history", "Recent channels", () => this.open("recent")),
+      action("more", "more", "More", () => this.open("more"))
     );
     if (old) this.buttonIndex = this.actions.findIndex(({ id }) => id === old);
     const structure =
@@ -406,7 +425,7 @@ class LivePlayerOverlay {
       this.actionRail.innerHTML = this.actions
         .map(
           ({ id, glyph, label, text }, i) =>
-            `${id === "guide" ? badge(quality) : ""}<button type="button" tabindex="-1" class="mui-focusable ${text ? "mui-pill" : "mui-round"} live-player-action live-player-${id}" data-live-action="bar" data-live-index="${i}" aria-label="${esc(label)}"><span aria-hidden="true">${glyph}</span><span class="live-player-action-label">${esc(label)}</span></button>`
+            `${id === "guide" ? badge(quality) : ""}<button type="button" tabindex="-1" class="mui-focusable ${text ? "mui-pill" : "mui-round"} live-player-action live-player-${id}" data-live-action="bar" data-live-index="${i}" aria-label="${esc(label)}">${icon(glyph)}<span class="live-player-action-label">${esc(label)}</span></button>`
         )
         .join("");
     }
@@ -440,6 +459,7 @@ class LivePlayerOverlay {
 
   open(sheet) {
     this.sheet = sheet;
+    if (sheet === "reminder-popup") this.reminderArmedAt = performance.now() + REMINDER_ARM_MS;
     this.cursor = 0;
     this.tab = "channels";
     this.panelMarkup = null;
@@ -492,7 +512,7 @@ class LivePlayerOverlay {
   }
 
   buildSheet() {
-    this.host.innerHTML = `<div class="live-player-sheet mui-card" data-sheet="${this.sheet}"><header><div><strong></strong><small></small></div><button type="button" tabindex="-1" data-live-action="close" aria-label="Close">×</button></header><div class="live-player-columns"><div class="live-player-groups"></div><div class="live-player-rows"></div></div></div>`;
+    this.host.innerHTML = `<div class="live-player-sheet mui-card" data-sheet="${this.sheet}"><header><div><strong></strong><small></small></div><button type="button" tabindex="-1" data-live-action="close" aria-label="Close">${icon("close")}</button></header><div class="live-player-columns"><div class="live-player-groups"></div><div class="live-player-rows"></div></div></div>`;
     this.heading = this.host.querySelector("header strong");
     this.subtitle = this.host.querySelector("header small");
     this.groupColumn = this.host.querySelector(".live-player-groups");
@@ -503,7 +523,9 @@ class LivePlayerOverlay {
     return {
       label:
         `${channel.number || (this.groupId === ALL_CHANNELS_GROUP ? index + 1 : "")}  ${channel.name}`.trim(),
+      hint: this.programme(Date.now(), channel).current?.title || "No program information",
       logo: channel.logo,
+      glyph: "tv",
       selected: channel.id === this.feed.channel.id,
       run: () => {
         if (!this.tune({ source: this.feed.source, channel })) this.close();
@@ -511,8 +533,8 @@ class LivePlayerOverlay {
     };
   }
 
-  renderSheet() {
-    const row = (label, run, hint = "", icon = "") => ({ label, run, hint, icon });
+  renderSheet({ requestGuide = true } = {}) {
+    const row = (label, run, hint = "", glyph = "") => ({ label, run, hint, glyph });
     let title = "Channels";
     let sub = this.feed.channel.name;
     if (this.sheet === "channels") {
@@ -565,8 +587,8 @@ class LivePlayerOverlay {
     } else if (this.sheet === "more") {
       title = "More";
       this.rows = [
-        row("Languages", () => this.openNative("openAudioDialog"), "", "♫"),
-        row("Subtitles", () => this.openNative("openSubtitleDialog"), "", "▣")
+        row("Languages", () => this.openNative("openAudioDialog"), "", "headphones"),
+        row("Subtitles", () => this.openNative("openSubtitleDialog"), "", "subtitles")
       ];
       if ((this.screen.aspectModes?.length || 0) > 1)
         this.rows.push(
@@ -577,7 +599,7 @@ class LivePlayerOverlay {
               this.renderSheet();
             },
             this.screen.aspectModes[this.screen.aspectModeIndex]?.label,
-            "▭"
+            "aspect"
           )
         );
       this.rows.push(
@@ -585,18 +607,17 @@ class LivePlayerOverlay {
           "Sleep timer",
           () => this.open("sleep"),
           getSleepTimerMinutes() == null ? "Off" : sleepTimerChoiceLabel(getSleepTimerMinutes()),
-          "◷"
+          "sleep"
         ),
-        row("Stream info", () => this.openNative("showStreamInfo"), "", "ⓘ"),
-        row("Reminders", () => this.open("reminders"), "", "♧")
+        row("Stream info", () => this.openNative("showStreamInfo"), "", "info"),
+        row("Reminders", () => this.open("reminders"), "", "bell")
       );
-      // The catch-up data owner can expose an action only when the current programme is playable.
-      const catchUp = this.screen.getLiveTvCatchUpAction?.(
+      const catchUp = catchUpAction(
         this.feed.source,
         this.feed.channel,
         this.programme(Date.now()).current
       );
-      if (catchUp) this.rows.push(row(catchUp.label, catchUp.run, "", "↶"));
+      if (catchUp) this.rows.push(row(catchUp.label, catchUp.run, "", "rewind"));
     } else if (this.sheet === "sleep") {
       title = "Sleep timer";
       this.rows = [null, 15, 30, 45, 60, 90, 120].map((minutes) => ({
@@ -649,14 +670,15 @@ class LivePlayerOverlay {
     const length = this.rows.length;
     this.cursor = clamp(this.cursor, 0, Math.max(0, length - 1));
     const start = clamp(this.cursor - 4, 0, Math.max(0, length - ROWS));
+    const visible = this.rows.slice(start, start + ROWS);
+    if (requestGuide && this.sheet === "channels") LiveTvGuide.request(visible);
     const markup =
-      this.rows
-        .slice(start, start + ROWS)
+      visible
         .map((entry, i) => {
           const index = start + i;
-          const { label, hint, icon, logo, tag, selected } =
+          const { label, hint, glyph, logo, tag, selected } =
             this.sheet === "channels" ? this.channelRow(entry, index) : entry;
-          return `<button type="button" tabindex="-1" class="mui-focusable${selected ? " selected" : ""}" data-live-action="row" data-live-index="${index}">${image(logo) || (icon ? `<i aria-hidden="true">${icon}</i>` : "")}<span class="live-player-row-text"><strong class="mui-ellipsis">${esc(label)}</strong>${hint ? `<small class="mui-ellipsis">${esc(hint)}</small>` : ""}</span>${badge(tag)}${selected ? "<span>▶</span>" : ""}</button>`;
+          return `<button type="button" tabindex="-1" class="mui-focusable${selected ? " selected" : ""}" data-live-action="row" data-live-index="${index}">${image(logo) || (glyph ? `<span class="live-player-row-icon">${icon(glyph)}</span>` : "")}<span class="live-player-row-text"><strong class="mui-ellipsis">${esc(label)}</strong>${hint ? `<small class="mui-ellipsis">${esc(hint)}</small>` : ""}</span>${badge(tag)}${selected ? icon("play") : ""}</button>`;
         })
         .join("") || '<p class="live-player-empty">Nothing to show</p>';
     if (markup !== this.panelMarkup) {
@@ -798,8 +820,15 @@ class LivePlayerOverlay {
       this.digitTimer = setTimeout(() => this.commitDigits(), 1200);
     } else if (last) {
       if (!event.repeat) this.tune(this.findFeed(recent.find((key) => key !== this.key)));
-    } else if (channelUp || channelDown) this.zap(channelUp ? -1 : 1);
-    else if (ok && this.digits) this.commitDigits();
+    } else if (channelUp || channelDown) {
+      const direction = channelUp ? -1 : 1; // MuiPlayer: same order as Up / Down.
+      if (!this.sheet) this.zap(direction);
+      else if (this.sheet === "channels") {
+        this.cursor = pick(this.rows, this.cursor, direction * 8);
+        this.tab = "channels";
+        this.renderSheet();
+      }
+    } else if (ok && this.digits) this.commitDigits();
     else if (this.sheet) {
       if (this.sheet === "channels" && (code === 37 || code === 39))
         this.tab = code === 37 ? "groups" : "channels";
@@ -821,8 +850,9 @@ class LivePlayerOverlay {
           : pick(this.actions, this.buttonIndex, code === 37 ? -1 : 1);
       this.show();
     } else if (ok && !event.repeat) {
-      if (this.visible && this.buttonIndex >= 0) this.actions[this.buttonIndex]?.run();
-      else this.leave();
+      if (!this.visible) this.leave();
+      else if (this.buttonIndex >= 0) this.actions[this.buttonIndex]?.run();
+      else this.hide();
     } else if (media && !event.repeat) {
       this.screen.applyMediaAction?.(media, event);
       this.show();
@@ -831,6 +861,7 @@ class LivePlayerOverlay {
   }
 
   activateRow(i) {
+    if (this.sheet === "reminder-popup" && performance.now() < this.reminderArmedAt) return;
     const entry = this.rows[i];
     if (!entry) return;
     if (this.sheet === "channels") this.channelRow(entry, i).run();
