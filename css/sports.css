@@ -163,7 +163,7 @@
   border-radius: 34px;
   background: var(--mui-card, #242424);
   font-weight: 400;
-  font-size: 24px;
+  font-size: 26px;
   box-shadow: none;
 }
 .sports-top .sports-top-item.is-fixed {
@@ -189,8 +189,8 @@
     0 0 0 6px rgb(var(--focus-color-rgb-legacy));
 }
 .sports-top .sports-icon {
-  width: 26px;
-  height: 26px;
+  width: 27px;
+  height: 27px;
   margin: 0;
   color: inherit;
 }
@@ -2189,6 +2189,7 @@
   padding: 0 24px;
   background: var(--mui-card, #242424);
   color: #fff;
+  font-size: 26px;
   font-weight: 400;
 }
 .sports-hub-days .sports-day.is-selected {
@@ -2809,6 +2810,7 @@
   border-radius: 28px;
   background: rgba(0, 0, 0, 0.65);
   font-size: 19px;
+  white-space: nowrap;
 }
 .sports-actions .sports-pill-label .sports-icon {
   width: 23px;

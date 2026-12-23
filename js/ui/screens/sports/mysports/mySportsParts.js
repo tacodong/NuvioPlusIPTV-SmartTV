@@ -98,7 +98,7 @@ export function openGame(host, ev) {
   if (!host || !ev) return;
   const known = () => host.events().find((e) => e.id === ev.id);
   if (known()) {
-    host.openGame(known());
+    host.selectGame(known());
     return;
   }
   const offset = Math.round((dayStart(0, ev.startMs) - dayStart(0)) / 86400000);
@@ -110,7 +110,7 @@ export function openGame(host, ev) {
   void SportsRepository.loadDays([offset]).then(() => {
     if (host.isLeaving()) return;
     const found = known();
-    if (found) host.openGame(found);
+    if (found) host.selectGame(found);
     else host.notice("Its league isn't on All Events. Turn it on in Edit League List to open it.");
   });
 }

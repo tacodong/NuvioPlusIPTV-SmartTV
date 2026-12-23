@@ -54,6 +54,8 @@ import {
   minuteScale,
   MINUTE
 } from "./liveTvBrowseLayout.js";
+import { LiveTvRecents } from "../../../livetv/data/liveTvRecents.js";
+import { PLAYER_FAVORITES, PLAYER_RECENTS } from "../../../livetv/player/livePlayerPresentation.js";
 import { LiveTvChannelPrefs } from "../../../livetv/data/liveTvChannelPrefs.js";
 import { playlistSignature } from "../../../livetv/data/liveTvChannelCache.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
@@ -171,6 +173,8 @@ const memory = {
   panelIndex: -1,
   zone: "",
   playedId: "",
+  // Full screen was opened from here; see followPlayer.
+  watching: false,
   // The channel in the preview window, to bring back after full screen.
   preview: null
 };
@@ -365,6 +369,7 @@ export const LiveTvScreen = {
         this.categories.findIndex((group) => group.id === FAVORITES)
       );
     this.refreshGroupChannels();
+    this.followPlayer();
     this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
     this.keepRowInView();
 
@@ -468,6 +473,7 @@ export const LiveTvScreen = {
         this.groupIndex = 1;
       this.panelIndex = this.selectedTile();
       this.refreshGroupChannels();
+      this.followPlayer();
       this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
       this.keepRowInView();
       LiveTvGuide.attach(source, data, { force });
@@ -598,7 +604,7 @@ export const LiveTvScreen = {
   },
 
   recentChannels() {
-    const ids = LiveTvChannelPrefs.get(this.source?.id, "layout", "recents").ids || [];
+    const ids = LiveTvRecents.ids(this.source?.id);
     if (!ids.length) return [];
     const matches = new Map();
     const wanted = new Set(ids);
@@ -610,13 +616,21 @@ export const LiveTvScreen = {
   },
 
   noteTuned(channel) {
-    const id = this.source?.id;
-    if (!id) return;
-    const ids = LiveTvChannelPrefs.get(id, "layout", "recents").ids || [];
-    if (ids[0] !== channel.id)
-      LiveTvChannelPrefs.update(id, "layout", "recents", {
-        ids: [channel.id, ...ids.filter((key) => key !== channel.id)].slice(0, 50)
-      });
+    LiveTvRecents.note(this.source?.id, channel.id);
+  },
+
+  // Back from full screen, perhaps on another channel: highlight that one, and
+  // it's the one the preview goes on with.
+  followPlayer() {
+    if (!memory.watching || !this.data) return;
+    memory.watching = false;
+    const channel = this.recentChannels()[0];
+    if (!channel) return;
+    memory.playedId = channel.id;
+    if (this.previewOn())
+      memory.preview = { sourceId: this.source.id, id: channel.id, name: channel.name };
+    const index = this.groupChannels.findIndex((entry) => entry.id === channel.id);
+    if (index >= 0) this.channelIndex = index;
   },
 
   channelName(channel) {
@@ -1179,7 +1193,11 @@ export const LiveTvScreen = {
       const marks = titleMarks(programme.title);
       const title = escapeHtml(marks.title);
       const archive = programme.end <= now && isCatchupAvailable(channel, programme, now);
-      const tags = width > 145 ? tagsHtml(marks) : "";
+      // Half an hour has room for the title and one tag.
+      const tags =
+        width > 145
+          ? tagsHtml(width > 220 || !marks.live ? marks : { ...marks, isNew: false })
+          : "";
       cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span class="livetv-cell-title">${archive ? `<i class="livetv-archive-mark" aria-label="Catch-up">${ARCHIVE_ICON}</i>` : ""}<span>${title}</span>${tags ? `<i class="livetv-cell-tags">${tags}</i>` : ""}</span>${LiveTvGuideDisplay.get().showTimes && width > 91 ? `<small>${formatTime(programme.start)} – ${formatTime(programme.end)}</small>` : ""}${onNow ? `<i class="livetv-cell-progress" style="width:${Math.max(0, Math.round(xOf(now) - left - CELL_INSET))}px"></i>` : ""}</div>`;
     });
     if (cursor > from && cursor < to) gap(cursor, to);
@@ -1652,14 +1670,18 @@ export const LiveTvScreen = {
         return;
       }
     }
-    memory.preview = this.isPreviewing(channel)
-      ? { sourceId: this.source.id, id: channel.id, name: channel.name }
-      : null;
     video.stop();
     this.noteTuned(channel);
     memory.playedId = channel.id;
+    memory.watching = true;
     this.rememberPosition();
-    Router.navigate("player", params);
+    const group = this.categories[this.groupIndex];
+    const playerGroups = { [FAVORITES]: PLAYER_FAVORITES, [RECENTS]: PLAYER_RECENTS };
+    Router.navigate("player", {
+      ...params,
+      // Your own groups aren't in the player's list: it starts on all channels.
+      livePlayerGroup: group?.custom ? null : playerGroups[group?.id] || group?.id || null
+    });
   },
 
   activateProgramme() {

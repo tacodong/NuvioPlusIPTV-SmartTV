@@ -3,6 +3,9 @@ import { feedQuality } from "./stationBackups.js";
 export const SELECT_HOLD_MS = 550;
 export const BACKUP_TAP_MS = 400;
 export const LIST_MS = 15000;
+// The player's own groups (livePlayerGroup in its params).
+export const PLAYER_FAVORITES = "player:favorites";
+export const PLAYER_RECENTS = "player:recent";
 export const PLAYER_PREFS = "nuvio_live_player_display";
 export const BAR_LAYOUT = [
   ["poster", "Poster"],

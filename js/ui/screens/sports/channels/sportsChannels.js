@@ -42,6 +42,8 @@ import {
   regionView
 } from "../../../../livetv/sports/sportsChannelRegion.js";
 import { channelSort } from "../../../../livetv/sports/sportsChannelSort.js";
+import { AUTOPLAY_CHECK_MS, autoplayChoice } from "../../../../livetv/sports/sportsAutoplay.js";
+import { lastWorkingChannel } from "../../../../livetv/sports/sportsWatch.js";
 import {
   blockChange,
   channelIndex,
@@ -68,6 +70,7 @@ let host = null;
 const manual = new Set(); // games whose checks were asked for (Recheck)
 const otherRegions = new Map(); // game id -> region choice the "+N from other regions" was opened for
 const found = new Map(); // game id -> { matches, until } (Find Channels)
+let autoplay = null; // { id, changed } while Game Autoplay checks a game's channels
 let lastRoute = "";
 let playbackEndedAt = 0;
 
@@ -106,6 +109,7 @@ function noticeRoute() {
 function busy() {
   const route = noticeRoute();
   if (!host || host.isLeaving() || route !== "sports") return true;
+  if (autoplay) return autoplay.id !== queue.event;
   const ev = host.gameEvent();
   return !ev || ev.id !== queue.event;
 }
@@ -165,6 +169,7 @@ const queue = new SportsProbeQueue({
   },
   accountHoldReason: accountHold,
   onChange: () => {
+    if (autoplay) autoplay.changed();
     if (host && !host.isLeaving() && host.gameEvent()?.id === queue.event) host.patchGame?.();
   }
 });
@@ -275,6 +280,7 @@ function view(groups, ev, h) {
 function track(ev, h, v) {
   host = h;
   noticeRoute();
+  if (autoplay) return;
   if (!ev || ev.state === "POST") {
     if (queue.event && (!ev || queue.event === ev.id)) queue.close(queue.event);
     return;
@@ -323,6 +329,69 @@ async function findChannels(ev, h) {
   memo.key = "";
   h.render();
   return list.length;
+}
+
+// ---- Game Autoplay ------------------------------------------------------------------
+
+const checked = (result) =>
+  Boolean(
+    result &&
+    result.status !== ProbeStatus.QUEUED &&
+    result.status !== ProbeStatus.CHECKING &&
+    !result.waitingForAccount
+  );
+
+function checkForAutoplay(ev, channels, ms) {
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (!autoplay || autoplay.finish !== finish) return;
+      clearTimeout(timer);
+      const results = new Map(queue.results);
+      autoplay = null;
+      queue.close(ev.id);
+      resolve(results);
+    };
+    const timer = setTimeout(finish, ms);
+    autoplay = {
+      id: ev.id,
+      finish,
+      changed() {
+        if (queue.event === ev.id && channels.every((c) => checked(queue.results.get(c.id))))
+          setTimeout(finish, 0);
+      }
+    };
+    if (queue.event) queue.close(queue.event);
+    queue.open(ev.id, channels, true, AUTOPLAY_CHECK_MS);
+    autoplay.changed();
+  });
+}
+
+/** Back was pressed, or the page is closing. */
+export function cancelAutoplay() {
+  if (autoplay) autoplay.finish();
+}
+
+/** The channel OK on this live game should start, or null: open its page. */
+export async function autoplayChannel(ev, h, { mode, limit, mayPlay, onStep, stopped }) {
+  host = h;
+  let matches = viewFor(ev, h).matches;
+  if (!matches.length) {
+    onStep("Finding channels… Press Back to cancel.");
+    await Promise.race([findChannels(ev, h), wait(6000)]);
+    if (stopped()) return null;
+    matches = viewFor(ev, h).matches;
+  }
+  if (mode === "CHECK") onStep("Checking streams… Press Back to cancel.");
+  const picked = await autoplayChoice({
+    matches,
+    previousId: lastWorkingChannel(ev.id),
+    mode,
+    limit,
+    sort: channelSort(settingsOf(h)),
+    mayPlay,
+    check: (channels, ms) => checkForAutoplay(ev, channels, ms)
+  });
+  return picked ? picked.channel : null;
 }
 
 // ---- what the dialogs need ------------------------------------------------------------

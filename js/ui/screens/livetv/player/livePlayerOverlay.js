@@ -19,6 +19,8 @@ import {
   BAR_SECONDS,
   DARKNESS,
   LIST_MS,
+  PLAYER_FAVORITES,
+  PLAYER_RECENTS,
   PLAYER_PREFS,
   SELECT_HOLD_MS,
   audioFormat,
@@ -29,6 +31,7 @@ import {
 } from "../../../../livetv/player/livePlayerPresentation.js";
 import { LiveTvGuideDisplay } from "../../../../livetv/data/liveTvGuideDisplay.js";
 import * as sportsWatch from "../../../../livetv/sports/sportsWatch.js";
+import { LiveTvRecents } from "../../../../livetv/data/liveTvRecents.js";
 import { LiveTvChannelPrefs } from "../../../../livetv/data/liveTvChannelPrefs.js";
 import { livePlayerIcon as icon } from "./livePlayerIcons.js";
 import { Platform } from "../../../../platform/index.js";
@@ -199,6 +202,11 @@ class LivePlayerOverlay {
     screen.container.appendChild(this.root);
     screen.uiRefs?.root?.classList.add("live-player-active");
     registerKeys();
+    if (!recent.length)
+      recent = LiveTvRecents.ids(feed.source.id)
+        .slice(0, RECENT_LIMIT)
+        .map((id) => feedKey({ source: feed.source, channel: { id } }));
+    LiveTvRecents.note(feed.source.id, feed.channel.id);
     if (recent[0] !== this.key && !screen.params.livePlayerRecovery)
       recent = [this.key, ...recent.filter((key) => key !== this.key)].slice(0, RECENT_LIMIT);
     this.recovery = screen.params.livePlayerRecovery || {};
@@ -636,6 +644,7 @@ class LivePlayerOverlay {
           label: "Clear",
           run: () => {
             recent = [];
+            LiveTvRecents.clear(this.feed.source.id);
             this.quickCursor = 0;
             this.renderQuick();
           }
@@ -709,8 +718,8 @@ class LivePlayerOverlay {
         )
       ];
       this.groups = [
-        { id: "player:favorites", name: "Favorites" },
-        { id: "player:recent", name: "Recently watched" },
+        { id: PLAYER_FAVORITES, name: "Favorites" },
+        { id: PLAYER_RECENTS, name: "Recently watched" },
         ...groups.filter(({ id }) => !["__favorites__", "__recent__"].includes(id))
       ];
       this.groupCursor = Math.max(
@@ -743,9 +752,9 @@ class LivePlayerOverlay {
 
   channelList() {
     if (this.groupId === ALL_CHANNELS_GROUP) return this.channels;
-    if (this.groupId === "player:favorites")
+    if (this.groupId === PLAYER_FAVORITES)
       return this.channels.filter((ch) => LiveTvChannelPrefs.isFavorite(this.feed.source.id, ch));
-    if (this.groupId === "player:recent")
+    if (this.groupId === PLAYER_RECENTS)
       return recent
         .map((key) => this.findFeed(key))
         .filter((feed) => feed?.source.id === this.feed.source.id)

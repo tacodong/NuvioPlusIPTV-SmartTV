@@ -63,7 +63,8 @@ import "./sportsExtensionList.js";
 import { gameGlyph, gameHeading } from "./gametabs/gameHeader.js";
 import { orderCustomized } from "../../../livetv/sports/sportsChannelSort.js";
 import { channelWindow, feedRow } from "./channels/gameChannelRows.js";
-import { openChannelOptions } from "./channels/sportsChannels.js";
+import { autoplayChannel, cancelAutoplay, openChannelOptions } from "./channels/sportsChannels.js";
+import { gameAutoplay, gameAutoplayChecks } from "./mysports/mySportsSettings.js";
 import {
   ufcPageData,
   ufcCardTitle,
@@ -76,6 +77,7 @@ import {
 import { SportsMyFeed } from "../../../livetv/sports/sportsTeams.js";
 import { LiveTvSources } from "../../../livetv/data/liveTvSources.js";
 import {
+  playbackParamsFor,
   resolveMatch,
   rememberWorkingChannel,
   SportsWatchLaunch
@@ -279,6 +281,7 @@ export const SportsScreen = {
   },
 
   cleanup() {
+    this.stopAutoplay();
     this.ufcUnsubscribe?.();
     this.destroyed = true;
     resetDpadRepeat(this);
@@ -779,6 +782,7 @@ export const SportsScreen = {
     this.applyFocus();
     this.placeRows();
     this.placing = false;
+    if (this.stickyNotice) this.notice(this.stickyNotice, 0);
     this.restoreVideo();
     this.placeVideo();
     this.scheduleGuideCheck();
@@ -834,6 +838,7 @@ export const SportsScreen = {
       patchGame: () => screen.scheduleRender(true),
       mark: (el) => screen.markElement(el),
       openGame: (ev) => screen.openGame(ev),
+      selectGame: (ev) => screen.selectGame(ev),
       play: (channel) => screen.play(channel),
       watchGame: (ev) => screen.watchGame(ev),
       openPage: (id) => screen.openPage(id),
@@ -893,7 +898,15 @@ export const SportsScreen = {
     focusWithoutScroll(el);
   },
 
-  notice(text) {
+  clearNotice() {
+    clearTimeout(this.noticeTimer);
+    this.stickyNotice = "";
+    const node = this.container?.querySelector(".sports-notice");
+    if (node) node.parentNode.removeChild(node);
+  },
+
+  // ms 0: stays until clearNotice.
+  notice(text, ms = NOTICE_MS) {
     clearTimeout(this.noticeTimer);
     const main = this.container?.querySelector(".sports-main");
     if (!main) return;
@@ -904,9 +917,9 @@ export const SportsScreen = {
       main.appendChild(node);
     }
     node.textContent = String(text || "");
-    this.noticeTimer = setTimeout(() => {
-      node.parentNode?.removeChild(node);
-    }, NOTICE_MS);
+    // A redraw of the page drops the node; render puts a lasting one back.
+    this.stickyNotice = ms ? "" : text;
+    if (ms) this.noticeTimer = setTimeout(() => this.clearNotice(), ms);
   },
 
   // ---- pages (All Events, and the ones features add) -------------------------
@@ -2032,6 +2045,56 @@ export const SportsScreen = {
     this.watchIndex = clamp(this.watchIndex, 0, Math.max(0, buttons.length - 1));
   },
 
+  // OK on a game: its page, or with Game Autoplay a live one straight to a channel.
+  selectGame(ev) {
+    if (!ev || ev.state !== "LIVE" || gameAutoplay(this.settings) === "OFF") this.openGame(ev);
+    else void this.autoplayGame(ev);
+  },
+
+  async autoplayGame(ev) {
+    if (this.autoplaying) return;
+    const run = { id: ev.id };
+    this.autoplaying = run;
+    const stopped = () => this.destroyed || this.autoplaying !== run;
+    // Its stream would take the connection the checks need.
+    if (gameAutoplay(this.settings) === "CHECK" && video.current()) video.stop();
+    let channel = null;
+    try {
+      channel = await autoplayChannel(ev, this.host, {
+        mode: gameAutoplay(this.settings),
+        limit: gameAutoplayChecks(this.settings),
+        mayPlay: (c) => {
+          const params = SportsRepository.playbackParams(c);
+          return Boolean(params) && !isLockedParams(params);
+        },
+        onStep: (text) => this.notice(text, 0),
+        stopped
+      });
+    } catch (_) {
+      channel = null;
+    }
+    if (stopped()) return;
+    this.autoplaying = null;
+    this.clearNotice();
+    const params = channel ? playbackParamsFor(channel, ev.id) : null;
+    if (params) {
+      video.stop();
+      this.rememberPosition();
+      Router.navigate("player", params);
+      return;
+    }
+    this.openGame(ev);
+    this.notice("Choose a stream from the channels for this game.");
+  },
+
+  stopAutoplay() {
+    if (!this.autoplaying) return false;
+    this.autoplaying = null;
+    cancelAutoplay();
+    this.clearNotice();
+    return true;
+  },
+
   openGame(ev) {
     if (!ev) return;
     this.pinFirst = false;
@@ -2732,6 +2795,7 @@ export const SportsScreen = {
   // Android's Back order: the league list -> the page; the game page -> the
   // game's row; the page -> the All Events button; the top bar -> the menu.
   consumeBackRequest() {
+    if (this.stopAutoplay()) return true;
     clearTimeout(this.holdTimer);
     this.holdTimer = null;
     if (this.zone === "dialog") {
@@ -2796,6 +2860,8 @@ export const SportsScreen = {
   onKeyDown(event) {
     if (!this.container) return;
     const code = Number(event?.keyCode || 0);
+    // Game Autoplay is looking for a channel: only Back does anything.
+    if (this.autoplaying) return;
 
     // Typing in a feature's search box: the box gets its keys (only Up, Down
     // and OK move on from it; Back stays the app's).
@@ -2963,7 +3029,7 @@ export const SportsScreen = {
       // A short press: the game's page.
       clearTimeout(this.holdTimer);
       this.holdTimer = null;
-      if (this.zone === "list" && this.listIndex > 0) this.openGame(this.focusedEvent());
+      if (this.zone === "list" && this.listIndex > 0) this.selectGame(this.focusedEvent());
     }
   },
 
