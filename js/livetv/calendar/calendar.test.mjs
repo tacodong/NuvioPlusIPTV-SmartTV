@@ -9,6 +9,7 @@ import {
   comingUpAfter,
   mergeCalendarDays,
   monthCells,
+  monthsWithGames,
   sizedArtwork,
   weekColumns,
   weekStart
@@ -180,4 +181,13 @@ test("an episode without a picture falls back to its show's", () => {
   assert.deepEqual(last({ spoiler: true }), ["b", "p"]);
   assert.deepEqual(last({ wide: true }), ["b", "e", "p"]);
   assert.deepEqual(showArtwork({ kind: "game" }), []);
+});
+
+test("months with only games can be opened", () => {
+  const game = (year, month) => ({ date: new Date(year, month, 9) });
+  assert.deepEqual(monthsWithGames(["2026-11", "2027-01"], []), ["2026-11", "2027-01"]);
+  assert.deepEqual(
+    monthsWithGames(["2026-11", "2027-01"], [game(2026, 9), game(2027, 3), game(2026, 11)]),
+    ["2026-10", "2027-04"]
+  );
 });

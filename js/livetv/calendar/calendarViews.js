@@ -123,3 +123,14 @@ export function sizedArtwork(url, width) {
         "$1small/"
       );
 }
+
+// The first and last month to go to: the episodes' own, and any with games.
+export function monthsWithGames([first, last], games) {
+  return games.reduce(
+    ([from, to], game) => {
+      const month = localDateKey(game.date).slice(0, 7);
+      return [month < from ? month : from, month > to ? month : to];
+    },
+    [first, last]
+  );
+}

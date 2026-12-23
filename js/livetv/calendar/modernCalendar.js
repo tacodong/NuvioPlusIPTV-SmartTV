@@ -50,6 +50,7 @@ import {
   comingUpAfter,
   isOnNow,
   mergeCalendarDays,
+  monthsWithGames,
   monthCells,
   weekColumns,
   weekStart
@@ -79,13 +80,20 @@ export function createModernCalendar(base) {
   return {
     computeCalendarModel() {
       if (this.modernToken !== this.calendarMountToken) this.startModern();
+      const month = this.selectedMonth;
       base.computeCalendarModel.call(this);
+      this.episodeMonths = [this.firstMonth, this.lastMonth];
       const watched = CalendarRepository.getWatchedEpisodeMap();
       this.watchedKeys = Object.keys(watched).length
         ? calendarWatchedKeys(this.allDays, watched, CalendarRepository.getSiblings())
         : new Set();
       this.episodeDays = this.allDays;
       this.mergeModernDays();
+      // It only knows the episodes' months: a later month of games stays open.
+      if (month > this.selectedMonth && month <= this.lastMonth) this.selectedMonth = month;
+      if (month && month < this.selectedMonth && month >= this.firstMonth)
+        this.selectedMonth = month;
+      this.loadGuide();
     },
 
     // The parts of the page that are only this one's, once per opening.
@@ -101,6 +109,8 @@ export function createModernCalendar(base) {
       this.weekIndex = [];
       this.calendarMenu = null;
       this.modernStops = [];
+      this.guideLive = null;
+      this.guideStarted = false;
       const token = this.modernToken;
       const live = () => token === this.modernToken && this.isCalendarMounted();
       this.refreshGames();
@@ -143,16 +153,33 @@ export function createModernCalendar(base) {
       base.cleanup.call(this);
     },
 
-    async loadExtras(live) {
+    loadExtras(live) {
       const follows = SportsFollows.get();
       const pins = followedEventLeagues(follows);
       if (follows.teams.length || pins.length)
         void SportsMyFeed.load({ teams: follows.teams, pins }).catch(() => {});
-      // Your playlist is only read when something airing soon could be on it.
+      this.guideLive = live;
+      this.loadGuide();
+    },
+
+    // Your playlist is only read when something airing soon could be on it. The
+    // episodes can come in after the page opened, so every change asks again.
+    async loadGuide() {
+      const live = this.guideLive;
+      if (!live || !live() || !this.guideItems().length) return;
+      if (this.guideStarted) {
+        this.queueChannelMatch(GUIDE_SETTLE_MS);
+        return;
+      }
       const source = LiveTvSources.getActive();
-      if (!source || !this.guideItems().length) return;
+      if (!source) return;
+      this.guideStarted = true;
       const data = await LiveTvRepository.load(source).catch(() => null);
-      if (!data || !live()) return;
+      if (!live()) return;
+      if (!data) {
+        this.guideStarted = false;
+        return;
+      }
       LiveTvGuide.attach(source, data);
       this.queueChannelMatch(0);
     },
@@ -223,6 +250,10 @@ export function createModernCalendar(base) {
         this.calendarHits
       );
       this.daysByDate = new Map(this.allDays.map((day) => [localDateKey(day.date), day]));
+      [this.firstMonth, this.lastMonth] = monthsWithGames(
+        this.episodeMonths,
+        this.calendarGameItems
+      );
       this.rails = agendaRails(this.allDays, this.today, Date.now(), this.calendarHits);
       this.calendarItemsByKey = {};
       this.allDays.forEach((day) =>

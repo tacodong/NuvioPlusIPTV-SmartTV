@@ -51,3 +51,39 @@ test("Home reads only its own channels' next hours from a playlist's guide", asy
   LiveTvGuide.attachHome(source, data, channels.slice(0, 2));
   assert.equal(requests, 1);
 });
+
+test("Home gets listings itself when the guide's own are old or failed", async () => {
+  const realNow = Date.now;
+  const source = { id: "s2", type: "m3u", url: "http://127.0.0.1/list" };
+  const channels = [{ id: "m3u:a", sourceId: "s2", name: "a", tvgId: "a", epgId: "a" }];
+  const data = { sourceId: "s2", epgUrl: "http://127.0.0.1/guide2.xml", channels };
+  let title = "";
+  globalThis.fetch = async () => {
+    if (!title) throw new Error("offline");
+    const now = Date.now();
+    return new Response(
+      `<tv><programme start="${stamp(now - 60000)}" stop="${stamp(now + HOUR)}" channel="a"><title>${title}</title></programme></tv>`,
+      { status: 200 }
+    );
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+  const showing = () => LiveTvGuide.programmesFor(channels[0]).map((entry) => entry.title);
+  try {
+    LiveTvGuide.attach(source, data);
+    await settle();
+    assert.deepEqual(showing(), []);
+    title = "Recovered";
+    LiveTvGuide.attachHome(source, data, channels);
+    await settle();
+    assert.deepEqual(showing(), ["Recovered"]);
+    LiveTvGuide.attach(source, data);
+    await settle();
+    title = "Next day";
+    Date.now = () => realNow() + 24 * HOUR;
+    LiveTvGuide.attachHome(source, data, channels);
+    await settle();
+    assert.deepEqual(showing(), ["Next day"]);
+  } finally {
+    Date.now = realNow;
+  }
+});

@@ -18,6 +18,7 @@ const XTREAM_CACHE_LIMIT = 400;
 // Home's rows: from now to a few hours ahead, for so many channels at most.
 const HOME_AHEAD_MS = 6 * 60 * 60 * 1000;
 const HOME_REFRESH_MS = 3 * 60 * 60 * 1000;
+const HOME_RETRY_MS = 5 * 60 * 1000;
 export const HOME_GUIDE_CHANNELS = 1000;
 
 let state = null; // { sourceId, kind, status, error, programmes, loadedAt, epgUrl }
@@ -192,6 +193,19 @@ function isCurrent(target) {
   return state === target || homeState === target || sportsStates.get(target.sourceId) === target;
 }
 
+// Whether the guide's own listings can still be used as they are.
+function isFresh(source, data, kind) {
+  return Boolean(
+    state &&
+    state.sourceId === source.id &&
+    state.kind === kind &&
+    state.epgUrl === (data.epgUrl || "") &&
+    (kind !== "xmltv" ||
+      state.status === "loading" ||
+      (state.status === "ready" && Date.now() - state.loadedAt < XMLTV_REFRESH_MS))
+  );
+}
+
 function newState(source, data, kind) {
   return {
     sourceId: source.id,
@@ -227,15 +241,7 @@ export const LiveTvGuide = {
     }
     const kind = kindOf(source, data);
     if (homeState?.sourceId === source.id) homeState = null;
-    const fresh =
-      state &&
-      state.sourceId === source.id &&
-      state.kind === kind &&
-      state.epgUrl === (data.epgUrl || "") &&
-      (kind !== "xmltv" ||
-        state.status === "loading" ||
-        (state.status === "ready" && Date.now() - state.loadedAt < XMLTV_REFRESH_MS));
-    if (fresh && !force) return;
+    if (isFresh(source, data, kind) && !force) return;
     const previous = state;
     xtreamQueue = xtreamQueue.filter((job) => job.target !== previous);
     state = newState(source, data, kind);
@@ -250,15 +256,13 @@ export const LiveTvGuide = {
   // them. An XMLTV guide is otherwise read for [channels] only, a few hours
   // ahead, so Home never holds the whole playlist's guide.
   attachHome(source, data, channels) {
-    if (state?.sourceId === source.id) {
-      homeState = null;
-      // The guide's own listings, kept as fresh as the guide keeps them.
-      if (state.kind !== "xmltv") this.attach(source, data);
-      return;
-    }
     const kind = kindOf(source, data);
     if (kind !== "xmltv") {
       this.attach(source, data);
+      return;
+    }
+    if (isFresh(source, data, kind)) {
+      homeState = null;
       return;
     }
     const wanted = (channels || []).slice(0, HOME_GUIDE_CHANNELS);
@@ -267,7 +271,9 @@ export const LiveTvGuide = {
     if (
       current?.sourceId === source.id &&
       current.epgUrl === data.epgUrl &&
-      (current.status === "loading" || Date.now() - current.loadedAt < HOME_REFRESH_MS) &&
+      (current.status === "loading" ||
+        Date.now() - current.loadedAt <
+          (current.status === "error" ? HOME_RETRY_MS : HOME_REFRESH_MS)) &&
       Array.from(keys).every((key) => current.keys.has(key))
     )
       return;
@@ -280,6 +286,12 @@ export const LiveTvGuide = {
     });
     // Until the new listings are in, the ones there are still say what's on.
     if (current?.sourceId === source.id) target.programmes = current.programmes;
+    // The guide's own listings are old or never arrived: Home's take over, and
+    // the guide reads its own again when it is next opened.
+    if (state?.sourceId === source.id) {
+      if (state.programmes.size) target.programmes = state.programmes;
+      state = null;
+    }
     homeState = target;
     void loadXmltv(target, target.epgUrl, wanted);
   },
