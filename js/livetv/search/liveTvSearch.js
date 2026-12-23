@@ -5,7 +5,7 @@
 
 export const MAX_HITS = 200;
 export const MIN_QUERY_LENGTH = 2;
-export const UPCOMING_WINDOW_MS = 6 * 60 * 60 * 1000;
+export const UPCOMING_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /** Words after a channel's name that only say which copy it is (its quality). */
 export const QUALITY_WORDS = new Set([

@@ -1,6 +1,13 @@
 // Live TV: Android 1.2.0 Guide and Channels, with windowed rows on both tabs.
 
 import { Router } from "../../navigation/routerState.js";
+import {
+  guideFeedLabel,
+  guideLanguages,
+  listingModes,
+  matchesGuideLanguage,
+  matchesGuideListings
+} from "../../../livetv/data/guideChannelFilters.js";
 import { isCatchupAvailable } from "../../../livetv/data/catchupUrlBuilder.js";
 import { titleMarks } from "../../../livetv/data/titleMarks.js";
 import { ScreenUtils } from "../../navigation/screen.js";
@@ -79,6 +86,8 @@ const KEY = {
 
 const SEARCH_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>';
+const ARCHIVE_ICON =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M3 4v6h6M4 10a8 8 0 1 1 1 7m7-10v5l3 2"/></svg>';
 const GEAR_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.1 7.1 0 0 0 .06-.94 7.1 7.1 0 0 0-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.92 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.72 8.47a.48.48 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.3.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>';
 
@@ -469,7 +478,17 @@ export const LiveTvScreen = {
 
   refreshGroupChannels() {
     const group = this.data?.groups?.[this.groupIndex];
-    this.groupChannels = group ? LiveTvRepository.channelsInGroup(group.id) : [];
+    const channels = group ? LiveTvRepository.channelsInGroup(group.id) : [];
+    const display = LiveTvGuideDisplay.get();
+    const now = Date.now();
+    this.groupChannels =
+      this.tab === "guide" && (display.guideListingMode || display.guideLanguage)
+        ? channels.filter(
+            (channel) =>
+              matchesGuideLanguage(channel, display.guideLanguage, display.guideIncludeUnknown) &&
+              matchesGuideListings(this.programmesOf(channel), display.guideListingMode, now)
+          )
+        : channels;
   },
 
   currentChannel() {
@@ -502,7 +521,8 @@ export const LiveTvScreen = {
   },
 
   channelColumn(width) {
-    const { showNames, showNumbers, showLogos } = LiveTvGuideDisplay.get();
+    const { showNames, showNumbers, showLogos, detailedRows } = LiveTvGuideDisplay.get();
+    if (showNames && detailedRows) return clamp(Math.round(width * 0.34), 368, 672);
     if (showNames) return clamp(Math.round(width * 0.26), 304, 528);
     return Math.max(144, 42 + (showNumbers ? 78 : 0) + (showLogos ? 105 : 0));
   },
@@ -827,11 +847,17 @@ export const LiveTvScreen = {
       const playing = this.isPreviewing(channel) || channel.id === memory.playedId;
       return `<div class="livetv-row livetv-channel-item focusable${playing ? " is-playing" : ""}" data-channel="${escapeAttribute(channel.id)}" data-zone="grid" data-row="${index}">${number}${logo}<div class="livetv-channel-copy">${name || (!marks ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>` : "")}${marks ? `<div class="livetv-current-show"><span>${escapeHtml(marks.title)}</span>${tagsHtml(marks)}</div>` : ""}</div></div>`;
     }
+    const [mainLabel, feed] = display.detailedRows
+      ? guideFeedLabel(channel.name)
+      : [channel.name, ""];
+    const detail = [feed, display.showNumbers ? channel.number || String(index + 1) : ""]
+      .filter(Boolean)
+      .join(" · ");
     const groupName = display.showNames
-      ? `<div class="livetv-channel-copy">${name}${number}</div>`
+      ? `<div class="livetv-channel-copy"><span class="livetv-row-name">${escapeHtml(mainLabel)}</span>${detail ? `<span class="livetv-row-number${display.detailedRows ? " is-detail" : ""}">${escapeHtml(detail)}</span>` : ""}</div>`
       : "";
     const quality = /(?:4K|UHD|FHD|HD|SD)\b/i.exec(channel.name);
-    const slots = `<span class="livetv-channel-slots"><span></span><span>${channel.catchup ? "↶" : ""}</span><span>${quality ? escapeHtml(quality[0].toUpperCase()) : ""}</span></span>`;
+    const slots = `<span class="livetv-channel-slots"><span></span><span>${channel.catchup ? ARCHIVE_ICON : ""}</span><span>${quality ? escapeHtml(quality[0].toUpperCase()) : ""}</span></span>`;
     return `<div class="${this.rowClass(channel, index)}" data-channel="${escapeAttribute(channel.id)}">
         <div class="livetv-row-channel" data-zone="channel" data-row="${index}" style="width:${this.columnWidth}px">${display.showNames ? "" : number}${logo}${groupName}${slots}</div>
         <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
@@ -849,8 +875,17 @@ export const LiveTvScreen = {
     const xOf = (time) => clamp(((time - from) / MINUTE) * ppm, 0, area);
     let cells = "";
     let lit = false;
+    let cursor = from;
+    const gap = (start, end) => {
+      const left = xOf(start);
+      const width = Math.round(xOf(end) - left - CELL_INSET * 2);
+      if (width > 4)
+        cells += `<div class="livetv-cell livetv-cell-empty" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px" aria-hidden="true"></div>`;
+    };
     (list || []).forEach((programme, programmeIndex) => {
       if (programme.end <= from || programme.start >= to) return;
+      if (programme.start > cursor) gap(cursor, programme.start);
+      cursor = Math.max(cursor, programme.end);
       const left = xOf(programme.start);
       const width = Math.round(xOf(programme.end) - left - CELL_INSET * 2);
       if (width < 4) return;
@@ -865,13 +900,14 @@ export const LiveTvScreen = {
       const archive = programme.end <= now && isCatchupAvailable(channel, programme, now);
       const tags =
         width > 145
-          ? `${archive ? `<span aria-label="Catch-up" class="livetv-archive-mark">↶</span>` : ""}${tagsHtml(marks)}`
+          ? `${archive ? `<span aria-label="Catch-up" class="livetv-archive-mark">${ARCHIVE_ICON}</span>` : ""}${tagsHtml(marks)}`
           : "";
       cells += `<div class="${classes}" data-zone="grid" data-row="${index}" data-cell="${programmeIndex}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px"><span>${title}${tags}</span></div>`;
     });
-    if (!cells) {
+    if (cursor > from && cursor < to) gap(cursor, to);
+    if (!cells || !/focusable/.test(cells)) {
       // No listings in this window: one blank block across the row.
-      const text = list === null && isFocusedRow ? "Loading…" : "";
+      const text = list === null ? "Loading…" : "No program information";
       const current = isFocusedRow ? " is-current" : "";
       return `<div class="livetv-cell livetv-cell-empty focusable${current}" data-zone="grid" data-row="${index}" data-cell="-1" style="left:${CELL_INSET}px;width:${Math.round(area - CELL_INSET * 2)}px"><span>${text}</span></div>`;
     }
@@ -1003,7 +1039,23 @@ export const LiveTvScreen = {
     if (this.destroyed || this.redrawTimer) return;
     this.redrawTimer = setTimeout(() => {
       this.redrawTimer = null;
-      if (!this.destroyed) this.updateGuide({ groups: false });
+      if (!this.destroyed) {
+        if (
+          this.tab === "guide" &&
+          LiveTvGuideDisplay.get().guideListingMode &&
+          LiveTvGuide.status()?.kind === "xmltv"
+        ) {
+          const previous = this.currentChannel();
+          this.refreshGroupChannels();
+          const index = previous ? this.groupChannels.indexOf(previous) : -1;
+          this.channelIndex = clamp(
+            index >= 0 ? index : this.channelIndex,
+            0,
+            Math.max(0, this.groupChannels.length - 1)
+          );
+        }
+        this.updateGuide({ groups: false });
+      }
     }, GUIDE_REDRAW_MS);
   },
 
@@ -1955,6 +2007,8 @@ export const LiveTvScreen = {
     else if (key === "search") this.openSearch();
     else if (key && this.tab !== key) {
       this.tab = key;
+      this.refreshGroupChannels();
+      this.channelIndex = clamp(this.channelIndex, 0, Math.max(0, this.groupChannels.length - 1));
       LiveTvGuideDisplay.update({ lastTab: key });
       this.topIndex = key === "guide" ? 0 : 1;
       this.resetToNow();
@@ -2126,7 +2180,17 @@ export const LiveTvScreen = {
             { id: "numbers", label: "Channel numbers", on: display.showNumbers },
             { id: "logos", label: "Channel logos", on: display.showLogos }
           ],
-          [{ id: "names", label: "Channel names", on: display.showNames }]
+          [
+            { id: "names", label: "Channel names", on: display.showNames },
+            { id: "detailedRows", label: "Detailed rows", on: display.detailedRows }
+          ],
+          [
+            {
+              id: "guideFilters",
+              label: "Guide filters",
+              value: listingModes[display.guideListingMode]
+            }
+          ]
         ]
       },
       {
@@ -2207,6 +2271,43 @@ export const LiveTvScreen = {
     const item = this.gearRows()[this.gearRow]?.[this.gearCol];
     if (!item) return;
     const display = LiveTvGuideDisplay.get();
+    if (item.id === "guideFilters") {
+      const set = (change) => {
+        LiveTvGuideDisplay.update(change);
+        this.channelIndex = 0;
+        this.rowTop = 0;
+        this.refreshGroupChannels();
+        this.closePopup();
+        this.render();
+      };
+      const languages = [["", "All languages"], ...guideLanguages, ["unknown", "Unknown"]];
+      this.openPopup(
+        "Guide filters",
+        "Listing coverage depends on the guide provided by your playlist.",
+        [
+          ...listingModes.map((label, i) => ({ label, run: () => set({ guideListingMode: i }) })),
+          {
+            label: `Language: ${languages.find(([code]) => code === display.guideLanguage)?.[1] || "All languages"}`,
+            run: () => {
+              this.closePopup();
+              this.openPopup(
+                "Guide language",
+                "",
+                languages.map(([code, label]) => ({
+                  label,
+                  run: () => set({ guideLanguage: code })
+                }))
+              );
+            }
+          },
+          {
+            label: `${display.guideIncludeUnknown ? "Exclude" : "Include"} unknown language`,
+            run: () => set({ guideIncludeUnknown: !display.guideIncludeUnknown })
+          }
+        ]
+      );
+      return;
+    }
     if (item.id === "playlists") {
       this.gearOpen = false;
       this.openPlaylists();
@@ -2228,6 +2329,8 @@ export const LiveTvScreen = {
       LiveTvGuideDisplay.update({ showNumbers: !display.showNumbers });
     else if (item.id === "logos") LiveTvGuideDisplay.update({ showLogos: !display.showLogos });
     else if (item.id === "names") LiveTvGuideDisplay.update({ showNames: !display.showNames });
+    else if (item.id === "detailedRows")
+      LiveTvGuideDisplay.update({ detailedRows: !display.detailedRows });
     // The guide changes underneath as you go.
     this.render();
   },
