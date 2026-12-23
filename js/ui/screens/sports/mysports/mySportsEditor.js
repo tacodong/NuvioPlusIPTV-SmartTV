@@ -5,10 +5,12 @@ import {
   SPORTS,
   isShown,
   leagueOf,
+  moveLeague,
   orderedLeagues,
   regionOf,
   sportsOrder
 } from "../../../../livetv/sports/sportsCatalog.js";
+import { leagueOrigin, teamLeaguesBySport } from "../../../../livetv/sports/sportsCurated.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
 import { SportsMyFeed, teamsOf } from "../../../../livetv/sports/sportsTeams.js";
 import {
@@ -24,112 +26,20 @@ import {
 } from "../../../../livetv/sports/sportsFollowsModel.js";
 
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
-const TOP =
-  "eng.1 esp.1 ita.1 ger.1 fra.1 uefa.champions uefa.europa uefa.europa.conf alg.1 caf.nations usa.1"
-    .split(" ")
-    .map((id) => `soccer/${id}`);
-const COUNTRY_PRIORITY = "eng esp ita ger fra por ned usa alg bra arg sco tur bel mex ksa".split(
-  " "
-);
-const COUNTRIES = {
-  eng: ["England", ""],
-  sco: ["Scotland", ""],
-  esp: ["Spain", "🇪🇸"],
-  ita: ["Italy", "🇮🇹"],
-  ger: ["Germany", "🇩🇪"],
-  fra: ["France", "🇫🇷"],
-  ned: ["Netherlands", "🇳🇱"],
-  por: ["Portugal", "🇵🇹"],
-  bel: ["Belgium", "🇧🇪"],
-  tur: ["Türkiye", "🇹🇷"],
-  gre: ["Greece", "🇬🇷"],
-  aut: ["Austria", "🇦🇹"],
-  den: ["Denmark", "🇩🇰"],
-  swe: ["Sweden", "🇸🇪"],
-  nor: ["Norway", "🇳🇴"],
-  rus: ["Russia", "🇷🇺"],
-  ksa: ["Saudi Arabia", "🇸🇦"],
-  bra: ["Brazil", "🇧🇷"],
-  arg: ["Argentina", "🇦🇷"],
-  col: ["Colombia", "🇨🇴"],
-  chi: ["Chile", "🇨🇱"],
-  per: ["Peru", "🇵🇪"],
-  par: ["Paraguay", "🇵🇾"],
-  uru: ["Uruguay", "🇺🇾"],
-  ecu: ["Ecuador", "🇪🇨"],
-  bol: ["Bolivia", "🇧🇴"],
-  ven: ["Venezuela", "🇻🇪"],
-  mex: ["Mexico", "🇲🇽"],
-  gua: ["Guatemala", "🇬🇹"],
-  hon: ["Honduras", "🇭🇳"],
-  crc: ["Costa Rica", "🇨🇷"],
-  slv: ["El Salvador", "🇸🇻"],
-  usa: ["United States", "🇺🇸"],
-  jpn: ["Japan", "🇯🇵"],
-  chn: ["China", "🇨🇳"],
-  ind: ["India", "🇮🇳"],
-  aus: ["Australia", "🇦🇺"],
-  can: ["Canada", "🇨🇦"],
-  rsa: ["South Africa", "🇿🇦"],
-  alg: ["Algeria", "🇩🇿"],
-  mar: ["Morocco", "🇲🇦"],
-  uefa: ["Europe", "🇪🇺"],
-  conmebol: ["South America"],
-  concacaf: ["North and Central America"],
-  caf: ["Africa"],
-  afc: ["Asia"]
-};
-const CUP =
-  /\b(cup|copa|coupe|pokal|coppa|taca|taça|trophy|shield|supercopa|super cup|supercup|reina|charity)\b/i;
 const FOL = "following";
-const rank = (list, id) => {
-  const n = list.indexOf(id);
-  return n < 0 ? 9999 : n;
-};
 const mine = (f, id) =>
   f.pins.indexOf(id) >= 0 || f.leagues.indexOf(id) >= 0 || f.teams.some((t) => t.leagueId === id);
 const every = (f, id) => f.pins.indexOf(id) >= 0 || f.leagues.indexOf(id) >= 0;
-const country = (l) =>
-  l.id.indexOf("soccer/") === 0
-    ? l.id.slice(7).split(".")[0]
-    : /(^|\/)(nfl|nba|wnba|mlb|nhl|mls|college|womens-college|mens-college|ncaa|xfl|usfl)/i.test(
-          l.id
-        )
-      ? "usa"
-      : "";
-const place = (l) => COUNTRIES[country(l)] || [l.sport === "FOOTBALL" ? "International" : ""];
+const isWomen = (l) => Boolean(l.women || l.womens);
 function flag(l) {
-  const [name, symbol] = place(l);
-  if (!name) return "";
-  const code = country(l);
-  return `<span class="sports-follow-flag flag-${escapeAttribute(code)}" title="${escapeAttribute(name)}">${code === "eng" || code === "sco" ? "" : symbol || "🌐"}</span>`;
-}
-
-function catalog(settings, f, list, sport) {
-  const all = orderedLeagues(settings).filter(
-    (l) => l.sport === sport && (list || (!l.guideOnly && l.kind !== "EVENT"))
-  );
-  const custom = settings.leagueOrder || [];
-  return all
-    .map((l, i) => ({ l, i }))
-    .sort((a, b) => {
-      const x = a.l,
-        y = b.l;
-      const enabled = (l) => mine(f, l.id) || isShown(l, settings);
-      return (
-        Number(Boolean(x.women)) - Number(Boolean(y.women)) ||
-        rank(custom, x.id) - rank(custom, y.id) ||
-        (list ? 0 : Number(enabled(y)) - Number(enabled(x))) ||
-        rank(TOP, x.id) - rank(TOP, y.id) ||
-        (sport === "FOOTBALL"
-          ? rank(COUNTRY_PRIORITY, country(x)) - rank(COUNTRY_PRIORITY, country(y)) ||
-            place(x)[0].localeCompare(place(y)[0]) ||
-            Number(CUP.test(x.name)) - Number(CUP.test(y.name))
-          : 0) ||
-        a.i - b.i
-      );
-    })
-    .map((x) => x.l);
+  const { flag: code, label } = leagueOrigin(l);
+  if (!label) return "";
+  const drawn = code === "gb-eng" ? "eng" : code === "gb-sct" ? "sco" : "";
+  const symbol =
+    code && /^[a-z]{2}$/.test(code)
+      ? String.fromCodePoint(...code.split("").map((c) => 127462 + c.charCodeAt(0) - 97))
+      : "🌐";
+  return `<span class="sports-follow-flag flag-${drawn}" title="${escapeAttribute(label)}">${drawn ? "" : symbol}</span>`;
 }
 
 function following(f) {
@@ -157,12 +67,17 @@ function model(host, ed) {
   const settings = host.settings(),
     f = SportsFollows.get(),
     list = ed.tab === "leagues";
-  const all = orderedLeagues(settings).filter((l) => list || (!l.guideOnly && l.kind !== "EVENT"));
-  const rail = (list ? [] : [FOL]).concat(
-    sportsOrder(settings).filter((s) => all.some((l) => l.sport === s))
-  );
+  const ordered = list ? orderedLeagues(settings) : [];
+  const groups = list
+    ? sportsOrder(settings).map((sport) => {
+        const leagues = ordered.filter((l) => l.sport === sport);
+        return [sport, leagues.filter((l) => !isWomen(l)).concat(leagues.filter(isWomen))];
+      })
+    : teamLeaguesBySport(settings, f);
+  const all = [].concat(...groups.map(([, leagues]) => leagues));
+  const rail = (list ? [] : [FOL]).concat(groups.map(([sport]) => sport));
   const sport = rail[ed.rail] || rail[0];
-  const leagues = catalog(settings, f, list, sport);
+  const leagues = groups.find(([key]) => key === sport)?.[1] || [];
   if (!leagues.some((l) => l.id === ed.league)) ed.league = leagues[0]?.id;
   const league = leagues.find((l) => l.id === ed.league);
   ed.leagueIndex = leagues.indexOf(league);
@@ -223,7 +138,7 @@ function rightHtml(ed, m) {
           "row",
           start + j,
           "sports-follow-list-row",
-          `${flag(l)}<span><b>${escapeHtml(l.name)}</b><small>${escapeHtml([l.women ? "Women" : "", place(l)[0], isMine ? "Following" : ""].filter(Boolean).join(" · "))}</small></span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
+          `${flag(l)}<span><b>${escapeHtml(l.name)}</b><small>${escapeHtml([isWomen(l) ? "Women" : "", leagueOrigin(l).label, isMine ? "Following" : ""].filter(Boolean).join(" · "))}</small></span><i aria-label="${on ? "On" : "Off"}" class="sports-follow-switch${on ? " is-on" : ""}"></i>`
         );
       })
       .join("")}</div>`;
@@ -347,20 +262,12 @@ const MOVE_DIALOG = {
       return;
     }
     const m = model(host, d.args.state.editor);
-    const ids = m.leagues.map((l) => l.id);
-    const at = ids.indexOf(d.args.id),
-      to = at + (d.index === 0 ? -1 : 1);
-    if (
-      at < 0 ||
-      to < 0 ||
-      to >= ids.length ||
-      Boolean(m.leagues[at].women) !== Boolean(m.leagues[to].women)
-    )
-      return;
-    ids.splice(at, 1);
-    ids.splice(to, 0, d.args.id);
+    const at = m.leagues.findIndex((l) => l.id === d.args.id);
+    const by = d.index === 0 ? -1 : 1;
+    const to = at + by;
+    if (at < 0 || !m.leagues[to] || isWomen(m.leagues[at]) !== isWomen(m.leagues[to])) return;
     host.repo.updateSettings({
-      leagueOrder: (m.settings.leagueOrder || []).filter((id) => ids.indexOf(id) < 0).concat(ids)
+      leagueOrder: moveLeague(m.leagues[at], by, m.leagues, m.settings).leagueOrder
     });
     d.args.state.editor.row = to;
     host.render();

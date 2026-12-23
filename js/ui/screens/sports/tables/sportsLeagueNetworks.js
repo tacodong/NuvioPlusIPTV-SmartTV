@@ -76,7 +76,7 @@ function find(channels) {
 }
 
 function tiles(host, state) {
-  const channels = host.repo.playlist()?.channels || EMPTY;
+  const channels = host.repo.sportsChannels().channels;
   if (state.channels !== channels) {
     state.channels = channels;
     state.found = find(channels);
@@ -216,7 +216,7 @@ function renderMenu(host, state) {
       mode === "copies"
         ? "OK uses that copy."
         : "Select Search channels to filter by name or group.";
-    const all = host.repo.playlist()?.channels || EMPTY;
+    const all = host.repo.sportsChannels().channels;
     const terms = norm(state.query || "")
       .split(" ")
       .filter(Boolean);
