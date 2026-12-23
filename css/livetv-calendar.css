@@ -1,0 +1,765 @@
+/* Calendar (Nuvio + IPTV): the Modern look (Android MuiCalendar.kt) at 1.5 px
+   per dp, on css/mui.css. Plain px and prefixed flex only: the oldest TVs run
+   Chrome 38 (no gap, min() or grid). Card sizes match RAIL_STEP and WEEK_STEP
+   in js/livetv/calendar/modernCalendar.js. */
+
+.mcal-shell {
+  width: 100vw;
+  height: var(--app-screen-height, 100vh);
+  overflow: hidden;
+  font-family: var(--app-font-family);
+  font-variation-settings: var(--app-font-variation);
+}
+
+.mcal-shell .mcal-main {
+  position: relative;
+  height: var(--app-screen-height, 100vh);
+  padding: 41px 40px 0 4px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.mcal-shell.is-rtl .mcal-main {
+  direction: rtl;
+}
+
+.mcal-shell button {
+  font-family: inherit;
+  font-variation-settings: inherit;
+  text-align: left;
+  text-align: start;
+}
+
+.mcal-top-gap {
+  width: 24px;
+}
+
+.mcal-updating {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  visibility: hidden;
+  color: #808080;
+  font-size: 21px;
+}
+
+.mcal-shell .mui-round.is-disabled {
+  opacity: 0.35;
+}
+
+/* ---- the banner ---- */
+
+.mcal-banner {
+  position: relative;
+  height: 321px;
+  margin-top: 14px;
+  border-radius: 27px;
+  background: var(--mui-card, #242424);
+  overflow: hidden;
+}
+
+.mcal-banner-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 72%;
+  overflow: hidden;
+}
+
+.mcal-banner-art .mcal-img {
+  object-position: 50% 25%;
+}
+
+.mcal-banner-art.is-game {
+  width: 50%;
+}
+
+.mcal-banner-fade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: -webkit-linear-gradient(left, #242424 0%, rgba(36, 36, 36, 0) 62%);
+  background: linear-gradient(to right, var(--mui-card, #242424) 0%, transparent 62%);
+}
+
+.is-rtl .mcal-banner-art {
+  right: auto;
+  left: 0;
+}
+
+.is-rtl .mcal-banner-fade {
+  background: linear-gradient(to left, var(--mui-card, #242424) 0%, transparent 62%);
+}
+
+.mcal-banner-copy {
+  position: absolute;
+  top: 0;
+  left: 36px;
+  bottom: 0;
+  width: 820px;
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-orient: vertical;
+  -webkit-flex-direction: column;
+  flex-direction: column;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+}
+
+.is-rtl .mcal-banner-copy {
+  left: auto;
+  right: 36px;
+}
+
+.mcal-banner-label {
+  margin-bottom: 15px;
+  color: var(--secondary-color, #ffffff);
+  font-size: 18px;
+  letter-spacing: 1px;
+}
+
+.mcal-banner-logo {
+  -webkit-align-self: flex-start;
+  align-self: flex-start;
+  max-width: 420px;
+  height: 90px;
+  object-fit: contain;
+  object-position: 0 50%;
+}
+
+.is-rtl .mcal-banner-logo {
+  object-position: 100% 50%;
+}
+
+.mcal-banner-title {
+  font-size: 42px;
+  line-height: 54px;
+}
+
+.mcal-banner-title.is-spare {
+  display: none;
+}
+
+.mcal-banner-facts {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  margin-top: 15px;
+  font-size: 23px;
+}
+
+.mcal-banner-facts .mui-tag {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 14px;
+}
+
+.mcal-banner-facts .mcal-chip {
+  position: static;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-left: 15px;
+}
+
+.mcal-banner-detail {
+  margin-top: 9px;
+  color: #a8a8a8;
+  font-size: 23px;
+}
+
+/* ---- pictures ---- */
+
+.mcal-art {
+  position: relative;
+  display: block;
+  width: 100%;
+  border-radius: 18px;
+  background: var(--mui-raised, #2d2d2d);
+  overflow: hidden;
+}
+
+.mcal-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mcal-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60%;
+  background: -webkit-linear-gradient(bottom, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
+}
+
+.mcal-logo {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  max-width: 55%;
+  height: 48px;
+  object-fit: contain;
+  object-position: 0 100%;
+}
+
+.mcal-when,
+.mcal-live {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  max-width: 80%;
+  padding: 4px 11px;
+  border-radius: 15px;
+  background: rgba(13, 13, 13, 0.82);
+  color: #ffffff;
+  font-size: 17px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+
+.mcal-when.is-first {
+  background: var(--secondary-color, #ffffff);
+  color: var(--on-secondary, #000000);
+}
+
+.mcal-live {
+  left: auto;
+  right: 10px;
+  background: #3f2427;
+  color: #ff5a5f;
+}
+
+.mcal-watched {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(13, 13, 13, 0.82);
+}
+
+.mcal-watched svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  margin: 5px;
+}
+
+.mcal-chip {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(13, 13, 13, 0.82);
+}
+
+.mcal-chip-img {
+  display: block;
+  max-width: 66px;
+  height: 27px;
+  object-fit: contain;
+}
+
+.mcal-game,
+.mcal-game-side {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.mcal-game-side {
+  width: 50%;
+}
+
+.mcal-game-logo {
+  max-width: 62%;
+  max-height: 56%;
+  object-fit: contain;
+}
+
+.mcal-name,
+.mcal-line {
+  display: block;
+}
+
+.mcal-name {
+  margin-top: 12px;
+  font-size: 21px;
+  line-height: 27px;
+}
+
+.mcal-line {
+  color: #909090;
+  font-size: 18px;
+  line-height: 24px;
+}
+
+.mcal-card,
+.mcal-week-card,
+.mcal-panel-large,
+.mcal-panel-row {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  outline: none;
+}
+
+.mcal-card.focused .mcal-art,
+.mcal-week-card.focused .mcal-art,
+.mcal-panel-large.focused .mcal-art {
+  box-shadow: 0 0 0 4px var(--secondary-color, #ffffff);
+}
+
+/* ---- Agenda ---- */
+
+.mcal-rails {
+  height: 606px;
+  margin: 18px -40px 0 -12px;
+  padding-left: 12px;
+  overflow: hidden;
+}
+
+.mcal-rails-inner {
+  position: relative;
+}
+
+.mcal-rail {
+  height: 324px;
+}
+
+.mcal-rail-title {
+  height: 45px;
+  font-size: 27px;
+  line-height: 36px;
+}
+
+.mcal-rail-cards {
+  position: relative;
+  height: 270px;
+}
+
+.mcal-card {
+  position: absolute;
+  top: 5px;
+  width: 339px;
+}
+
+.mcal-card .mcal-art {
+  height: 191px;
+}
+
+/* ---- Week and Month: arrows, title, Today ---- */
+
+.mcal-nav {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 66px;
+  margin: 15px 0;
+}
+
+.mcal-nav .mui-round,
+.mcal-nav .mui-pill {
+  height: 54px;
+  min-width: 54px;
+}
+
+.mcal-nav .mui-round {
+  width: 54px;
+}
+
+.mcal-nav .mui-round:first-child {
+  margin-left: 6px;
+}
+
+.mcal-nav-title {
+  min-width: 270px;
+  margin-right: 15px;
+  font-size: 27px;
+  text-align: center;
+}
+
+.mcal-week {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  margin: 0 -9px 0 -6px;
+}
+
+.mcal-day {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 0;
+  flex: 1 1 0;
+  width: 0;
+  height: 520px;
+  margin: 0 5px;
+  border: 2px solid transparent;
+  border-radius: 21px;
+  background: var(--mui-card, #242424);
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.mcal-day.is-today {
+  border-color: var(--secondary-color, #ffffff);
+  background: var(--mui-raised, #2d2d2d);
+}
+
+.mcal-day-head {
+  height: 48px;
+  padding: 0 15px;
+  color: #909090;
+  font-size: 18px;
+  line-height: 48px;
+}
+
+.mcal-day-head b {
+  margin-left: 9px;
+  color: #ffffff;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.mcal-day.is-today .mcal-day-head,
+.mcal-day.is-today .mcal-day-head b {
+  color: var(--secondary-color, #ffffff);
+}
+
+.mcal-day-list {
+  height: 468px;
+  padding: 5px 9px 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.mcal-day-cards {
+  position: relative;
+}
+
+.mcal-week-card {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+.mcal-week-card .mcal-art {
+  height: 128px;
+}
+
+.mcal-week-card .mcal-logo {
+  height: 36px;
+}
+
+.mcal-day-empty {
+  padding: 15px 6px;
+  color: #808080;
+  font-size: 19px;
+  line-height: 26px;
+}
+
+.mcal-month {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+}
+
+.mcal-month-main {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  margin-right: 24px;
+}
+
+.is-rtl .mcal-month-main {
+  margin-right: 0;
+  margin-left: 24px;
+}
+
+.mcal-weekdays,
+.mcal-grid-week {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+}
+
+.mcal-weekdays span {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 0;
+  flex: 1 1 0;
+  padding: 0 12px;
+  color: #808080;
+  font-size: 18px;
+  line-height: 30px;
+}
+
+.mcal-cell {
+  position: relative;
+  display: block;
+  -webkit-box-flex: 1;
+  -webkit-flex: 1 1 0;
+  flex: 1 1 0;
+  width: 0;
+  height: 154px;
+  margin: 4px;
+  padding: 8px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--mui-card, #242424);
+  color: #ffffff;
+  box-sizing: border-box;
+  overflow: hidden;
+  outline: none;
+}
+
+/* A button centres what's in it: this keeps the day at the top. */
+.mcal-cell-in {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: 8px;
+}
+
+.is-4-weeks .mcal-cell {
+  height: 194px;
+}
+
+.is-6-weeks .mcal-cell {
+  height: 127px;
+}
+
+.mcal-cell.is-past {
+  opacity: 0.55;
+}
+
+.mcal-cell.is-outside {
+  opacity: 0.4;
+  background: transparent;
+}
+
+.mcal-cell.is-selected {
+  background: var(--mui-raised, #2d2d2d);
+}
+
+.mcal-cell.focused {
+  z-index: 2;
+  opacity: 1;
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 4px var(--secondary-color, #ffffff);
+}
+
+.mcal-cell-head {
+  display: block;
+  height: 32px;
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.mcal-cell-day {
+  display: inline-block;
+  min-width: 28px;
+  text-align: center;
+}
+
+.is-today .mcal-cell-day {
+  border-radius: 14px;
+  background: var(--secondary-color, #ffffff);
+  color: var(--on-secondary, #000000);
+}
+
+.mcal-cell-more {
+  float: right;
+  color: #a8a8a8;
+  font-size: 17px;
+}
+
+.is-rtl .mcal-cell-more {
+  float: left;
+}
+
+.mcal-cell-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 31px;
+  margin-top: 4px;
+}
+
+.mcal-cell-thumb {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 48px;
+  height: 27px;
+  margin-right: 7px;
+  border-radius: 6px;
+  background: var(--mui-raised, #2d2d2d);
+  overflow: hidden;
+}
+
+.is-rtl .mcal-cell-thumb {
+  margin-right: 0;
+  margin-left: 7px;
+}
+
+.mcal-cell-thumb .mcal-game b {
+  font-size: 10px;
+}
+
+.mcal-cell-text {
+  min-width: 0;
+  font-size: 17px;
+}
+
+.mcal-panel {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 480px;
+  height: 934px;
+  margin-top: 15px;
+  border-radius: 27px;
+  background: var(--mui-card, #242424);
+  overflow: hidden;
+}
+
+.mcal-panel-inner {
+  position: relative;
+  padding: 24px;
+}
+
+.mcal-panel-title {
+  margin-bottom: 15px;
+  font-size: 27px;
+}
+
+.mcal-panel-large {
+  width: 432px;
+  margin-bottom: 15px;
+}
+
+.mcal-panel-large .mcal-art {
+  height: 243px;
+}
+
+.mcal-panel-row {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  width: 448px;
+  margin: 0 -8px 6px;
+  padding: 8px;
+  border-radius: 18px;
+  box-sizing: border-box;
+}
+
+.mcal-panel-row.focused {
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 4px var(--secondary-color, #ffffff);
+}
+
+.mcal-panel-thumb {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 120px;
+  height: 68px;
+  margin-right: 15px;
+  border-radius: 11px;
+  background: var(--mui-raised, #2d2d2d);
+  overflow: hidden;
+}
+
+.is-rtl .mcal-panel-thumb {
+  margin-right: 0;
+  margin-left: 15px;
+}
+
+.mcal-panel-text {
+  -webkit-box-flex: 1;
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+
+.mcal-panel-row .mcal-name {
+  margin-top: 0;
+}
+
+.mcal-panel-sub,
+.mcal-panel-empty {
+  margin: 12px 0;
+  color: #909090;
+  font-size: 21px;
+}
+
+/* ---- nothing to show, and the choice for something that's on now ---- */
+
+.mcal-empty {
+  padding-top: 300px;
+  text-align: center;
+}
+
+.mcal-empty-title {
+  font-size: 33px;
+}
+
+.mcal-empty-text {
+  margin-top: 15px;
+  color: #a8a8a8;
+  font-size: 23px;
+}
+
+.mcal-menu {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+}
+
+.mcal-menu-title {
+  margin-bottom: 9px;
+  font-size: 33px;
+}
+
+.mcal-menu-item {
+  display: block;
+  width: 100%;
+  margin-top: 21px;
+  padding: 21px 27px;
+  border: 0;
+  border-radius: 21px;
+  background: var(--mui-raised, #2d2d2d);
+  color: #ffffff;
+  font-size: 24px;
+}
