@@ -371,3 +371,66 @@
   padding: 5px 12px;
   font-size: 23px;
 }
+
+/* MuiLeagueNetworks: one ranked rail and the playing or highlighted network. */
+.sports-networks.sports-tables-page {
+  -webkit-flex-direction: row;
+  flex-direction: row;
+  padding: 6px 64px 38px 6px;
+}
+.sports-networks-list.sports-tables-rows {
+  width: 1216px;
+  -webkit-flex: 0 0 1216px;
+  flex: 0 0 1216px;
+  margin-right: 45px;
+}
+.sports-networks.has-video .sports-networks-list {
+  width: 896px;
+  -webkit-flex: 0 0 896px;
+  flex: 0 0 896px;
+}
+.sports-networks .sports-networks-card {
+  width: 100%;
+  min-height: 99px;
+  padding: 11px 20px;
+  box-sizing: border-box;
+  margin: 0 0 12px;
+  border: 0;
+  border-radius: 22px;
+  background: #242424;
+}
+.sports-networks .sports-networks-card.focused {
+  background: #505050;
+}
+.sports-networks-side {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sports-networks-side .sports-video-slot {
+  height: auto;
+  width: 100%;
+  padding-top: 56.25%;
+  border-radius: 29px;
+  background: #242424;
+}
+.sports-networks-details {
+  padding-top: 24px;
+}
+.sports-networks-details b,
+.sports-networks-details small {
+  display: block;
+}
+.sports-networks-details b {
+  font-size: 38px;
+  margin: 7px 0 18px;
+}
+.sports-networks-details small {
+  color: #a0a0a0;
+  font-size: 23px;
+  margin-bottom: 6px;
+}
+.sports-tables-mini {
+  border-radius: 24px;
+  background: #242424;
+}

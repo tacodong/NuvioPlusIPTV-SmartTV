@@ -1,6 +1,6 @@
 import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
 import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
-import { hasWord, leagueOf, norm, SPORTS } from "../../../../livetv/sports/sportsCatalog.js";
+import { hasWord, leagueOf, norm } from "../../../../livetv/sports/sportsCatalog.js";
 import { isBanner, networkKey, preferenceRank } from "../../../../livetv/sports/sportsMatcher.js";
 import { channelLogo, formatTime, WEEKDAYS } from "../sportsParts.js";
 import { registerSports } from "../sportsExtensions.js";
@@ -48,7 +48,7 @@ const regions = {
 };
 const choices = ["leagueNetworkChannels", "networkChannels", "leagueChannels"];
 const idsFor = (net) => [net.id, networkKey(net.name), net.league];
-const channelId = (ch) => ch.id;
+const channelId = (ch) => ch?.id;
 const quality = (ch) => {
   const name = norm(ch.name);
   if (/\b(4k|uhd)\b/.test(name)) return 4;
@@ -76,7 +76,7 @@ function find(channels) {
 }
 
 function tiles(host, state) {
-  const channels = host.repo.playlist()?.channels || EMPTY;
+  const channels = host.repo.sportsChannels().channels;
   if (state.channels !== channels) {
     state.channels = channels;
     state.found = find(channels);
@@ -116,57 +116,70 @@ function guideLine(channel, now) {
   return [`Next: ${day}${formatTime(next.start)}`, false];
 }
 
+function networkDetails(host, state) {
+  const playing = host.playing?.()?.channel;
+  const live =
+    playing &&
+    state.cards.find(
+      (t) =>
+        channelId(t.lead) === channelId(playing) ||
+        t.others.some((c) => channelId(c) === channelId(playing))
+    );
+  const tile = live || state.cards[state.index];
+  if (!tile) return "";
+  const [line] = tile.lead
+    ? guideLine(tile.lead, host.now())
+    : ["Not found. OK to choose a channel"];
+  return `<small>${escapeHtml(tile.net.name)}</small><b>${escapeHtml(line)}</b><small>${tile.lead ? (state.video && tile !== live ? "OK: play here" : "OK: full screen") : "OK: choose a channel"}</small><small>Hold OK: other copies, pick a channel</small>`;
+}
+
 function render(host, state) {
-  const bySport = new Map();
   const now = host.now();
   const all = tiles(host, state);
-  all.forEach((tile) => {
-    const sport = leagueOf(tile.net.league)?.sport || (tile.net.id === "golf" ? "GOLF" : "TENNIS");
-    if (!bySport.has(sport)) bySport.set(sport, []);
-    bySport.get(sport).push(tile);
-  });
   const guides = all.map((tile) => tile.lead).filter(Boolean);
   const guideKey = `${Math.floor(now / 300000)}:${guides.map(channelId).join(",")}`;
   if (guideKey !== state.guideKey) {
     state.guideKey = guideKey;
     LiveTvGuide.request(guides);
   }
-  state.cards = [];
-  let row = -1;
-  const sections = Array.from(bySport, ([sport, group]) => {
-    const sorted = group.filter((t) => t.lead).concat(group.filter((t) => !t.lead));
-    const combined = sorted.length > 1 && sorted.every((t) => !t.lead);
-    const cards = combined ? [{ ...sorted[0], group: sorted }] : sorted;
-    row += 1;
-    return `<h3 class="sports-tables-group">${escapeHtml(SPORTS[sport]?.label || sport)}</h3><div class="sports-networks-row">${cards
-      .map((tile, col) => {
-        const { net, lead, others } = tile;
-        const pos = state.cards.push({ ...tile, row, col }) - 1;
-        const [line, live] = lead
-          ? guideLine(lead, now)
-          : ["Not found. OK to choose a channel", false];
-        const title = tile.group ? tile.group.map((t) => t.net.name).join(" · ") : net.name;
-        return `<div tabindex="-1" class="sports-networks-card focusable${combined ? " is-combined" : ""}" data-zone="${ZONE}" data-pos="${pos}">
-        <div class="sports-networks-logo" style="background:${net.color}">${lead?.logo ? channelLogo(lead) : escapeHtml(net.mark)}</div>
-        <div class="sports-networks-text"><strong>${escapeHtml(title)}${others.length ? ` <small>+${others.length}</small>` : ""}</strong>
-        <span class="${live ? "is-up" : ""}">${escapeHtml(line)}</span>${lead ? `<span>${escapeHtml(lead.name)}</span>` : ""}</div></div>`;
-      })
-      .join("")}</div>`;
-  }).join("");
-  return `<section class="sports-tables-page sports-networks"><div class="sports-tables-msg">Each league's own channel, found in your playlists by name.</div>
-    <div class="sports-tables-rows sports-networks-list">${sections}</div>
-    <footer class="sports-tables-hint">OK: watch · Hold OK: other copies, pick a channel</footer></section>`;
+  state.cards = all
+    .filter((t) => t.lead)
+    .concat(all.filter((t) => !t.lead))
+    .map((tile, row) => ({ ...tile, row, col: 0 }));
+  state.video = Boolean(host.videoAvailable?.());
+  const playing = host.playing?.()?.channel;
+  const start = Math.max(0, Math.min(state.index - 3, state.cards.length - 8));
+  const sections = state.cards
+    .slice(start, start + 8)
+    .map(({ net, lead, others }, i) => {
+      const [line, live] = lead
+        ? guideLine(lead, now)
+        : ["Not found. OK to choose a channel", false];
+      const isPlaying =
+        playing &&
+        (channelId(lead) === channelId(playing) ||
+          others.some((c) => channelId(c) === channelId(playing)));
+      return `<div tabindex="-1" class="sports-networks-card mui-focusable focusable" data-zone="${ZONE}" data-pos="${start + i}">
+      <div class="sports-networks-logo" style="background:${net.color}">${lead?.logo ? channelLogo(lead) : escapeHtml(net.mark)}</div>
+      <div class="sports-networks-text"><strong>${escapeHtml(net.name)}${others.length ? ` <small>+${others.length}</small>` : ""}</strong><span class="${live ? "is-up" : ""}">${escapeHtml(line)}</span></div>
+      ${isPlaying ? '<span class="mui-tag is-live">PLAYING</span>' : ""}</div>`;
+    })
+    .join("");
+  return `<section class="sports-tables-page sports-networks${state.video ? " has-video" : ""}"><div class="sports-tables-rows sports-networks-list">${sections}</div><aside class="sports-networks-side">${state.video ? '<div class="sports-video-slot"></div>' : ""}<div class="sports-networks-details">${networkDetails(host, state)}</div></aside></section>`;
 }
 
 function mark(host, state, index) {
   const viewport = state.root?.querySelector(".sports-networks-list");
   const el = viewport?.querySelector(`[data-pos="${index}"]`);
-  if (!el) return;
+  if (index < 0 || index >= state.cards.length) return;
   state.index = index;
+  if (!el) {
+    host.render();
+    return;
+  }
   host.mark(el);
-  if (el.offsetTop - 5 < viewport.scrollTop) viewport.scrollTop = el.offsetTop - 5;
-  if (el.offsetTop + el.offsetHeight + 5 > viewport.scrollTop + viewport.clientHeight)
-    viewport.scrollTop = el.offsetTop + el.offsetHeight + 5 - viewport.clientHeight;
+  const details = state.root.querySelector(".sports-networks-details");
+  if (details) details.innerHTML = networkDetails(host, state);
 }
 
 function save(host, tile, field, channel) {
@@ -203,7 +216,7 @@ function renderMenu(host, state) {
       mode === "copies"
         ? "OK uses that copy."
         : "Select Search channels to filter by name or group.";
-    const all = host.repo.playlist()?.channels || EMPTY;
+    const all = host.repo.sportsChannels().channels;
     const terms = norm(state.query || "")
       .split(" ")
       .filter(Boolean);
@@ -332,7 +345,7 @@ function activate(host, tile, hold) {
   if (tile.group) host.openDialog(menu, { tile, mode: "choose" });
   else if (!tile.lead) host.openDialog(menu, { tile, mode: "pick" });
   else if (hold) host.openDialog(menu, { tile });
-  else host.play(tile.lead);
+  else if (!host.playHere?.(tile.lead)) host.play(tile.lead);
 }
 
 function cancelHold(state) {

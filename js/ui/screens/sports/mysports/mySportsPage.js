@@ -8,13 +8,17 @@
 // (Follow Teams & Leagues); the gear opens the Sports settings.
 
 import { registerSports } from "../sportsExtensions.js";
-import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
-import { clamp, guideLine } from "../sportsParts.js";
+import { escapeHtml } from "../../home/homeUtils.js";
+import { clamp, icon, patchMatchCard, spotlightTable } from "../sportsParts.js";
 import { SPORTS, sportsOrder } from "../../../../livetv/sports/sportsCatalog.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
 import { SportsMyFeed } from "../../../../livetv/sports/sportsTeams.js";
-import { buildMySports } from "../../../../livetv/sports/sportsRows.js";
+import {
+  createSportsRowSnapshot,
+  rowStartAt,
+  lastResultBefore
+} from "../../../../livetv/sports/sportsRows.js";
 import {
   followedSports,
   followsEmpty,
@@ -25,7 +29,6 @@ import {
   ICON_STAR,
   MY_SPORTS,
   channelOf,
-  gameName,
   heroCard,
   keepHost,
   knownEvents,
@@ -34,8 +37,7 @@ import {
   rowCard,
   rowHeader,
   shownPageId,
-  watchGame,
-  whenLabel
+  watchGame
 } from "./mySportsParts.js";
 import {
   closeEditor,
@@ -43,6 +45,7 @@ import {
   editorClick,
   editorFocus,
   editorKey,
+  editorKeyUp,
   openEditor,
   renderEditor
 } from "./mySportsEditor.js";
@@ -50,9 +53,9 @@ import {
 const ZONE = `page:${MY_SPORTS}`;
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
 const HOLD_MS = 500;
-const PREVIEW_DELAY_MS = 450;
-// A card and the space after it (444 + 24 px).
-const CARD_STEP = 468;
+const PREVIEW_DELAY_MS = 150;
+const ROW_WINDOW = 5;
+const buildMySports = createSportsRowSnapshot();
 
 // What the next opening of the page asks for (a sport button, the pencil, Settings).
 const pending = { sport: null, editor: false };
@@ -63,7 +66,9 @@ function pageData(host, state) {
   const follows = SportsFollows.get();
   const now = host.now();
   const page = buildMySports({ events: knownEvents(host), follows, now, sport: state.sport });
+  if (!state.cols) state.cols = {};
   state.page = page;
+  state.now = now;
   state.follows = follows;
   return page;
 }
@@ -80,14 +85,18 @@ function currentRow(state) {
 function colOf(row, state) {
   const id = state.cols[row.key];
   const at = id ? row.events.findIndex((ev) => ev.id === id) : -1;
-  return at >= 0 ? at : clamp(row.startIndex, 0, row.events.length - 1);
+  return at >= 0 ? at : rowStartAt(row, state.now);
 }
 
 function focusedEvent(state) {
   const row = currentRow(state);
   if (row) return row.events[colOf(row, state)] || null;
   const heroes = state.page?.heroes || [];
-  return heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] || null;
+  return (
+    heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] ||
+    rowsWithGames(state)[0]?.events[0] ||
+    null
+  );
 }
 
 // The highlight on something that's there (rows come and go as games load).
@@ -107,14 +116,17 @@ function renderTop(host, state) {
   const now = host.now();
   const heroes = state.page.heroes;
   const heroAt = clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1));
-  const hero = heroes[heroAt];
+  const hero = heroes[heroAt] || rowsWithGames(state)[0]?.events[0];
   const focusedHero = state.focus === "hero";
   const preview =
     !focusedHero && state.previewId
       ? knownEvents(host).find((ev) => ev.id === state.previewId)
       : null;
-  const shown = preview || hero;
-  if (!hero || !shown) {
+  const playing = host.playing();
+  const onAir = playing && knownEvents(host).find((ev) => ev.id === playing.eventId);
+  const shown = onAir || preview || hero;
+  const slot = playing || host.returningVideo() ? host.videoSlot() : "";
+  if (!shown && !slot) {
     let text = "Nothing coming up yet.";
     if (followsEmpty(follows)) text = "Follow teams and leagues to see their games here.";
     else if (state.sport) text = `Nothing coming up in ${SPORTS[state.sport]?.label || ""} yet.`;
@@ -122,10 +134,12 @@ function renderTop(host, state) {
     return `
       <div class="mysports-empty">
         <span class="mysports-empty-text">${escapeHtml(loading && !followsEmpty(follows) ? "Getting your teams' games…" : text)}</span>
-        <button type="button" class="sports-pill sports-action focusable${focusedHero ? " focused" : ""}" data-zone="${ZONE}" data-pos="hero"><span class="sports-pill-label">✎  Follow Teams &amp; Leagues</span></button>
+        <button type="button" class="sports-pill sports-action focusable${focusedHero ? " focused" : ""}" data-zone="${ZONE}" data-pos="hero">${icon("edit")}<span class="sports-pill-label">Follow Teams &amp; Leagues</span></button>
       </div>`;
   }
   const matches = host.matches();
+  if (!shown)
+    return `${slot}<div class="mysports-empty"><button class="sports-pill focusable" data-zone="${ZONE}" data-pos="hero">${escapeHtml(playing?.channel?.name || "Now playing")}</button></div>`;
   const card = heroCard({
     ev: shown,
     index: preview ? 0 : heroAt,
@@ -138,79 +152,28 @@ function renderTop(host, state) {
     focused: focusedHero,
     zone: ZONE
   });
-  return `${card}<div class="mysports-side">${renderSide(host, shown, hide)}</div>`;
+  const table = !slot ? spotlightTable(host, shown) : "";
+  return `${slot}${card}${table ? `<div class="mysports-side">${table}</div>` : ""}`;
 }
 
-// Beside the big card: the game it shows, and your channels for it.
-function renderSide(host, ev, hide) {
-  const now = host.now();
-  const ms = host.matches().get(ev.id) || [];
-  let line;
-  if (!SportsRepository.source()) line = "No playlist yet: add one in Live TV to watch games here";
-  else if (!ms.length && ev.state === "POST") line = "Finished";
-  else if (!ms.length) line = "Not found on your channels yet  ·  OK: game page";
-  else if (ms.length === 1) line = `On ${ms[0].channel.name}  ·  Hold OK to watch it`;
-  else line = `On ${ms.length} of your channels  ·  Hold OK to watch it`;
-  const rows =
-    ev.state === "POST"
-      ? []
-      : host
-          .channelGroups(ev)
-          .slice(0, 4)
-          .map((group) => {
-            const m = group[0];
-            const g = guideLine(ev, m, now);
-            return `
-            <div class="sports-side-channel">
-              <span class="sports-side-channel-text">
-                <span class="sports-side-channel-name">${escapeHtml(m.channel.name)}</span>
-                ${g ? `<span class="sports-guide is-${g.kind}"><span class="sports-guide-dot"></span>${escapeHtml(g.text)}</span>` : ""}
-              </span>
-              ${m.quality?.label ? `<span class="sports-side-quality">${escapeHtml(m.quality.label)}</span>` : ""}
-            </div>`;
-          });
-  return `
-    <div class="mysports-side-title">${escapeHtml([gameName(ev), whenLabel(ev, now, hide)].join("  ·  "))}</div>
-    <div class="sports-side-line">${escapeHtml(line)}</div>
-    ${rows.length ? `<div class="sports-side-label">ON YOUR CHANNELS</div>${rows.join("")}` : ""}`;
+function renderRows() {
+  return `<div class="mysports-rows-viewport"><div class="mysports-rows"></div></div>`;
 }
 
-function renderRows(host, state) {
-  const settings = host.settings();
-  const hide = Boolean(settings.hideScores);
-  const now = host.now();
-  const matches = host.matches();
-  const blocks = state.page.rows.map((row) => {
-    if (!row.events.length) {
-      return `
-        <div class="mysports-row" data-row="${escapeAttribute(row.key)}">
-          ${rowHeader(row)}
-          <div class="mysports-row-none">No games found for ${escapeHtml(row.title)} yet. They show here as soon as the schedule has them.</div>
-        </div>`;
-    }
-    const col = colOf(row, state);
-    const focusedRow = state.focus === row.key;
-    const cards = row.events.map((ev, i) =>
-      rowCard({
-        ev,
-        pos: `${row.key}|${i}`,
-        focused: focusedRow && i === col,
-        follows: state.follows,
-        now,
-        hideScores: hide,
-        channel: channelOf(ev, matches),
-        zone: ZONE
-      })
-    );
-    const shift = col * CARD_STEP;
-    return `
-      <div class="mysports-row" data-row="${escapeAttribute(row.key)}">
-        ${rowHeader(row)}
-        <div class="mysports-row-viewport"><div class="mysports-row-cards" style="-webkit-transform:translateX(${-shift}px);transform:translateX(${-shift}px)">${cards.join("")}</div></div>
-      </div>`;
+function rowHtml(host, state, row, ev, i) {
+  const matches = host.matches().get(ev.id) || [];
+  return rowCard({
+    ev,
+    pos: `${row.key}|${i}`,
+    focused: false,
+    hideScores: Boolean(host.settings().hideScores),
+    channel: channelOf(ev, host.matches()),
+    more: Math.max(0, matches.length - 1),
+    choice: host.settings().cardStyle,
+    playing: host.playing()?.eventId === ev.id,
+    reminded: Boolean(reminderFor(state.follows, ev.id)),
+    zone: ZONE
   });
-  const top = state.rowTop || 0;
-  return `<div class="mysports-rows-viewport"><div class="mysports-rows" style="-webkit-transform:translateY(${-top}px);transform:translateY(${-top}px)">${blocks.join("")}</div></div>`;
 }
 
 function render(host, state) {
@@ -222,7 +185,7 @@ function render(host, state) {
     <div class="mysports">
       <div class="mysports-top">${renderTop(host, state)}</div>
       ${renderRows(host, state)}
-      <div class="mysports-hint">OK: game info  ·  Hold OK: watch it  ·  ◀ ▶ through a row</div>
+      <div class="mysports-hint">OK: game info  ·  Hold OK: watch it</div>
     </div>`;
 }
 
@@ -237,26 +200,117 @@ function targetOf(state, root) {
 }
 
 // The highlighted row's heading near the top, its card at the row's left edge.
-function placeRows(state, root) {
-  const rows = root?.querySelector(".mysports-rows");
-  if (!rows) return;
-  let top = 0;
-  const row = currentRow(state);
-  if (row) {
-    const block = rows.querySelector(`[data-row="${row.key.replace(/"/g, '\\"')}"]`);
-    if (block) top = block.offsetTop;
-    const cards = block?.querySelector(".mysports-row-cards");
-    if (cards) {
-      const shift = colOf(row, state) * CARD_STEP;
-      cards.style.webkitTransform = `translateX(${-shift}px)`;
-      cards.style.transform = `translateX(${-shift}px)`;
+function placeRows(host, state, root) {
+  const container = root?.querySelector(".mysports-rows");
+  if (!container) return;
+  const rows = rowsWithGames(state);
+  const start = Math.max(
+    0,
+    rows.findIndex((row) => row.key === state.focus)
+  );
+  const wanted = rows.slice(
+    Math.min(start, Math.max(0, rows.length - 2)),
+    Math.min(start, Math.max(0, rows.length - 2)) + 2
+  );
+  wanted.forEach((row, i) => {
+    const before = container.children[i];
+    let block = Array.prototype.find.call(
+      container.children,
+      (node) => node.dataset.row === row.key
+    );
+    if (!block) {
+      block = document.createElement("section");
+      block.className = "mysports-row";
+      block.dataset.row = row.key;
+      block.innerHTML = `${rowHeader(row)}<span class="mysports-earlier">${icon("previous")}</span><div class="mysports-row-viewport"><div class="mysports-row-cards"></div></div>`;
+    }
+    if (before !== block) container.insertBefore(block, before || null);
+    const hide = Boolean(host.settings().hideScores);
+    const last = lastResultBefore(row, rowStartAt(row, state.now));
+    const title = block.querySelector(".mysports-row-head");
+    if (title) {
+      let pill = title.querySelector(".mysports-last-result");
+      if (last && !hide) {
+        if (!pill) {
+          pill = document.createElement("span");
+          pill.className = "mysports-last-result";
+          title.appendChild(pill);
+        }
+        pill.innerHTML = `${icon("previous")}${escapeHtml(`${last.away.team.abbr} ${last.away.score ?? "–"} – ${last.home.score ?? "–"} ${last.home.team.abbr}`)}`;
+      } else if (pill) pill.remove();
+    }
+    const slot = block.querySelector(".mysports-row-cards");
+    const col = colOf(row, state);
+    const existing = {};
+    Array.prototype.forEach.call(slot.children, (node) => {
+      existing[node.dataset.pos] = node;
+    });
+    const shown = row.events.slice(col, col + ROW_WINDOW);
+    shown.forEach((ev, j) => {
+      const pos = `${row.key}|${col + j}`;
+      let node = existing[pos];
+      const html = rowHtml(host, state, row, ev, col + j);
+      if (!node) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        node = tmp.firstElementChild;
+      } else patchMatchCard(node, html);
+      const at = slot.children[j];
+      if (at !== node) slot.insertBefore(node, at || null);
+    });
+    while (slot.children.length > shown.length) slot.removeChild(slot.lastElementChild);
+    block.classList.toggle("has-earlier", col > 0);
+  });
+  while (container.children.length > wanted.length)
+    container.removeChild(container.lastElementChild);
+}
+
+function refresh(host, state, root) {
+  if (state.editor || !root?.querySelector(".mysports")) return false;
+  const previous = JSON.stringify(
+    rowsWithGames(state).map((row) => [row.key, row.events.map((ev) => ev.id)])
+  );
+  pageData(host, state);
+  if (
+    JSON.stringify(rowsWithGames(state).map((row) => [row.key, row.events.map((ev) => ev.id)])) !==
+    previous
+  )
+    return false;
+  placeRows(host, state, root);
+  refreshTop(host, state, root);
+  return true;
+}
+
+function refreshTop(host, state, root) {
+  const top = root?.querySelector(".mysports-top");
+  if (!top) return;
+  const html = renderTop(host, state);
+  if (top.dataset.html === html) return;
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  const card = top.querySelector(".mysports-hero");
+  const newCard = next.querySelector(".mysports-hero");
+  if (
+    card &&
+    newCard &&
+    Boolean(top.querySelector(".sports-video-slot")) ===
+      Boolean(next.querySelector(".sports-video-slot"))
+  ) {
+    card.innerHTML = newCard.innerHTML;
+    const side = top.querySelector(".mysports-side");
+    const newSide = next.querySelector(".mysports-side");
+    if (side && newSide) side.innerHTML = newSide.innerHTML;
+    else if (side) side.remove();
+    else if (newSide) top.appendChild(newSide);
+  } else {
+    const active = top.contains(document.activeElement);
+    top.innerHTML = html;
+    if (active) {
+      const target = targetOf(state, root);
+      if (target) host.mark(target);
     }
   }
-  if (top !== state.rowTop) {
-    state.rowTop = top;
-    rows.style.webkitTransform = `translateY(${-top}px)`;
-    rows.style.transform = `translateY(${-top}px)`;
-  }
+  top.dataset.html = html;
 }
 
 function focus(host, state, root) {
@@ -265,9 +319,9 @@ function focus(host, state, root) {
     editorFocus(host, state, root);
     return;
   }
+  placeRows(host, state, root);
   const target = targetOf(state, root) || root?.querySelector(".focusable");
   if (target) host.mark(target);
-  placeRows(state, root);
 }
 
 // Moving within the page: only the highlight, the rows and (after a pause) the big card change.
@@ -281,15 +335,10 @@ function moved(host, state) {
   clearTimeout(state.previewTimer);
   const ev = state.focus === "hero" ? null : focusedEvent(state);
   const wanted = ev ? ev.id : null;
-  if (wanted === state.previewId) return;
   state.previewTimer = setTimeout(() => {
-    if (host.isLeaving() || state.editor) return;
+    if (host.isLeaving() || state.editor || host.pageId() !== MY_SPORTS) return;
     state.previewId = wanted;
-    const top = document.querySelector(".sports-page-body .mysports-top");
-    if (!top) return;
-    top.innerHTML = renderTop(host, state);
-    const again = targetOf(state, document.querySelector(".sports-page-body"));
-    if (again) host.mark(again);
+    refreshTop(host, state, root);
   }, PREVIEW_DELAY_MS);
 }
 
@@ -322,11 +371,10 @@ function moveCol(host, state, delta) {
   if (state.focus === "hero") {
     const count = state.page?.heroes.length || 0;
     if (count < 2) return true;
-    // Round and round: past the last game back to the first.
-    state.heroIndex = (((state.heroIndex + delta) % count) + count) % count;
+    state.heroIndex = clamp(state.heroIndex + delta, 0, count - 1);
     const top = document.querySelector(".sports-page-body .mysports-top");
     if (top) {
-      top.innerHTML = renderTop(host, state);
+      refreshTop(host, state, document.querySelector(".sports-page-body"));
       focus(host, state, document.querySelector(".sports-page-body"));
     } else host.render();
     return true;
@@ -363,7 +411,11 @@ function pressStart(host, state, event) {
 function focusedHero(state) {
   const heroes = state.page?.heroes || [];
   if (state.previewId) return null;
-  return heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] || null;
+  return (
+    heroes[clamp(state.heroIndex, 0, Math.max(0, heroes.length - 1))] ||
+    rowsWithGames(state)[0]?.events[0] ||
+    null
+  );
 }
 
 function pressEnd(host, state) {
@@ -390,6 +442,7 @@ function onKey(host, code, state, event) {
 }
 
 function onKeyUp(host, code, state) {
+  if (state.editor) return editorKeyUp(host, code, state);
   if (code !== KEY.ENTER || state.editor) return false;
   return pressEnd(host, state);
 }
@@ -397,6 +450,13 @@ function onKeyUp(host, code, state) {
 function onBack(host, state) {
   if (state.editor) {
     if (!editorBack(host, state)) closeEditor(host, state);
+    return true;
+  }
+  const row = currentRow(state);
+  const start = row ? rowStartAt(row, host.now()) : 0;
+  if (row && colOf(row, state) !== start) {
+    state.cols[row.key] = row.events[start]?.id;
+    moved(host, state);
     return true;
   }
   return false;
@@ -436,8 +496,9 @@ function enter(host, state) {
   state.previewId = null;
   state.rowTop = 0;
   if (pending.editor) {
+    const tab = pending.editor;
     pending.editor = false;
-    openEditor(host, state, { quiet: true });
+    openEditor(host, state, { quiet: true, tab });
   } else state.editor = null;
   void SportsMyFeed.load(SportsFollows.get());
 }
@@ -467,6 +528,7 @@ registerSports("pages", {
     return render(host, state);
   },
   focus,
+  refresh,
   onKey,
   onKeyUp,
   onBack,

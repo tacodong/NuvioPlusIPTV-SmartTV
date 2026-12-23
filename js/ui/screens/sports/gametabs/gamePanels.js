@@ -191,6 +191,8 @@ export function overviewHtml(ev, data, ctx, focusedBox) {
     else heading = ev.state === "LIVE" ? "RUNNING ORDER" : "RESULTS";
     const wide = standings.some((st) => String(st.pos).length > 4);
     body = `${title(heading)}${standings.map((st) => standingRow(st, wide)).join("")}`;
+  } else if (!hide && (data?.extras?.moments?.length || data?.extras?.incidents?.length)) {
+    body = eventsHtml(ev, data.extras, plays);
   } else if (plays.length) {
     body = `${title("LATEST SCORING")}${plays
       .slice(-4)
@@ -206,6 +208,8 @@ export function overviewHtml(ev, data, ctx, focusedBox) {
   } else {
     body = `<div class="sgt-ov-dim sgt-lines-3">${esc(ev.note || ev.subtitle || league?.name || "")}</div>`;
   }
+  if (!hide && data?.extras?.stats?.length) body += statsHtml(data.extras, ctx);
+  if (!hide && data?.extras?.lineups?.length) body += lineupsHtml(data.extras);
   // What the show or event is (wrestling).
   if (ev.about) body += `<div class="sgt-ov-about">${esc(ev.about)}</div>`;
   out += `<div class="sgt-card sgt-card-details focusable${focusedBox ? " focused" : ""}" data-zone="tab:overview" data-pos="0">${body}</div>`;
@@ -261,7 +265,7 @@ function chanceBar(ev, x, ctx) {
 }
 
 export function infoHtml(ev, x, ctx, showOdds) {
-  let out = "";
+  let out = `<div class="sgt-card">${title("GAME INFO")}${ev.startMs ? `<div class="sgt-info-line">${esc(`${fullDate(ev.startMs)} · ${startLabel(ev)}`)}</div>` : ""}${ev.broadcasts?.length ? `<div class="sgt-info-line">${esc(ev.broadcasts.join(" · "))}</div>` : ""}</div>`;
   if (x.venue != null || x.tempF != null || x.referee != null || x.attendance != null) {
     out += title("MATCH INFO");
     const lines = [];

@@ -46,7 +46,7 @@ function rowsFor(ev, host) {
 }
 
 function line({ name, detail, zone, index, decoration = "", key = "" }) {
-  return `<button type="button" class="sports-replay-line focusable" data-zone="${zone}" data-pos="${index}" data-replay-key="${escapeAttribute(key)}">${decoration}<span class="sports-replay-name"><span>${escapeHtml(name)}</span></span><span class="sports-replay-detail">${escapeHtml(detail)}</span></button>`;
+  return `<button type="button" class="sports-replay-line mui-focusable focusable" data-zone="${zone}" data-pos="${index}" data-replay-key="${escapeAttribute(key)}">${decoration}<span class="sports-replay-name"><span>${escapeHtml(name)}</span></span><span class="sports-replay-detail">${escapeHtml(detail)}</span></button>`;
 }
 
 function swatch(ev) {
@@ -157,26 +157,13 @@ export function onReplayColumnClick(ev, host, node, state) {
 
 registerSports("gameTabs", {
   id: REPLAY_TAB_ID,
-  order: 95,
-  label: () => "Highlights",
+  order: -20,
+  label: () => "Replays",
   available: (ev) => ev.state === "POST",
   render: (ev, host) => renderList(ev, host, TAB_ZONE),
   focusable: replayRowsAvailable,
   focus: (ev, host, state, root) => focusRow(ev, host, state, root, TAB_ZONE),
   onKey: (ev, host, code, state) => onReplayKey(ev, host, code, state, TAB_ZONE),
-  onClick: onReplayColumnClick
-});
-
-// A finished game's right column (the screen's gameColumns hook).
-registerSports("gameColumns", {
-  id: "replays",
-  order: 10,
-  zone: REPLAY_COLUMN_ZONE,
-  replacesTab: REPLAY_TAB_ID,
-  available: (ev) => ev?.state === "POST",
-  render: renderReplayColumn,
-  focus: focusReplayColumn,
-  onKey: onReplayColumnKey,
   onClick: onReplayColumnClick
 });
 

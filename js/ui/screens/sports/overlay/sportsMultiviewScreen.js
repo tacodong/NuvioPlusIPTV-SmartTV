@@ -25,6 +25,7 @@ import {
   SportsWatchLaunch,
   channelById,
   playbackParamsFor,
+  rememberWorkingChannel,
   resolveMatch,
   watchFilters,
   watchGames,
@@ -119,7 +120,13 @@ export const SportsMultiviewScreen = {
     this.ui = this.container.querySelector(".sports-mv-ui");
     this.panes = new MultiviewPanes({
       host: this.videoLayer,
-      onChange: () => this.scheduleRender()
+      onChange: () => {
+        this.channels.forEach((channel, id) => {
+          if (channel && this.events[id] && this.panes?.status(id) === "playing")
+            rememberWorkingChannel(this.events[id], channel.id);
+        });
+        this.scheduleRender();
+      }
     });
     this.unsubscribe = [
       SportsRepository.subscribe(() => this.scheduleRender()),
@@ -249,7 +256,7 @@ export const SportsMultiviewScreen = {
   },
 
   playGame(paneId, game, channelId) {
-    const match = resolveMatch(game.channels, channelId);
+    const match = resolveMatch(game.channels, channelId, game.event.id);
     if (!match) return false;
     this.assign(paneId, match.channel, game.event.id);
     this.focusPane(paneId);
@@ -452,6 +459,7 @@ export const SportsMultiviewScreen = {
   openPicker(pane) {
     const id = Math.max(0, Math.min(this.count() - 1, pane));
     this.picker = {
+      returnZone: this.zone,
       pane: id,
       sports: true,
       zone: "list", // tabs | actions | filters | list
@@ -474,8 +482,9 @@ export const SportsMultiviewScreen = {
   },
 
   closePicker() {
+    const returnZone = this.picker?.returnZone;
     this.picker = null;
-    this.zone = "panes";
+    this.zone = returnZone === "bar" ? "bar" : "panes";
     this.wake();
   },
 
@@ -506,7 +515,7 @@ export const SportsMultiviewScreen = {
   },
 
   groups() {
-    const list = SportsRepository.playlist()?.channels || [];
+    const list = SportsRepository.sportsChannels().channels;
     const out = [];
     const at = new Map();
     list.forEach((c) => {
@@ -557,7 +566,7 @@ export const SportsMultiviewScreen = {
         fl.findIndex((f) => f.key === p.filter)
       );
       this.filterList = fl;
-      filters = `<div class="sports-mv-filters"><div class="sports-mv-filters-in" style="-webkit-transform:translateX(-${Math.max(0, p.filterIndex - 1) * 0}px)">${fl
+      filters = `<div class="sports-mv-filters"><div class="sports-mv-filters-in" style="-webkit-transform:translateX(-${Math.max(0, p.filterIndex - 1) * 142}px)">${fl
         .map((f, i) =>
           chip(`${f.icon}  ${f.label}`, {
             selected: f.key === p.filter,
@@ -1005,13 +1014,13 @@ export const SportsMultiviewScreen = {
     else if (item.id === "full") {
       this.zone = "panes";
       this.toggleFull(this.focused);
-    } else if (item.id === "exit") this.leave(false);
+    } else if (item.id === "exit") this.leave();
   },
 
   consumeBackRequest() {
     if (this.zone === "layout") {
       this.layoutPicker = null;
-      this.zone = "panes";
+      this.zone = "bar";
       this.wake();
       this.render();
       return true;
@@ -1032,17 +1041,17 @@ export const SportsMultiviewScreen = {
       clearTimeout(this.overlayTimer);
       this.overlaysShown = false;
     } else {
-      this.leave(true);
+      this.leave();
       return true;
     }
     this.render();
     return true;
   },
 
-  /** Out of Multiview: opened while watching, the highlighted pane full screen again. */
-  leave(toSingle) {
+  /** Out of Multiview: keep the pane with sound in full screen. */
+  leave() {
     const channel = this.channels[this.focused];
-    if (toSingle && this.params.fromPlayer && channel) {
+    if (channel) {
       const eventId = this.events[this.focused] || this.gameIn(this.focused)?.id || null;
       const params = playbackParamsFor(channel, eventId);
       if (params) {

@@ -4,15 +4,16 @@
 // the games known (the screen's and the follow feeds'), opening a game.
 
 import { Router } from "../../../navigation/routerState.js";
-import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
+import { escapeHtml } from "../../home/homeUtils.js";
 import {
   MONTHS,
   WEEKDAYS,
   bandColor,
   bandStyle,
   formatTime,
+  icon,
   leagueMark,
-  sportIcon,
+  matchCard,
   teamColor,
   teamLogo
 } from "../sportsParts.js";
@@ -172,76 +173,31 @@ function rgb(c) {
 }
 
 /** LIVE, TODAY or TOMORROW in a card's top corner. */
-function cornerBadge(ev, now) {
-  if (ev.state === "LIVE") return `<span class="mysports-badge is-live">● LIVE</span>`;
-  if (ev.state === "PRE") {
-    const d = dayWordOffset(ev.startMs, now);
-    if (d === 0) return `<span class="mysports-badge is-outline">TODAY</span>`;
-    if (d === 1) return `<span class="mysports-badge is-outline">TOMORROW</span>`;
-  }
-  return "";
-}
-
-function smallBand(ev, side, showScore, dim, follows) {
-  const star = followsTeam(follows, ev.leagueId, side.team.id)
-    ? `<span class="mysports-star">★</span>`
-    : "";
-  const record = side.record
-    ? `<span class="mysports-card-record">${escapeHtml(side.record)}</span>`
-    : "";
-  return `
-    <span class="mysports-card-band${dim ? " is-dim" : ""}" style="${bandStyle(side.team)}">
-      ${teamLogo(side.team, 36, "mysports-card-logo")}
-      <span class="mysports-card-name">${side.collegeRank ? `<span class="sports-rank">${side.collegeRank}</span>` : ""}${escapeHtml(side.team.name)}${star}${showScore ? "" : record}</span>
-      ${showScore ? `<span class="mysports-card-score">${escapeHtml(side.score)}</span>` : ""}
-    </span>`;
-}
-
-function eventBlock(ev, big) {
-  const league = leagueOf(ev.leagueId);
-  const style = league?.color ? bandStyle({ color: league.color }) : "";
-  return `
-    <span class="mysports-card-event${big ? " is-big" : ""}"${style ? ` style="${style}"` : ""}>
-      <span class="mysports-card-event-label">${sportIcon(league?.sport)} ${escapeHtml((league?.name || "").toUpperCase())}</span>
-      <span class="mysports-card-event-title">${escapeHtml(ev.title || "")}</span>
-    </span>`;
-}
-
-/** A game in a row (Android RowCard): competition on top, the two teams, then when and where. */
-export function rowCard({ ev, pos, focused, follows, now, hideScores, channel, zone }) {
-  const league = leagueOf(ev.leagueId);
-  const sides = orderedSides(ev);
-  const { round, place } = splitSubtitle(ev);
-  let middle;
-  if (sides.length === 2) {
-    const showScore = hasScore(ev) && !hideScores;
-    const scores = sides.map((s) => parseFloat(s.score) || 0);
-    const lead = Math.max(scores[0], scores[1]);
-    const tied = sides[0].score === sides[1].score;
-    middle = sides
-      .map((side, i) =>
-        smallBand(ev, side, showScore, showScore && !tied && scores[i] < lead, follows)
-      )
-      .join("");
-  } else {
-    middle = eventBlock(ev, false);
-  }
-  const top = [league?.name, round].filter(Boolean).join(" · ");
-  const extra = place || ev.note || "";
-  return `
-    <div class="mysports-card focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}">
-      <span class="mysports-card-top">
-        ${leagueMark(ev, "mysports-card-mark")}
-        <span class="mysports-card-league">${escapeHtml(top)}</span>
-        ${cornerBadge(ev, now)}
-      </span>
-      <span class="mysports-card-middle">${middle}</span>
-      <span class="mysports-card-foot">
-        <span class="mysports-card-when">${escapeHtml(whenLabel(ev, now, hideScores))}</span>
-        <span class="mysports-card-place">${extra ? ` · ${escapeHtml(extra)}` : ""}</span>
-        ${channel ? `<span class="mysports-card-channel">${escapeHtml(channel)}</span>` : ""}
-      </span>
-    </div>`;
+export function rowCard({
+  ev,
+  pos,
+  focused,
+  hideScores,
+  channel,
+  more,
+  choice,
+  playing,
+  reminded,
+  zone
+}) {
+  return matchCard({
+    ev,
+    pos,
+    focused,
+    hide: hideScores,
+    channel,
+    more,
+    choice,
+    playing,
+    reminded,
+    zone,
+    extra: "mysports-match-card"
+  });
 }
 
 /**
@@ -266,7 +222,7 @@ export function heroCard({
   const mine = sides.find((s) => followsTeam(follows, ev.leagueId, s.team.id));
   const day = dayWord(ev.startMs, now).toUpperCase();
   let label;
-  if (ev.state === "LIVE") label = "● LIVE NOW";
+  if (ev.state === "LIVE") label = "LIVE NOW";
   else if (ev.state === "POST") label = `FINAL · ${day}`;
   else if (mine) label = `NEXT FOR ${mine.team.name.toUpperCase()} · ${day}`;
   else label = `COMING UP · ${day}`;
@@ -320,7 +276,7 @@ export function heroCard({
     const list = [];
     for (let i = 0; i < count; i += 1)
       list.push(`<span class="mysports-hero-dot${i === index ? " is-on" : ""}"></span>`);
-    dots = `<span class="mysports-hero-dots">${focused ? `<span class="mysports-hero-arrows">◀ ▶</span>` : ""}${list.join("")}</span>`;
+    dots = `<span class="mysports-hero-dots">${focused ? `<span class="mysports-hero-arrows">${icon("previous")}${icon("next")}</span>` : ""}${list.join("")}</span>`;
   }
   return `
     <div class="mysports-hero focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="hero">
@@ -329,7 +285,7 @@ export function heroCard({
       <span class="mysports-hero-content">
         <span class="mysports-hero-head">
           <span class="mysports-hero-label${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(label)}</span>
-          ${reminded ? `<span class="mysports-hero-bell">🔔</span>` : ""}
+          ${reminded ? `<span class="mysports-hero-bell">${icon("bell")}</span>` : ""}
           <span class="mysports-hero-mark">${leagueMark(ev, "mysports-hero-league")}</span>
         </span>
         ${middle}
@@ -356,7 +312,7 @@ export function rowHeader(row) {
     );
   } else if (row.kind === "LEAGUE" && row.league) {
     mark = leagueMark({ leagueId: row.league.id }, "mysports-row-logo");
-  } else mark = `<span class="mysports-row-star">★</span>`;
+  } else mark = `<span class="mysports-row-star">${icon("star")}</span>`;
   const ahead = row.events.filter((ev) => ev.state !== "POST").length;
   const right =
     row.kind === "UPCOMING"

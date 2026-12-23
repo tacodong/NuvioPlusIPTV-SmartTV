@@ -1490,3 +1490,90 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* MuiMySports: 160 dp spotlight, a five-line league table and two game rows. */
+.mysports-top {
+  height: 256px;
+  padding: 4px 6px 0;
+}
+.mysports-hero {
+  height: 256px;
+  border: 0;
+  border-radius: 32px;
+}
+.mysports-hero-content {
+  padding: 16px 24px;
+}
+.mysports-side {
+  -webkit-flex: 0 0 576px;
+  flex: 0 0 576px;
+  margin-left: 29px;
+}
+.mysports-side .sports-spot-table {
+  height: 100%;
+  box-sizing: border-box;
+  margin: 0;
+}
+.mysports-side .sports-spot-table-row {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+.mysports-rows {
+  padding-bottom: 0;
+}
+.mysports-row {
+  position: relative;
+  height: 256px;
+}
+.mysports-earlier {
+  display: none;
+  position: absolute;
+  top: 114px;
+  left: 0;
+  color: #bcbcbc;
+}
+.mysports-row.has-earlier .mysports-earlier {
+  display: inline-block;
+}
+.mysports-earlier .sports-icon,
+.mysports-last-result .sports-icon,
+.mysports-hero-arrows .sports-icon {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+}
+.mysports-row-viewport {
+  padding-left: 20px;
+}
+.mysports-row .mysports-row-head {
+  height: 46px;
+  margin: 0;
+  font-size: 36px;
+}
+.mysports-row .sports-match-card:first-child {
+  margin-left: 4px;
+}
+.mysports-last-result {
+  display: inline-block;
+  margin-left: 22px;
+  padding: 4px 14px;
+  border-radius: 26px;
+  background: #2d2d2d;
+  color: #b9b9b9;
+  font-size: 22px;
+  font-weight: 400;
+}
+.mysports-rows-viewport {
+  margin-top: 26px;
+}
+.mysports-row {
+  height: 294px;
+}
+
+.mysports-row-viewport {
+  padding-bottom: 63px;
+}
+.mysports-hero-logo img {
+  -webkit-filter: drop-shadow(0 1px 4px #101010);
+  filter: drop-shadow(0 1px 4px #101010);
+}

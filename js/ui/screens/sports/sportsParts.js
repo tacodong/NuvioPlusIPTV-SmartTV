@@ -5,8 +5,14 @@
 
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
-import { SPORTS, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
+import { SPORTS, homeFirst, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
 import { dayStart } from "../../../livetv/sports/sportsRepository.js";
+import { matchCardArt, matchCardStyle } from "../../../livetv/sportsCardLook.js";
+import {
+  hasStandingsFeed,
+  loadStandings,
+  tableSnapshot
+} from "../../../livetv/sports/sportsStandings.js";
 
 export const MINUTE = 60000;
 export const HOUR = 60 * MINUTE;
@@ -20,6 +26,18 @@ export const USE_12_HOUR = (() => {
 })();
 
 export const ICONS = {
+  play: "M8 5v14l11-7z",
+  pause: "M6 5h4v14H6zm8 0h4v14h-4z",
+  next: "m9 18 6-6-6-6-1.4 1.4 4.6 4.6-4.6 4.6z",
+  previous: "m15 18 1.4-1.4-4.6-4.6 4.6-4.6L15 6l-6 6z",
+  check: "m9 16.2-4.2-4.2L3.4 13.4 9 19l12-12-1.4-1.4z",
+  all: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z",
+  dot: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+  starOutline:
+    "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1L12 2zm0 4.5-1.8 3.7-4.1.6 3 2.9-.7 4.1 3.6-1.9 3.6 1.9-.7-4.1 3-2.9-4.1-.6z",
+  star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1z",
+  edit: "m3 17 12-12 4 4L7 21H3zm13-13 2-2 4 4-2 2z",
+  bell: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM4 18v-2l2-2V9a6 6 0 0 1 5-6V2h2v1a6 6 0 0 1 5 6v5l2 2v2z",
   event:
     "M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z",
   eye: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
@@ -162,7 +180,9 @@ export function teamLogo(team, size, className) {
     return `<span class="${className}"><img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
   }
   const abbr = String(team?.abbr || team?.name || "?").slice(0, 4);
-  const c = teamColor(team).join(",");
+  const c = bandColor(teamColor(team))
+    .map((v) => Math.round(v * 0.62))
+    .join(",");
   return `<span class="${className}"><span class="sports-logo-disc" style="background:rgb(${c})">${escapeHtml(abbr)}</span></span>`;
 }
 
@@ -207,7 +227,7 @@ export function showsScore(ev, hideScores) {
 
 // The badge for a game's state: LIVE, FINAL, postponed or its start time.
 export function stateBadge(ev) {
-  if (ev.state === "LIVE") return `<span class="sports-badge is-live">● LIVE</span>`;
+  if (ev.state === "LIVE") return `<span class="sports-badge is-live">${icon("dot")}LIVE</span>`;
   if (ev.state === "POST") return `<span class="sports-badge is-final">FINAL</span>`;
   if (ev.state === "OFF")
     return `<span class="sports-badge is-off">${escapeHtml((ev.status || "Postponed").toUpperCase())}</span>`;
@@ -315,4 +335,184 @@ export function guideLine(ev, match, now) {
   if (current) return { kind: "other", text: `Something else on now · ${current.title}` };
   if (Array.isArray(list)) return { kind: "none", text: "Not in this channel's guide" };
   return { kind: "none", text: "No guide info" };
+}
+
+// MuiCardStyles: cache the palette, not artwork/DOM, across score updates.
+const matchBackgrounds = new Map();
+function matchBackground(ev, choice) {
+  const sides = orderedSides(ev);
+  const base = rgbOf(leagueOf(ev.leagueId)?.color) || [57, 64, 78];
+  const a = sides.length === 2 ? teamColor(sides[0].team) : base;
+  const b = sides.length === 2 ? teamColor(sides[1].team) : base.map((v) => Math.round(v * 0.65));
+  const key = [matchCardStyle(choice), a.join(","), b.join(",")].join(":");
+  if (matchBackgrounds.has(key)) return matchBackgrounds.get(key);
+  const art = matchCardArt(a, b, choice);
+  const solid = (c) => `rgb(${c.join(",")})`;
+  let result;
+  if (art.halves) {
+    const half = (colors, angle) =>
+      `linear-gradient(${angle}deg,${solid(colors[0])},${solid(colors[1])} 52%,${solid(colors[2])})`;
+    result = {
+      style: "",
+      split: `<span class="sports-art-split" style="background:${half(art.halves[0], 210)}"></span><span class="sports-art-split is-right" style="background:${half(art.halves[1], 150)}"></span>`
+    };
+  } else {
+    const [x, y] = art.bloomSize;
+    const bloom = (c, cx, cy) =>
+      `radial-gradient(ellipse ${x}% ${y}% at ${cx}% ${cy}%,${[0, 0.2, 0.4, 0.6, 0.8, 1].map((s) => `rgba(${c.join(",")},${Math.round(0.348 * Math.pow(1 - s * s, 2) * 1000) / 1000}) ${s * 100}%`).join(",")})`;
+    const bridge = art.stops.map((color, i) => `${solid(color)} ${(i * 100) / 14}%`).join(",");
+    result = {
+      style: `background:${solid(art.stops[7])};background:${bloom(art.blooms[0], 17.66, 47.82)},${bloom(art.blooms[1], 82.34, 60.18)},linear-gradient(108deg,${bridge})`,
+      split: ""
+    };
+  }
+  if (matchBackgrounds.size >= 256) matchBackgrounds.delete(matchBackgrounds.keys().next().value);
+  matchBackgrounds.set(key, result);
+  return result;
+}
+
+export function shortSportsChannel(name) {
+  if (!name) return "";
+  return (
+    name
+      .split(" | ")[0]
+      .trim()
+      .replace(/^[A-Z]{2,3}\s*\((.+)\)\s*$/, "$1")
+      .replace(/^(?:[A-Z]{2,3}|VIP)\s*[:|]\s*/, "")
+      .replace(/\s+(?:SD|HD|FHD|UHD|4K|HEVC|H265|50FPS|60FPS)$/i, "")
+      .trim() || name.trim()
+  );
+}
+
+export function matchCard({
+  ev,
+  now,
+  hide,
+  channel,
+  more,
+  choice,
+  reminded,
+  playing,
+  zone,
+  pos,
+  extra = "",
+  focused = false
+}) {
+  const art = matchBackground(ev, choice);
+  const sides = orderedSides(ev);
+  const score =
+    showsScore(ev, hide) && sides.length === 2 && sides.every((side) => side.score != null);
+  const status =
+    ev.state === "LIVE"
+      ? hide
+        ? "LIVE"
+        : ev.status || "LIVE"
+      : ev.state === "POST"
+        ? hide
+          ? "Over"
+          : "Final"
+        : ev.hasTime
+          ? formatTime(ev.startMs)
+          : ev.note || "";
+  const caption =
+    sides.length === 2
+      ? `${sides[0].team.name} ${homeFirst(leagueOf(ev.leagueId)?.sport) ? "vs" : "at"} ${sides[1].team.name}`
+      : ev.title;
+  return `<button type="button" class="sports-match-card ${extra} focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}" data-match-id="${escapeAttribute(ev.id)}" aria-label="${escapeAttribute(caption)}">
+    <span class="sports-match-art" style="${art.style}">${art.split}</span>
+    ${leagueMark(ev, "sports-match-league")}
+    ${sides.length === 2 ? sides.map((side, i) => teamLogo(side.team, 102, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}</span>`}
+    <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${playing ? icon("play") : reminded ? icon("bell") : ""}<span>${escapeHtml(status)}</span></span>
+    <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
+    <span class="sports-match-caption">${escapeHtml(caption)}</span>
+    <span class="sports-match-channel">${escapeHtml(channel ? `${shortSportsChannel(channel)}${more ? ` +${more}` : ""}` : "")}</span>
+  </button>`;
+}
+
+// Only these strings depend on the ticking score. Keep the focused button and artwork alive.
+export function patchMatchCard(node, html) {
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  for (const selector of [
+    ".sports-match-result",
+    ".sports-match-status",
+    ".sports-match-channel"
+  ]) {
+    const old = node.querySelector(selector),
+      value = next.querySelector(selector);
+    if (old && value) {
+      if (old.className !== value.className) old.className = value.className;
+      if (old.innerHTML !== value.innerHTML) old.innerHTML = value.innerHTML;
+    }
+  }
+}
+
+// MuiMySports.SpotlightTable, also used underneath the hub's score band.
+export function spotlightTable(host, ev) {
+  const league = leagueOf(ev.leagueId);
+  if (!league || host.settings().hideScores || !hasStandingsFeed(league)) return "";
+  const entry = tableSnapshot(league);
+  if (!entry.until && !spotlightRequests.has(league.id)) {
+    spotlightRequests.add(league.id);
+    void loadStandings(league).then(({ table }) => {
+      spotlightRequests.delete(league.id);
+      if (table && !host.isLeaving()) host.refreshPanel();
+    });
+  }
+  const table = entry.table;
+  if (!table?.groups.length) return "";
+  const teams = orderedSides(ev).map((side) => side.team);
+  const isGame = (row) =>
+    teams.some(
+      (t) =>
+        String(t.id) === String(row.id) ||
+        [row.name, row.shortName].some(
+          (name) => name && name.toLowerCase() === String(t.name).toLowerCase()
+        )
+    );
+  const group = table.groups.find((g) => g.rows.some(isGame)) || table.groups[0];
+  const at = group.rows.findIndex(isGame);
+  const start = clamp(at - 1, 0, Math.max(0, group.rows.length - 5));
+  const key = table.columns?.[table.columns.length - 1]?.key;
+  return `<section class="sports-spot-table mui-card"><div class="sports-spot-table-title">${escapeHtml(table.groups.length > 1 ? group.name : league.name)} table</div>${group.rows
+    .slice(start, start + 5)
+    .map(
+      (row) =>
+        `<div class="sports-spot-table-row${isGame(row) ? " is-game" : ""}"><span>${escapeHtml(row.pos)}</span><span class="mui-ellipsis">${escapeHtml(row.shortName || row.name)}</span><strong>${escapeHtml(row.values?.[key] || "")}</strong></div>`
+    )
+    .join("")}</section>`;
+}
+const spotlightRequests = new Set();
+
+// Modern panel band (104 dp) and game-sheet header (130 dp).
+export function modernScoreBand(ev, hide, now, sheet = false) {
+  const sides = orderedSides(ev);
+  const two = sides.length === 2 && leagueOf(ev.leagueId)?.sport !== "TENNIS";
+  const colors = two
+    ? sides.map(({ team }) => bandColor(teamColor(team)).join(","))
+    : [bandColor(teamColor({ color: leagueOf(ev.leagueId)?.color })).join(","), "36,36,36"];
+  const status =
+    ev.state === "LIVE"
+      ? ["LIVE", !hide && ev.status].filter(Boolean).join(" · ")
+      : ev.state === "POST"
+        ? hide
+          ? "Over"
+          : "Final"
+        : ev.hasTime
+          ? sheet
+            ? `${fullDate(ev.startMs)} · ${formatTime(ev.startMs)}`
+            : ev.startMs - now < 24 * HOUR
+              ? untilLabel(ev.startMs, now)
+              : fullDate(ev.startMs)
+          : ev.note || "";
+  const main = !two
+    ? ev.title
+    : showsScore(ev, hide)
+      ? `${sides[0].score} – ${sides[1].score}`
+      : !sheet && ev.state === "PRE" && ev.hasTime
+        ? formatTime(ev.startMs)
+        : "vs";
+  const crest = (side) =>
+    `<span class="sports-modern-score-team" title="${escapeAttribute(side.team.name)}">${teamLogo(side.team, sheet ? 128 : 90, "sports-modern-score-logo")}<span>${escapeHtml(side.team.abbr || side.team.name)}</span></span>`;
+  return `<div class="sports-modern-score${sheet ? " is-sheet" : ""}" style="background:linear-gradient(105deg,rgb(${colors[0]}),#242424 49%,rgb(${colors[1]}))">${two ? crest(sides[0]) : ""}<div class="sports-modern-score-center"><span class="sports-modern-score-state${ev.state === "LIVE" ? " mui-tag is-live" : ""}">${escapeHtml(status)}</span><strong class="sports-modern-score-value${two ? "" : " is-event"}">${escapeHtml(main || "")}</strong><span class="sports-modern-score-league">${escapeHtml(leagueOf(ev.leagueId)?.name || "")}</span></div>${two ? crest(sides[1]) : ""}</div>`;
 }

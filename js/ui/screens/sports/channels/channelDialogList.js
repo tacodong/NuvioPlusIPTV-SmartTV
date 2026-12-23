@@ -30,6 +30,7 @@ function lines(rows) {
 function cellHtml(cell, pos, focused, query) {
   const classes = [
     "sports-chan-cell",
+    "mui-focusable",
     cell.search != null ? "sports-chan-search" : "",
     "focusable",
     cell.wide ? "is-wide" : "",
@@ -69,6 +70,7 @@ function inputOf(state) {
 
 export function listDialog(spec) {
   const def = {
+    className: "sports-channel-dialog",
     rows(host, state) {
       try {
         const rows = (spec.rows(host, state) || []).slice();

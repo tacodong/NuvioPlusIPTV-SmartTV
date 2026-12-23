@@ -1082,3 +1082,26 @@
   -webkit-align-self: flex-start;
   align-self: flex-start;
 }
+
+/* Read blocks from the Modern game page. */
+.sgt-card,
+.sgt-box {
+  border: 0;
+  border-radius: 26px;
+  background: #242424;
+}
+.sgt-title {
+  color: #a0a0a0;
+}
+.sgt-card.focused,
+.sgt-box.focused {
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+}
+.sports-replay-line {
+  border: 0;
+  border-radius: 22px;
+  background: #242424;
+}
+.sports-replay-line.focused {
+  background: #505050;
+}
