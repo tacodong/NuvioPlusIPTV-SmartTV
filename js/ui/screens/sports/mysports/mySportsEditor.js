@@ -1,5 +1,5 @@
 import { countryFlagArtwork } from "../../../components/countryFlags.js";
-import { pageIcon } from "./sportsPageIcons.js";
+import { pageIcon, sportIcon } from "./sportsPageIcons.js";
 // Modern Follow page (MuiFollowPage.kt / MuiLeagueList.kt).
 import { escapeHtml, escapeAttribute } from "../../home/homeUtils.js";
 import { clamp, leagueMark, teamLogo } from "../sportsParts.js";
@@ -14,7 +14,7 @@ import {
 } from "../../../../livetv/sports/sportsCatalog.js";
 import { leagueOrigin, teamLeaguesBySport } from "../../../../livetv/sports/sportsCurated.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
-import { SportsMyFeed, teamsOf } from "../../../../livetv/sports/sportsTeams.js";
+import { SportsMyFeed, suggestedTeams, teamsOf } from "../../../../livetv/sports/sportsTeams.js";
 import {
   followsTeam,
   moveRow,
@@ -177,7 +177,7 @@ function railHtml(ed, m) {
         "rail",
         i,
         "sports-follow-rail-row",
-        `<i>${s === FOL ? star : `<span class="sports-follow-sport-icon">${SPORTS[s]?.icon || ""}</span>`}</i><span class="mui-ellipsis${i === ed.rail ? " mui-strong" : ""}">${s === FOL ? "Following" : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
+        `<i>${s === FOL ? star : sportIcon(s)}</i><span class="mui-ellipsis${i === ed.rail ? " mui-strong" : ""}">${s === FOL ? "Following" : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
         i === ed.rail
       );
     })
@@ -312,24 +312,8 @@ function load(host, state) {
   if (m.list) return;
   if (m.sport === FOL) {
     if (ed.suggested) return;
-    const ids = Array.from(new Set(m.f.teams.map((t) => t.leagueId).concat(m.f.pins, m.f.leagues)))
-      .map(leagueOf)
-      .filter((l) => l?.kind === "TEAMS")
-      .slice(0, 3);
-    if (!ids.length) return;
     ed.loadTimer = setTimeout(async () => {
-      const out = [];
-      for (const id of ids) {
-        const teams = await teamsOf(id).catch(() => []);
-        teams
-          .filter((t) => !followsTeam(SportsFollows.get(), t.leagueId, t.id))
-          .slice(0, 4)
-          .forEach((t) => {
-            if (!out.some((o) => o.id === t.id)) out.push(t);
-          });
-        if (out.length >= 8) break;
-      }
-      ed.suggested = out.slice(0, 8);
+      ed.suggested = await suggestedTeams(m.f, { isCancelled: () => state.editor !== ed });
       if (state.editor === ed && ed.model.sport === FOL) redraw(host, state);
     }, 400);
     return;

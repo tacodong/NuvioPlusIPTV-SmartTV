@@ -116,11 +116,10 @@
 .sports-follow-rail-row small {
   font-size: 20px;
 }
-.sports-follow-sport-icon {
+.sports-follow-rail-row > i .sports-icon {
   display: block;
-  -webkit-filter: grayscale(1);
-  filter: grayscale(1);
-  font-size: 22px;
+  width: 30px;
+  height: 30px;
 }
 .sports-follow-rail-row.is-selected {
   background: var(--mui-card, #242424);

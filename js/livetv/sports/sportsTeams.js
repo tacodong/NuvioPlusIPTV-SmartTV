@@ -410,8 +410,10 @@ export async function suggestedTeams(follows, { load = teamsOf, isCancelled = ()
       .filter((t) => !following.has(`${teamFamily(t.leagueId)}|${t.id}`))
       .slice(0, 4)
       .forEach((t) => {
-        if (!seen.has(t.id)) {
-          seen.add(t.id);
+        // Ids repeat between sports.
+        const key = `${teamFamily(t.leagueId)}|${t.id}`;
+        if (!seen.has(key)) {
+          seen.add(key);
           out.push(t);
         }
       });

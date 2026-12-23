@@ -25,8 +25,15 @@
 
 ## Known differences from Android in what's ported
 
+- **One playlist at a time** in the guide. Android can show several together.
+- **One live picture at a time** in Multiview on most of these TVs: the highlighted pane plays, the others show the score.
+- **Clock:** follows the TV's region. Android's new screens always use a 12-hour clock.
+- **Program times** in the guide are off until you turn them on, as in a fresh install of Android.
 - **Search by what's on** only knows listings the TV has already loaded. An M3U playlist's guide loads whole. An Xtream login's guide loads a few channels at a time, so a show on a channel you haven't scrolled past may not be found.
-- **Play bar:** one style (Android has several), and the Backups list can't be reordered. Reminders pop up during full-screen playback only.
-- **Game page:** before kick-off, Android also shows form, table position, win chance and the last meeting at the top.
-- **Sports:** two of the five card designs (Gradient, Split); no UFC poster, trailers or highlights row; no Stalker catch-up; no TheSportsDB data that needs Brian's server.
+- **Player:** no Record button and no audio delay slider, because these TVs don't offer either to apps. Your own channel groups aren't in the player's group list. Reminders pop up during full-screen playback only.
+- **Sports:** two of the five card designs (Gradient, Split); no Stalker catch-up; no TheSportsDB data that needs Brian's server.
 - **Fix match** has no year box. Less common countries show a two-letter badge instead of a flag.
+
+## How it was checked
+
+Every ported screen was compared side by side with the real 1.2.0 app, in a desktop browser with made-up channels. A Samsung or LG TV comes next.
