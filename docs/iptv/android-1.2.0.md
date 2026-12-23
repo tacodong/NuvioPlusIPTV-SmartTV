@@ -9,11 +9,12 @@
 | Android 1.2.0                                                                                                     | Here                                                                                                                                         | Status                  |
 | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | Nuvio 1.2.0-beta.9: launch screen, library statuses, subtitle sync panel, faster pages, tracking and player fixes | Comes from NuvioMedia's own smart TV app, 1.8.0 and later                                                                                    | Merged                  |
-| New Live TV: Channels and Guide tabs, info panel, search by what's on, Detailed Rows, past shows, Fix match       | Port                                                                                                                                         | Merged, not on a TV yet |
-| Backup servers, channel lineup, Sports Hub Only playlists                                                         | Port                                                                                                                                         | Merged, not on a TV yet |
-| New play bar, channel overlay, Backups list, More menu                                                            | Port                                                                                                                                         | Merged, not on a TV yet |
-| New Sports: My Sports, game pages, Pick Your Teams, Edit League List, league networks                             | Port                                                                                                                                         | Merged, not on a TV yet |
-| Sports matching: dotted names, best channel first, remembered channel, hidden groups, league refusals             | Port                                                                                                                                         | Merged, not on a TV yet |
+| Start screen: "+ IPTV" joins the Nuvio logo                                                                       | Port                                                                                                                                         | Done, tried on an LG    |
+| New Live TV: Channels and Guide tabs, info panel, search by what's on, Detailed Rows, past shows, Fix match       | Port                                                                                                                                         | Done, tried on an LG    |
+| Backup servers, channel lineup, Sports Hub Only playlists                                                         | Port                                                                                                                                         | Done, not tried on a TV |
+| New play bar, channel overlay, Backups list, More menu                                                            | Port                                                                                                                                         | Done, tried on an LG    |
+| New Sports: My Sports, game pages, Pick Your Teams, Edit League List, league networks                             | Port                                                                                                                                         | Done, tried on an LG    |
+| Sports matching: dotted names, best channel first, remembered channel, hidden groups, league refusals             | Port                                                                                                                                         | Done, not tried on a TV |
 | Live TV on Home (off by default)                                                                                  | Port after the guide; only one video can play at a time on these TVs                                                                         | To do                   |
 | Calendar with pictures and a Week view                                                                            | Port                                                                                                                                         | To do                   |
 | Playback webhooks                                                                                                 | Port; the TV must be able to reach Home Assistant from the app                                                                               | To do                   |
@@ -31,9 +32,20 @@
 - **Program times** in the guide are off until you turn them on, as in a fresh install of Android.
 - **Search by what's on** only knows listings the TV has already loaded. An M3U playlist's guide loads whole. An Xtream login's guide loads a few channels at a time, so a show on a channel you haven't scrolled past may not be found.
 - **Player:** no Record button and no audio delay slider, because these TVs don't offer either to apps. Your own channel groups aren't in the player's group list. Reminders pop up during full-screen playback only.
+- **UFC and PFL** events load for the past 5 weeks and the next 9.
 - **Sports:** two of the five card designs (Gradient, Split); no Stalker catch-up; no TheSportsDB data that needs Brian's server.
 - **Fix match** has no year box. Less common countries show a two-letter badge instead of a flag.
 
 ## How it was checked
 
-Every ported screen was compared side by side with the real 1.2.0 app, in a desktop browser with made-up channels. A Samsung or LG TV comes next.
+Every ported screen was compared side by side with the real 1.2.0 app, in a desktop browser with made-up channels.
+
+On an LG TV (2026-12-23), with a playlist of about 16,000 channels, these worked: the start screen, the guide and its preview, full-screen playback, changing channels, the channel list, My Sports, All Events, League Networks, the UFC page, a finished game's page and its highlights, and one channel in Multiview.
+
+Not tried on a TV yet:
+
+- Game Autoplay, and the game list in Multiview (no games were live)
+- two channels at once in Multiview
+- the player's Backups list
+- the guide returning to the channel you were just watching
+- anything on a Samsung TV
