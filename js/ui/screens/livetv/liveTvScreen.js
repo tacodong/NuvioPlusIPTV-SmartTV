@@ -252,9 +252,14 @@ function timeLeftLabel(ms) {
 }
 
 function logoHtml(channel, className) {
-  const initials = String(channel?.name || "")
-    .trim()
-    .split(/\s+/)
+  const words = String(channel?.name || "")
+    .replace(/^[\[|(]?[A-Za-z]{2,3}[\]|)]\s*/, "")
+    .split(/[^0-9A-Za-z\u00c0-\u02af\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af]+/)
+    .filter(Boolean);
+  const real = words.filter(
+    (word) => !/^(USA|US|UK|FR|HD|FHD|UHD|SD|4K|TV|EAST|WEST|LHD|[0-9]+)$/i.test(word)
+  );
+  const initials = (real.length ? real : words)
     .slice(0, 2)
     .map((word) => word.charAt(0))
     .join("")
@@ -803,7 +808,13 @@ export const LiveTvScreen = {
     const next = list.find((show) => show.start > now);
     const info = (programme, label) => {
       const marks = titleMarks(programme.title);
-      return `<div class="livetv-preview-show"><span class="mui-tag">${label}</span> ${escapeHtml(formatTime(programme.start))}<h2>${escapeHtml(marks.title)} ${tagsHtml(marks)}</h2></div>`;
+      const isLive = label === "LIVE";
+      const progress = clamp(
+        (100 * (now - programme.start)) / (programme.end - programme.start),
+        0,
+        100
+      );
+      return `<div class="livetv-preview-show"><div class="livetv-preview-clock">${escapeHtml(formatTime(programme.start))}<br><span class="mui-tag${isLive ? " is-live" : ""}">${label}</span></div><div class="livetv-preview-program"><h2>${escapeHtml(marks.title)} ${tagsHtml({ ...marks, live: false })}</h2>${isLive ? `<div class="livetv-hero-progress"><span style="width:${progress.toFixed(1)}%"></span></div><p>${escapeHtml(timeLeftLabel(programme.end - now))}</p>` : ""}</div></div>`;
     };
     return `${logoHtml(playing, "livetv-preview-logo")}<h2>${escapeHtml(playing.name)}</h2>${current ? info(current, "LIVE") : ""}${current?.description ? `<p class="livetv-preview-description">${escapeHtml(current.description)}</p>` : ""}${next ? info(next, "NEXT") : ""}${!current && !next ? "<p>No guide for this channel</p>" : ""}`;
   },
@@ -1283,8 +1294,13 @@ export const LiveTvScreen = {
     if (this.zone === "header") {
       return main.querySelector(`[data-zone="header"][data-row="${this.headerIndex}"]`);
     }
-    if (this.popup)
-      return main.querySelector(`[data-zone="popup"][data-row="${this.popup.index}"]`);
+    if (this.popup) {
+      if (this.popup.dayFocus >= 0)
+        return this.container.querySelector(
+          `[data-zone="popup-day"][data-row="${this.popup.dayFocus}"]`
+        );
+      return this.container.querySelector(`[data-zone="popup"][data-row="${this.popup.index}"]`);
+    }
     if (this.zone === "top")
       return main.querySelector(`[data-zone="top"][data-row="${this.topIndex}"]`);
     if (this.zone === "gear") {
@@ -1662,25 +1678,27 @@ export const LiveTvScreen = {
         if (!days.has(day)) days.set(day, []);
         days.get(day).push(programme);
       });
-    const actions = Array.from(days, ([day, programmes]) => ({
-      label: `${dayLabel(day)} · ${new Date(day).toLocaleDateString()}`,
-      run: () => {
-        this.openPopup(
-          "Past shows",
-          channel.name,
-          programmes.map((programme) => ({
-            label: `${formatTime(programme.start)}  ${titleMarks(programme.title).title}`,
-            run: () => this.playArchive(channel, programme)
-          }))
-        );
-      }
-    }));
-    this.popup = this.popupStack.pop() || null;
-    this.openPopup(
-      "Past shows",
-      actions.length ? channel.name : "No past shows available",
-      actions.length ? actions : [{ label: "Close", run: () => this.closePopup() }]
-    );
+    const actions = [];
+    const dayPills = [];
+    days.forEach((programmes, day) => {
+      const heading = `${dayLabel(day)} · ${new Date(day).toLocaleDateString()}`;
+      dayPills.push({ label: dayLabel(day), index: actions.length });
+      programmes.forEach((programme, index) =>
+        actions.push({
+          heading: index === 0 ? heading : "",
+          time: formatTime(programme.start),
+          label: titleMarks(programme.title).title,
+          description: programme.description || "",
+          run: () => this.playArchive(channel, programme)
+        })
+      );
+    });
+    waiting.actions = actions.length ? actions : [{ label: "Close", run: () => this.closePopup() }];
+    waiting.text = actions.length ? channel.name : "No past shows available";
+    waiting.dayPills = dayPills;
+    waiting.dayFocus = -1;
+    this.renderPopup();
+    this.applyFocus();
   },
 
   openPopup(title, text, actions) {
@@ -1703,20 +1721,36 @@ export const LiveTvScreen = {
   renderPopup() {
     this.container.querySelector(".livetv-popup-layer")?.remove();
     if (!this.popup) return;
-    const { title, text, actions, index, input } = this.popup;
-    const first = windowStart(index, actions.length, 7);
-    const html = actions
-      .slice(first, first + 7)
+    const { title, text, actions, index, input, dayPills, dayFocus } = this.popup;
+    const dayStart = Math.max(
+      0,
+      (dayFocus >= 0
+        ? dayFocus
+        : dayPills?.findIndex(
+            (entry, i) => index >= entry.index && index < (dayPills[i + 1]?.index ?? actions.length)
+          )) - 3 || 0
+    );
+    const pills = dayPills
+      ?.slice(dayStart, dayStart + 7)
       .map(
         ({ label }, i) =>
-          `<button class="mui-focusable focusable" data-zone="popup" data-row="${first + i}">${escapeHtml(label)}</button>`
+          `<button class="mui-pill mui-focusable focusable" data-zone="popup-day" data-row="${dayStart + i}">${escapeHtml(label)}</button>`
+      )
+      .join("");
+    const shown = dayPills?.length ? 4 : 7;
+    const first = windowStart(index, actions.length, shown);
+    const html = actions
+      .slice(first, first + shown)
+      .map(
+        ({ label, time, description, heading }, i) =>
+          `${heading ? `<h3>${escapeHtml(heading)}</h3>` : ""}<button class="mui-focusable focusable${time ? " livetv-archive-show" : ""}" data-zone="popup" data-row="${first + i}">${time ? `<time>${escapeHtml(time)}</time>` : ""}${escapeHtml(label)}${description ? `<small>${escapeHtml(description)}</small>` : ""}</button>`
       )
       .join("");
     this.container
-      .querySelector(".livetv-guide")
+      .querySelector(".livetv-shell")
       ?.insertAdjacentHTML(
         "beforeend",
-        `<div class="livetv-popup-layer" role="dialog" aria-label="${escapeAttribute(title)}"><div class="livetv-popup mui-card"><h2>${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}${input !== undefined ? `<input type="text" value="${escapeAttribute(input)}" aria-label="${escapeAttribute(title)}">` : ""}${html}</div></div>`
+        `<div class="livetv-popup-layer" role="dialog" aria-label="${escapeAttribute(title)}"><div class="livetv-popup mui-card"><h2>${escapeHtml(title)}</h2>${text ? `<p>${escapeHtml(text)}</p>` : ""}${input !== undefined ? `<input type="text" value="${escapeAttribute(input)}" aria-label="${escapeAttribute(title)}">` : ""}${pills ? `<div class="livetv-archive-days">${pills}</div>` : ""}${html}</div></div>`
       );
   },
 
@@ -1725,6 +1759,31 @@ export const LiveTvScreen = {
   },
 
   onPopupKey(code) {
+    const popup = this.popup;
+    if (popup.dayPills?.length) {
+      if (popup.dayFocus >= 0) {
+        if (code === KEY.LEFT || code === KEY.RIGHT)
+          popup.dayFocus = clamp(
+            popup.dayFocus + (code === KEY.LEFT ? -1 : 1),
+            0,
+            popup.dayPills.length - 1
+          );
+        else if (code === KEY.ENTER || code === KEY.DOWN) {
+          if (this.okAction) return true;
+          popup.index = popup.dayPills[popup.dayFocus].index;
+          popup.dayFocus = -1;
+        } else return code === KEY.UP;
+        this.renderPopup();
+        this.applyFocus();
+        return true;
+      }
+      if (code === KEY.LEFT || (code === KEY.UP && popup.index === 0)) {
+        popup.dayFocus = 0;
+        this.renderPopup();
+        this.applyFocus();
+        return true;
+      }
+    }
     if (code === KEY.ENTER) {
       if (!this.okAction) this.runPopupAction();
       return true;
@@ -2009,7 +2068,10 @@ export const LiveTvScreen = {
     if (!target || !this.container?.contains(target)) return;
     const zone = target.dataset.zone;
     const index = Number(target.dataset.row || 0);
-    if (zone === "popup" && this.popup) {
+    if (zone === "popup-day" && this.popup) {
+      this.popup.dayFocus = index;
+      this.onPopupKey(KEY.ENTER);
+    } else if (zone === "popup" && this.popup) {
       this.popup.index = index;
       this.runPopupAction();
     } else if (this.popup) return;
@@ -2479,7 +2541,9 @@ export const LiveTvScreen = {
             const items = row
               .map((item, col) => {
                 let end = "";
-                if (item.link) end = '<span class="livetv-gear-value">›</span>';
+                if (item.link)
+                  end =
+                    '<svg class="livetv-gear-value" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" d="m9 5 7 7-7 7"/></svg>';
                 else if (item.value)
                   end = `<span class="livetv-gear-value">${escapeHtml(item.value)}</span>`;
                 else
