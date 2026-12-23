@@ -1563,3 +1563,9 @@
   font-size: 22px;
   font-weight: 400;
 }
+.mysports-rows-viewport {
+  margin-top: 26px;
+}
+.mysports-row {
+  height: 294px;
+}

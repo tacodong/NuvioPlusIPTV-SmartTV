@@ -5,7 +5,7 @@
 
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
-import { SPORTS, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
+import { SPORTS, homeFirst, leagueOf, orderedSides } from "../../../livetv/sports/sportsCatalog.js";
 import { dayStart } from "../../../livetv/sports/sportsRepository.js";
 import { matchCardArt, matchCardStyle } from "../../../livetv/sportsCardLook.js";
 import {
@@ -33,6 +33,8 @@ export const ICONS = {
   check: "m9 16.2-4.2-4.2L3.4 13.4 9 19l12-12-1.4-1.4z",
   all: "M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z",
   dot: "M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z",
+  starOutline:
+    "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1L12 2zm0 4.5-1.8 3.7-4.1.6 3 2.9-.7 4.1 3.6-1.9 3.6 1.9-.7-4.1 3-2.9-4.1-.6z",
   star: "m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.2-6.2 3.2L7 14.2l-5-4.9 6.9-1z",
   edit: "m3 17 12-12 4 4L7 21H3zm13-13 2-2 4 4-2 2z",
   bell: "M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zM4 18v-2l2-2V9a6 6 0 0 1 5-6V2h2v1a6 6 0 0 1 5 6v5l2 2v2z",
@@ -178,7 +180,9 @@ export function teamLogo(team, size, className) {
     return `<span class="${className}"><img src="${escapeAttribute(logoUrl(team.logo, size * 2))}" alt="" onerror="this.style.visibility='hidden'"></span>`;
   }
   const abbr = String(team?.abbr || team?.name || "?").slice(0, 4);
-  const c = teamColor(team).join(",");
+  const c = bandColor(teamColor(team))
+    .map((v) => Math.round(v * 0.62))
+    .join(",");
   return `<span class="${className}"><span class="sports-logo-disc" style="background:rgb(${c})">${escapeHtml(abbr)}</span></span>`;
 }
 
@@ -410,12 +414,17 @@ export function matchCard({
         : ev.hasTime
           ? formatTime(ev.startMs)
           : ev.note || "";
-  return `<button type="button" class="sports-match-card ${extra} focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}" data-match-id="${escapeAttribute(ev.id)}" aria-label="${escapeAttribute(ev.title || sides.map((side) => side.team.name).join(" v "))}">
+  const caption =
+    sides.length === 2
+      ? `${sides[0].team.name} ${homeFirst(leagueOf(ev.leagueId)?.sport) ? "vs" : "at"} ${sides[1].team.name}`
+      : ev.title;
+  return `<button type="button" class="sports-match-card ${extra} focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}" data-match-id="${escapeAttribute(ev.id)}" aria-label="${escapeAttribute(caption)}">
     <span class="sports-match-art" style="${art.style}">${art.split}</span>
     ${leagueMark(ev, "sports-match-league")}
     ${sides.length === 2 ? sides.map((side, i) => teamLogo(side.team, 102, `sports-match-crest is-${i}`)).join("") : `<span class="sports-match-title">${escapeHtml(ev.title)}</span>`}
-    <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
     <span class="sports-match-status${ev.state === "LIVE" ? " is-live" : ""}">${playing ? icon("play") : reminded ? icon("bell") : ""}<span>${escapeHtml(status)}</span></span>
+    <span class="sports-match-result">${score ? `${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}` : ""}</span>
+    <span class="sports-match-caption">${escapeHtml(caption)}</span>
     <span class="sports-match-channel">${escapeHtml(channel ? `${shortSportsChannel(channel)}${more ? ` +${more}` : ""}` : "")}</span>
   </button>`;
 }

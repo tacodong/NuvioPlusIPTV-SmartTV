@@ -87,11 +87,7 @@ import {
   orderedLeagues,
   regionOf
 } from "../../../livetv/sports/sportsCatalog.js";
-import {
-  buildSportsPage,
-  finishedLabel,
-  upcomingLabel
-} from "../../../livetv/sports/sportsPage.js";
+import { buildSportsPage } from "../../../livetv/sports/sportsPage.js";
 import {
   DAYS_AHEAD,
   DAYS_BACK,
@@ -624,11 +620,11 @@ export const SportsScreen = {
           ? "Upcoming fights"
           : this.page.nextDay != null
             ? `Next match day · ${longDay(this.page.nextDay)}`
-            : upcomingLabel(this.day),
+            : "Upcoming events",
         events: upcoming
       },
       { key: "week", label: "This week", events: weekLong },
-      { key: "done", label: ufc ? "Past events" : finishedLabel(this.day), events: finished }
+      { key: "done", label: ufc ? "Past events" : "Finished", events: finished }
     ].filter((row) => row.events.length);
     if (ufc) {
       const { next, shown } = this.ufcData;
@@ -757,7 +753,7 @@ export const SportsScreen = {
           </section>
           <aside class="sports-side">${this.renderSide()}</aside>
         </div>
-        <div class="sports-hint">OK: game info  ·  Hold OK: watch it${this.windowInUse() ? " in the window" : ""}</div>
+
         ${this.renderStatus()}
       </div>
     `;
@@ -1084,7 +1080,7 @@ export const SportsScreen = {
             : "Nothing on this day.";
       return `<div class="sports-list">${edit}<div class="sports-empty">${escapeHtml(text)}</div></div>`;
     }
-    return `<div class="sports-list">${edit}${this.sections.map((row, i) => `<section class="sports-card-row${row.key === "ufc-next" ? " is-ufc-next" : ""}" data-hub-row="${i}"><h2 class="sports-section-title">${escapeHtml(row.label)}</h2><div class="sports-card-window"></div></section>`).join("")}</div>`;
+    return `<div class="sports-list">${this.sections.map((row, i) => `<section class="sports-card-row${row.key === "ufc-next" ? " is-ufc-next" : ""}" data-hub-row="${i}"><h2 class="sports-section-title">${escapeHtml(row.label)}</h2><div class="sports-card-window"></div></section>`).join("")}${edit}</div>`;
   },
 
   hubRowIndex() {
@@ -1099,7 +1095,12 @@ export const SportsScreen = {
     if (!list || !viewport) return;
     const active = this.hubRowIndex();
     const blocks = list.querySelectorAll(".sports-card-row");
-    const top = active < 1 ? 0 : Math.max(0, blocks[active].offsetTop - 8);
+    const top =
+      active === -1 && blocks.length
+        ? Math.max(0, list.offsetHeight - viewport.clientHeight)
+        : active < 1
+          ? 0
+          : Math.max(0, blocks[active].offsetTop - 8);
     if (this.listTop !== top || !list.style.transform) {
       this.listTop = top;
       list.style.webkitTransform = `translateY(${-top}px)`;
@@ -1391,7 +1392,7 @@ export const SportsScreen = {
       ]
         .filter(Boolean)
         .join(" ");
-      return `<button type="button" class="${classes}${focused}"${style} data-zone="actions" data-pos="${index}">${b.dot ? `<span class="sports-action-dot"></span>` : ""}<span class="sports-pill-label">${escapeHtml(b.label)}</span></button>`;
+      return `<button type="button" class="${classes}${focused}"${style} data-zone="actions" data-pos="${index}">${b.dot ? `<span class="sports-action-dot"></span>` : ""}<span class="sports-pill-label">${b.team ? icon(b.selected ? "star" : "starOutline") : /^[▦]/.test(b.label) ? icon("all") : ""}${escapeHtml(String(b.label).replace(/^[★☆▦]\s*/, ""))}</span></button>`;
     });
     return `<div class="sports-row sports-actions" data-row="actions"><div class="sports-row-inner">${pills.join("")}</div></div>`;
   },
@@ -1615,7 +1616,7 @@ export const SportsScreen = {
     const pills = buttons
       .map((b, index) => {
         const focused = this.zone === "watch" && index === this.watchIndex;
-        return `<button type="button" class="sports-pill sports-action focusable${b.selected ? " is-selected" : ""}${b.disabled ? " is-disabled" : ""}${focused ? " focused" : ""}" data-zone="watch" data-pos="${index}"><span class="sports-pill-label">${escapeHtml(b.label)}</span></button>`;
+        return `<button type="button" class="sports-pill sports-action focusable${b.selected ? " is-selected" : ""}${b.disabled ? " is-disabled" : ""}${focused ? " focused" : ""}" data-zone="watch" data-pos="${index}"><span class="sports-pill-label">${b.team ? icon(b.selected ? "star" : "starOutline") : /^[▦]/.test(b.label) ? icon("all") : ""}${escapeHtml(String(b.label).replace(/^[★☆▦]\s*/, ""))}</span></button>`;
       })
       .join("");
     let summary = null;
@@ -2496,12 +2497,15 @@ export const SportsScreen = {
     const at = this.hubRowIndex();
     const row = this.sections[at];
     if (code === KEY.UP || code === KEY.DOWN) {
-      if (code === KEY.UP && this.listIndex === 0) this.setZone(this.zoneAbove("list"));
+      if (this.listIndex === 0 && this.sections.length) {
+        if (code === KEY.UP) this.moveList(this.sections[this.sections.length - 1].start);
+      } else if (code === KEY.UP && this.listIndex === 0) this.setZone(this.zoneAbove("list"));
       else {
         const next = this.sections[at + (code === KEY.UP ? -1 : 1)];
         if (next)
           this.moveList(next.start + clamp(this.hubCols[next.key] || 0, 0, next.events.length - 1));
-        else if (code === KEY.UP) this.moveList(0);
+        else if (code === KEY.UP) this.setZone(this.zoneAbove("list"));
+        else this.moveList(0);
       }
       return true;
     }
