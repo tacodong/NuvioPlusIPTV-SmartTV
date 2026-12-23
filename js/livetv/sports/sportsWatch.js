@@ -7,6 +7,8 @@
 import { shownLeagues, sportOf, sportsOrder, SPORTS } from "./sportsCatalog.js";
 import { buildSportsPage } from "./sportsPage.js";
 import { dayStart, SportsRepository } from "./sportsRepository.js";
+import { LocalStore } from "../../core/storage/localStore.js";
+import { ProfileManager } from "../../core/profile/profileManager.js";
 import { SportsLive } from "./sportsLive.js";
 
 const MINUTE = 60000;
@@ -127,8 +129,31 @@ export function watchFilters(games, settings = {}) {
  * An explicit broadcast is a choice: losing it never tunes a different one.
  * Without a channel, the game's best match.
  */
-export function resolveMatch(matches, channelId) {
+const recentKey = (profile) => `nuvioIptv.sportsLastWorked.v1.${profile}`;
+const profileId = () => ProfileManager.getActiveProfileId() || "1";
+
+export function lastWorkingChannel(eventId, profile = profileId()) {
+  if (!eventId) return null;
+  const rows = LocalStore.get(recentKey(profile), []);
+  return Array.isArray(rows) ? rows.find((row) => row?.[0] === eventId)?.[1] || null : null;
+}
+
+// Call only for confirmed live playback, including after a successful backup.
+export function rememberWorkingChannel(eventId, channelId, profile = profileId()) {
+  if (!eventId || !channelId || lastWorkingChannel(eventId, profile) === channelId) return;
+  const key = recentKey(profile);
+  const raw = LocalStore.get(key, []);
+  const rows = Array.isArray(raw) ? raw.filter((row) => row?.[0] !== eventId) : [];
+  LocalStore.set(key, rows.concat([[eventId, channelId]]).slice(-64));
+}
+
+export function resolveMatch(matches, channelId, eventId) {
   const list = matches || [];
+  if (!channelId && eventId) {
+    const preferred = lastWorkingChannel(eventId);
+    const working = preferred && list.find((m) => m?.channel?.id === preferred);
+    if (working) return working;
+  }
   for (let i = 0; i < list.length; i += 1) {
     const m = list[i];
     if (!m?.channel) continue;
@@ -139,15 +164,16 @@ export function resolveMatch(matches, channelId) {
 }
 
 /** The channel id in the player's params ("livetv:<source>:<channel>"), or "". */
-export function channelIdFromParams(params, sourceId = SportsRepository.source()?.id) {
+export function channelIdFromParams(params, sourceId) {
   const itemId = String(params?.itemId || "");
+  if (sourceId === undefined) return /^livetv:[^:]+:(.+)$/.exec(itemId)?.[1] || "";
   const prefix = `livetv:${sourceId || ""}:`;
   return sourceId && itemId.indexOf(prefix) === 0 ? itemId.slice(prefix.length) : "";
 }
 
 export function channelById(id) {
   if (!id) return null;
-  const list = SportsRepository.playlist()?.channels || [];
+  const list = SportsRepository.sportsChannels().channels;
   for (let i = 0; i < list.length; i += 1) if (list[i].id === id) return list[i];
   return null;
 }
