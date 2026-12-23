@@ -863,6 +863,14 @@
   background: var(--mui-card, #242424);
   font-size: 24px;
 }
+/* A few minutes long: the usual padding would push it under the next card. */
+.livetv-cell.is-narrow {
+  padding: 0;
+  border-radius: 9px;
+}
+.livetv-cell.is-narrow > .livetv-cell-title {
+  visibility: hidden;
+}
 .livetv-cell small {
   font-size: 18px;
   color: #949494;
