@@ -9,8 +9,7 @@ export const ROOT_SIDEBAR_ITEMS = [
     labelKey: "sidebar.home",
     iconType: "svg",
     viewBox: "0 0 24 24",
-    iconMarkup:
-      '<path d="M12 3.2 3.5 10v10.25c0 .69.56 1.25 1.25 1.25h5.5v-6.5h3.5v6.5h5.5c.69 0 1.25-.56 1.25-1.25V10L12 3.2Zm0 1.92 7 5.6v9.53h-4v-6.5H9v6.5H5v-9.53l7-5.6Z"/>'
+    iconMarkup: '<path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>'
   },
   {
     action: "gotoSearch",
@@ -37,7 +36,7 @@ export const ROOT_SIDEBAR_ITEMS = [
     iconType: "svg",
     viewBox: "0 0 24 24",
     iconMarkup:
-      '<path fill-rule="evenodd" d="M8 2a1 1 0 0 1 1 1v1h6V3a1 1 0 1 1 2 0v1h1a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3h1V3a1 1 0 0 1 1-1ZM5 9v9a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9H5Z"/>'
+      '<path d="M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10zM9 14H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2zm-8 4H7v-2h2v2zm4 0h-2v-2h2v2zm4 0h-2v-2h2v2z"/>'
   },
   {
     // Nuvio + IPTV: Live TV.
@@ -48,7 +47,7 @@ export const ROOT_SIDEBAR_ITEMS = [
     iconType: "svg",
     viewBox: "0 0 24 24",
     iconMarkup:
-      '<path d="M8.3 2.3a1 1 0 0 1 1.4 0L12 4.6l2.3-2.3a1 1 0 1 1 1.4 1.4L14.4 5H19a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3h4.6L8.3 3.7a1 1 0 0 1 0-1.4ZM5 7a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1H5Z"/>'
+      '<path d="M21 6h-7.59l3.29-3.29L16 2l-4 4-4-4-.71.71L10.59 6H3c-1.1 0-2 .89-2 2v12c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.11-.9-2-2-2zm0 14H3V8h18v12zM9 10v8l7-4z"/>'
   },
   {
     // Live TV (fork): Sports, after Live TV as on Android (its trophy icon).
