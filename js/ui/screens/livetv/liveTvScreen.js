@@ -529,7 +529,31 @@ export const LiveTvScreen = {
 
   refreshCategories() {
     const id = this.source?.id;
-    const [all, ...groups] = this.data?.groups || [];
+    const [all, ...providerGroups] = this.data?.groups || [];
+    this.customChannels = new Map();
+    const custom = this.customGroups();
+    const membership = new Map();
+    custom.forEach((group) => {
+      this.customChannels.set(group.id, []);
+      group.channels.forEach((key) => {
+        if (!membership.has(key)) membership.set(key, []);
+        membership.get(key).push(group.id);
+      });
+    });
+    if (membership.size)
+      (this.data?.channels || []).forEach((channel) => {
+        const groups = membership.get(channel.id);
+        if (groups && !LiveTvRepository.isHidden(channel))
+          groups.forEach((id) => this.customChannels.get(id).push(channel));
+      });
+    const groups = providerGroups.concat(
+      custom.map(({ id, name }) => ({
+        id,
+        name,
+        custom: true,
+        count: this.customChannels.get(id).length
+      }))
+    );
     const options = (group) => LiveTvChannelPrefs.get(id, "groups", group.id);
     const order = LiveTvChannelPrefs.get(id, "layout", "categories").order || [];
     const ordered = new Map(order.map((name, index) => [name, index]));
@@ -563,9 +587,11 @@ export const LiveTvScreen = {
 
   refreshGroupChannels() {
     const group = this.categories?.[this.groupIndex];
-    const raw = group
-      ? LiveTvRepository.channelsInGroup(group.id === FAVORITES ? null : group.id)
-      : [];
+    const raw = group?.custom
+      ? this.customChannels.get(group.id) || []
+      : group
+        ? LiveTvRepository.channelsInGroup(group.id === FAVORITES ? null : group.id)
+        : [];
     const options = LiveTvChannelPrefs.get(this.source?.id, "layout", "channels");
     const channels =
       group?.id === FAVORITES || options.hasHidden
@@ -1532,6 +1558,7 @@ export const LiveTvScreen = {
       label: "Hide channel",
       run: () => this.setPreference("channels", channel.id, { hidden: true })
     });
+    choices.push({ label: "Add to group", run: () => this.openAddToGroup(channel) });
     if (hasPin()) choices.push(this.lockOption("channels", channel.originalId || channel.id));
     this.openPopup(this.channelName(channel), "", choices);
   },
@@ -1586,8 +1613,65 @@ export const LiveTvScreen = {
         label: "Hide category",
         run: () => this.setPreference("groups", category.id, { hidden: true })
       },
-      ...(hasPin() ? [this.lockOption("groups", category.id)] : [])
+      ...(category.custom
+        ? [
+            {
+              label: "Delete group",
+              run: () =>
+                this.openPopup("Delete group?", category.name, [
+                  {
+                    label: "Delete group",
+                    run: () =>
+                      this.saveCustomGroups(
+                        this.customGroups().filter(({ id }) => id !== category.id)
+                      )
+                  },
+                  { label: "Cancel", run: () => this.closePopup() }
+                ])
+            }
+          ]
+        : hasPin()
+          ? [this.lockOption("groups", category.id)]
+          : [])
     ]);
+  },
+
+  customGroups() {
+    return LiveTvChannelPrefs.get(this.source?.id, "layout", "customGroups").groups || [];
+  },
+
+  saveCustomGroups(groups) {
+    this.setPreference("layout", "customGroups", { groups });
+  },
+
+  newGroup(channel = null) {
+    this.openTextPrompt("New group", "", (name) => {
+      if (!name) return;
+      const id = `custom:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`;
+      this.saveCustomGroups(
+        this.customGroups().concat({ id, name, channels: channel ? [channel.id] : [] })
+      );
+    });
+  },
+
+  openAddToGroup(channel) {
+    const groups = this.customGroups();
+    const actions = groups.map((group) => {
+      const has = group.channels.includes(channel.id);
+      return {
+        label: `${has ? "Remove from" : "Add to"} ${group.name}`,
+        run: () => {
+          const channels = has
+            ? group.channels.filter((id) => id !== channel.id)
+            : group.channels.concat(channel.id);
+          this.saveCustomGroups(
+            groups.map((entry) => (entry === group ? { ...entry, channels } : entry))
+          );
+        }
+      };
+    });
+    actions.push({ label: "New group", run: () => this.newGroup(channel) });
+    this.openPopup("Custom groups", this.channelName(channel), actions);
   },
 
   lockOption(kind, id) {
@@ -2573,6 +2657,7 @@ export const LiveTvScreen = {
           ]
         ]
       },
+      { heading: "Categories", rows: [[{ id: "newGroup", label: "New group", link: true }]] },
       {
         heading: "Parental controls",
         rows: [
@@ -2664,6 +2749,10 @@ export const LiveTvScreen = {
     const item = this.gearRows()[this.gearRow]?.[this.gearCol];
     if (!item) return;
     const display = LiveTvGuideDisplay.get();
+    if (item.id === "newGroup") {
+      this.newGroup();
+      return;
+    }
     if (item.id === "pin") {
       const already = hasPin();
       void promptLiveTvPin(
