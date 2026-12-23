@@ -28,7 +28,7 @@ export function youtubeId(value) {
   );
 }
 
-function video(provider, id, title, kind, seconds, urls) {
+function video(provider, id, title, kind, seconds, urls, thumbnail = "") {
   if (!title || !urls.length) return null;
   return {
     id: `${provider.toLowerCase()}:${id || urls[0]}`,
@@ -38,7 +38,9 @@ function video(provider, id, title, kind, seconds, urls) {
     seconds: Number(seconds) > 0 ? Math.floor(seconds) : null,
     url: urls[0],
     urls,
-    ytId: youtubeId(urls[0])
+    thumbnail,
+    ytId: youtubeId(urls[0]),
+    short: /youtube\.com\/shorts\//i.test(urls[0])
   };
 }
 
@@ -49,6 +51,12 @@ export function replayDetail(row) {
     ? `${Math.floor(seconds / 60)}:${remainder < 10 ? "0" : ""}${remainder}`
     : "";
   return [LABELS[row.kind], row.from, clock].filter(Boolean).join(" · ");
+}
+
+function distance(image) {
+  return image.width > 0 && image.height > 0
+    ? Math.abs(image.width - 440) + Math.abs(image.height - 248)
+    : 1e6;
 }
 
 export function parseEspnReplays(root) {
@@ -65,7 +73,16 @@ export function parseEspnReplays(root) {
               /game highlights/i.test(title)
             ? "highlights"
             : "play";
-      return video("ESPN", v?.id, title, kind, v?.duration, Array.from(new Set(urls)));
+      const thumbnail =
+        (Array.isArray(v?.thumbnail) ? v.thumbnail.slice() : [v?.thumbnail])
+          .map((image) => ({
+            url: https(typeof image === "string" ? image : image?.href),
+            width: Number(image?.width),
+            height: Number(image?.height)
+          }))
+          .filter((image) => image.url)
+          .sort((a, b) => distance(a) - distance(b))[0]?.url || "";
+      return video("ESPN", v?.id, title, kind, v?.duration, Array.from(new Set(urls)), thumbnail);
     })
     .filter(Boolean);
 }
@@ -179,12 +196,24 @@ async function mlbReplays(ev) {
   return [];
 }
 
+// A summary can redirect to or contain a different event. Check its identity
+// rather than treating the requested URL as proof of what was returned.
+export function replaySummaryMatches(ev, root) {
+  if (!ev?.espnId) return false;
+  const id = String(ev.espnId);
+  const header = root?.header;
+  if (header?.id != null) return String(header.id) === id;
+  return list(header?.competitions).some((competition) => String(competition?.id) === id);
+}
+
 export async function fetchReplays(ev) {
   const league = leagueOf(ev.leagueId);
   const path = league?.espnPath || league?.id || (ev.espnId ? ev.leagueId : "");
   const espn =
     ev.espnId && /^[\w.-]+\/[\w.-]+$/.test(path)
-      ? json(`${ESPN}${path}/summary?event=${encodeURIComponent(ev.espnId)}`).then(parseEspnReplays)
+      ? json(`${ESPN}${path}/summary?event=${encodeURIComponent(ev.espnId)}`).then((root) =>
+          replaySummaryMatches(ev, root) ? parseEspnReplays(root) : []
+        )
       : null;
   const mlb = ev.leagueId === "baseball/mlb" ? mlbReplays(ev) : null;
   let failed = false;

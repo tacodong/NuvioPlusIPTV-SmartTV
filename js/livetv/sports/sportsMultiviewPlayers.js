@@ -18,6 +18,7 @@ import { normalizeHttpHeaderEntries } from "../../core/player/httpHeaderValidati
 import { LocalStore } from "../../core/storage/localStore.js";
 import { Platform } from "../../platform/index.js";
 import { loadStreamingLibs } from "../../runtime/loadStreamingLibs.js";
+import { isLockedParams, unlockParams } from "../../ui/screens/livetv/liveTvLockGate.js";
 import { SportsRepository } from "./sportsRepository.js";
 
 const PICTURES_KEY = "nuvioIptv.sportsMultiviewPictures.v1";
@@ -211,6 +212,16 @@ export class MultiviewPanes {
 
   startPane(pane) {
     const params = SportsRepository.playbackParams(pane.channel);
+    if (isLockedParams(params)) {
+      const channel = pane.channel;
+      pane.status = "error";
+      void unlockParams(params).then((open) => {
+        if (open && pane.channel === channel && this.panes.get(pane.id) === pane)
+          this.startPane(pane);
+      });
+      this.onChange();
+      return;
+    }
     const useAv = Platform.isTizen() && Boolean(tizenAvplayEngine.getApi());
     pane.attempts = attemptsFor(params?.streamCandidates, useAv);
     pane.startedAt = Date.now();

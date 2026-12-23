@@ -35,6 +35,7 @@ export const SPORTS_SETTINGS_DEFAULTS = {
   pinnedScores: true,
   goalPopups: true,
   bestChannelFirst: true,
+  includeHiddenGroups: false,
   remindMyTeams: true,
   remindMinutes: 15,
   autoSwitch: false,
@@ -123,13 +124,15 @@ export function normalizeFollows(raw) {
       leagueId: String(g.leagueId || ""),
       startMs: Number(g.startMs) || 0
     }));
+  const unpinned = unique(strings(o.unpinned));
+  const legacy = unique(strings(o.leagues)).filter((id) => unpinned.indexOf(id) === -1);
   return {
     teams,
     // Whole leagues (Android keeps the field; following a league is a pin now).
-    leagues: unique(strings(o.leagues)),
+    leagues: legacy,
     // "Every game" leagues from before there was one Follow are followed leagues too.
-    pins: unique(strings(o.pins).concat(strings(o.leagues))),
-    unpinned: unique(strings(o.unpinned)),
+    pins: unique(strings(o.pins).concat(legacy)),
+    unpinned,
     words: strings(o.words),
     reminders,
     order: strings(o.order),

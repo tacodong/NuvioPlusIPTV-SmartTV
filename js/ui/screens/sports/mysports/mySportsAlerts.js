@@ -1,20 +1,10 @@
-// Sports (Nuvio + IPTV): reminders, auto-switch, scoring alerts and pinned
-// scoreboards wherever you are in the app (Android SportsHost.kt and
-// SportsPins.kt). The TV app only runs while it's open, so they run while
-// it's open:
-//  - a reminder is the app's own dialog (NuvioDialog, on any screen) with
-//    Watch on <channel>, Open in Sports and Dismiss; with Auto-switch, ten
-//    seconds' warning a minute before the start, then the game;
-//  - a scoring alert is a card in the top right corner for a few seconds
-//    (never takes the highlight);
-//  - pinned scores sit in the top left corner while the player is up.
-
 import { Router } from "../../../navigation/routerState.js";
 import { NuvioDialog } from "../../../components/nuvioDialog.js";
 import { escapeHtml } from "../../home/homeUtils.js";
 import { formatTime } from "../sportsParts.js";
 import { leagueOf, orderedSides } from "../../../../livetv/sports/sportsCatalog.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
+import { SportsLive } from "../../../../livetv/sports/sportsLive.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
 import { SportsMyFeed, mergeEvents } from "../../../../livetv/sports/sportsTeams.js";
 import {
@@ -112,19 +102,29 @@ function switchNow(ev, match) {
   play(match.channel);
 }
 
-// The game's two bands (no score: it hasn't started) above the dialog's words.
-function bandsNode(ev) {
+function reminderContent(ev, heading, meta, note = "") {
   const node = document.createElement("div");
-  node.className = "mysports-reminder-bands";
-  node.innerHTML = scoreBands(ev, false, "mysports-mini");
+  node.innerHTML = `${orderedSides(ev).length === 2 ? scoreBands(ev, false, "mysports-mini") : ""}
+    <div class="sports-reminder-info"><span class="sports-reminder-badge">${escapeHtml(heading.toUpperCase())}</span><span class="mui-ellipsis">${escapeHtml(meta)}</span></div>
+    ${note ? `<div class="sports-reminder-note">${escapeHtml(note)}</div>` : ""}`;
   return node;
 }
 
-function detailLine(ev, heading, match) {
-  const league = leagueOf(ev.leagueId);
-  return [heading, league?.name, match?.channel?.name || ev.broadcasts?.[0]]
+function reminderDetails(ev, match) {
+  return [leagueOf(ev.leagueId)?.name, match?.channel?.name || ev.broadcasts?.[0]]
     .filter(Boolean)
-    .join("  ·  ");
+    .join(" · ");
+}
+
+function reminderDialog(options, ev, heading, meta, note) {
+  return new NuvioDialog({
+    title: gameName(ev) || ev.title || "Game",
+    panelClassName: `sports-reminder-panel${orderedSides(ev).length === 2 ? " has-bands" : ""}`,
+    widthVw: 37.75,
+    usePlatformDefaultWidth: false,
+    content: () => reminderContent(ev, heading, meta, note),
+    ...options
+  });
 }
 
 function showReminder(ev, heading) {
@@ -165,23 +165,24 @@ function showReminder(ev, heading) {
     label: switching ? "Close (it still switches)" : "Dismiss",
     onAction: () => dismissReminder(ev)
   });
-  const lines = [detailLine(ev, heading, best)];
-  if (switching)
-    lines.push(`Switches to ${switching.match.channel.name} by itself at ${formatTime(at)}.`);
-  const dialog = new NuvioDialog({
-    title: gameName(ev) || ev.title || "Game",
-    subtitle: lines.join("\n"),
-    panelClassName: "mysports-reminder",
-    content: orderedSides(ev).length === 2 ? () => bandsNode(ev) : null,
-    buttons,
-    onDismiss: () => {
-      // Back: as Dismiss (the dialog closes itself).
-      if (!reminder) return;
-      clearTimeout(reminder.timer);
-      reminder = null;
-      if (!armed || armed.ev.id !== ev.id) SportsFollows.dropReminder(ev.id);
-    }
-  });
+  const note = switching
+    ? `Switches to ${switching.match.channel.name} by itself at ${formatTime(at)}.`
+    : "";
+  const dialog = reminderDialog(
+    {
+      buttons,
+      onDismiss: () => {
+        if (!reminder) return;
+        clearTimeout(reminder.timer);
+        reminder = null;
+        if (!armed || armed.ev.id !== ev.id) SportsFollows.dropReminder(ev.id);
+      }
+    },
+    ev,
+    heading,
+    reminderDetails(ev, best),
+    note
+  );
   dialog.mount(document.body);
   reminder = { dialog, ev, timer: setTimeout(() => dismissReminder(ev), REMINDER_TIMEOUT_MS) };
 }
@@ -196,33 +197,35 @@ function dismissReminder(ev) {
 function showCountdown(ev, match) {
   closeReminder();
   let left = Math.round(SWITCH_WARNING / 1000);
-  const text = () => `SWITCHING IN ${left}  ·  ${match.channel.name}`;
-  const dialog = new NuvioDialog({
-    title: gameName(ev) || ev.title || "Game",
-    subtitle: text(),
-    panelClassName: "mysports-reminder",
-    content: orderedSides(ev).length === 2 ? () => bandsNode(ev) : null,
-    buttons: [
-      { key: "switch", label: "Switch now", onAction: () => switchNow(ev, match) },
-      {
-        key: "cancel",
-        label: "Cancel",
-        onAction: () => {
-          disarm();
-          closeCountdown();
-          SportsFollows.dropReminder(ev.id);
+  const text = () => `Switching in ${left}`;
+  const dialog = reminderDialog(
+    {
+      buttons: [
+        { key: "switch", label: "Switch now", onAction: () => switchNow(ev, match) },
+        {
+          key: "cancel",
+          label: "Cancel",
+          onAction: () => {
+            disarm();
+            closeCountdown();
+            SportsFollows.dropReminder(ev.id);
+          }
         }
+      ],
+      onDismiss: () => {
+        if (!countdown) return;
+        clearInterval(countdown.timer);
+        countdown = null;
+        disarm();
+        SportsFollows.dropReminder(ev.id);
       }
-    ],
-    onDismiss: () => {
-      if (!countdown) return;
-      clearInterval(countdown.timer);
-      countdown = null;
-      disarm();
-      SportsFollows.dropReminder(ev.id);
-    }
-  });
+    },
+    ev,
+    text(),
+    match.channel.name
+  );
   dialog.mount(document.body);
+  const badge = document.querySelector(".sports-reminder-panel .sports-reminder-badge");
   countdown = {
     dialog,
     ev,
@@ -230,7 +233,7 @@ function showCountdown(ev, match) {
     timer: setInterval(() => {
       left -= 1;
       if (left <= 0) switchNow(ev, match);
-      else dialog.setSubtitle(text());
+      else if (badge) badge.textContent = text().toUpperCase();
     }, 1000)
   };
 }
@@ -278,9 +281,9 @@ function alertCard(alert) {
       : "FINAL"
     : `${String(alert.team?.name || "").toUpperCase()} SCORE!`;
   return `
-    <div class="mysports-alert-head">
-      <span class="mysports-alert-badge${alert.final ? " is-final" : ""}">${escapeHtml(badge)}</span>
-      ${!alert.final && ev.status ? `<span class="mysports-alert-status">${escapeHtml(ev.status)}</span>` : ""}
+    <div class="sports-score-pop-head">
+      <span class="sports-score-pop-badge mui-strong${alert.final ? " is-final" : ""}">${escapeHtml(badge)}</span>
+      ${!alert.final && ev.status ? `<span class="sports-score-pop-status">${escapeHtml(ev.status)}</span>` : ""}
     </div>
     ${scoreBands(ev, true, "mysports-mini")}`;
 }
@@ -288,20 +291,23 @@ function alertCard(alert) {
 function nextAlert() {
   const node = document.getElementById("sports-score-alert");
   if (alertShowing) return;
-  const alert = alertQueue.shift();
+  const playing = SportsLive.watching || liveHost()?.playing()?.eventId;
+  let alert = alertQueue.shift();
+  while (alert && alert.event.id === playing) alert = alertQueue.shift();
   if (!alert) {
     if (node) node.classList.remove("is-visible");
     return;
   }
   if (SportsRepository.settings().hideScores) {
     alertQueue.length = 0;
+    node?.classList.remove("is-visible");
     return;
   }
   let card = node;
   if (!card) {
     card = document.createElement("div");
     card.id = "sports-score-alert";
-    card.className = "mysports-alert";
+    card.className = "sports-score-pop";
     card.setAttribute("role", "status");
     document.body.appendChild(card);
   }
@@ -341,7 +347,8 @@ async function tickScores() {
   snapshot = new Map(after.map((ev) => [ev.id, ev]));
   if (!settings.hideScores && found.length) {
     found.forEach((alert) => {
-      if (alertQueue.length < 8) alertQueue.push(alert);
+      const playing = SportsLive.watching || liveHost()?.playing()?.eventId;
+      if (alert.event.id !== playing && alertQueue.length < 8) alertQueue.push(alert);
     });
     nextAlert();
   }
@@ -427,7 +434,12 @@ export function pinnedScoreGames() {
     .filter(Boolean);
 }
 
-if (typeof window !== "undefined" && typeof document !== "undefined") {
+// Only in the app: a test's stand-in page has no elements, and the timers would keep it running.
+if (
+  typeof window !== "undefined" &&
+  typeof document !== "undefined" &&
+  typeof document.getElementById === "function"
+) {
   setTimeout(() => {
     tickFeeds();
     tickReminders();

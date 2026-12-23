@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 
 export function createPlayerControllerMethods16() {
@@ -6,6 +5,11 @@ export function createPlayerControllerMethods16() {
 
   return {
     setWebOsEmbeddedSubtitleTrack(trackIndex, selectedTrackIndex = trackIndex) {
+      if (this.video?.loadNativeSource) {
+        // Vega never draws embedded subtitles itself; only the choice is kept.
+        this.selectedWebOsEmbeddedSubtitleTrackIndex = Number(trackIndex) < 0 ? -1 : Number(selectedTrackIndex);
+        return true;
+      }
       if (!Platform.isWebOS() || !this.video || !this.isUsingNativePlayback()) {
         return false;
       }

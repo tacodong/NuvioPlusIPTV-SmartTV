@@ -1,8 +1,14 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 
 export function createPlayerControllerMethods02() {
-  const { Platform, WebOsLunaService, subscribeWebOsCompanionService, WebOSPlayerExtensions, TizenScreenSaver } = internals;
+  const {
+    Platform,
+    WebOsLunaService,
+    WebOsPlaybackBuffer,
+    subscribeWebOsCompanionService,
+    WebOSPlayerExtensions,
+    TizenScreenSaver
+  } = internals;
 
   return {
     isLikelyDirectFileUrl(url) {
@@ -55,6 +61,11 @@ export function createPlayerControllerMethods02() {
     syncPlaybackKeepAwake() {
       this.syncWebOsPlaybackKeepAwake();
       this.syncTizenPlaybackKeepAwake();
+    },
+    stopWebOsPlaybackBuffer() {
+      const sessionId = String(this.webOsPlaybackBufferSessionId || "").trim();
+      this.webOsPlaybackBufferSessionId = "";
+      if (sessionId) WebOsPlaybackBuffer.stop(sessionId);
     },
     startWebOsPlaybackKeepAlive() {
       if (!Platform.isWebOS()) {

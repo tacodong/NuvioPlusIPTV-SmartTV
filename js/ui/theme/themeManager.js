@@ -1,3 +1,4 @@
+import { MuiLook } from "../mui/muiLook.js";
 import { syncLoadingIndicatorPalette } from "../components/loadingIndicator.js";
 import { MemberAccessRepository } from "../../data/remote/supabase/memberAccessRepository.js";
 import { accentColorForTheme, ThemeStore } from "../../data/local/themeStore.js";
@@ -251,6 +252,13 @@ export const ThemeManager = {
     syncBrandWordmarks(themeName);
     syncLoadingIndicatorPalette(colors);
     document.documentElement.style.setProperty("color-scheme", "dark");
+    // Live TV (fork): the Modern look's colours follow the theme.
+    MuiLook.apply({
+      themeName,
+      accent: colors["--secondary-color"],
+      amoled: Boolean(theme.amoledMode),
+      deep: Boolean(theme.amoledMode && theme.amoledSurfacesMode)
+    });
 
     if (!SUPPORTS_CSS_VARS) {
       const colorMap = {

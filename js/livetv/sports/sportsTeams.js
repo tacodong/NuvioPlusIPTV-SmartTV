@@ -17,6 +17,11 @@ const DAY = 24 * HOUR;
 const REFRESH_MS = 15 * 60 * 1000;
 const LEAGUE_DAYS_BACK = 3;
 const LEAGUE_DAYS_AHEAD = 7;
+// Fight cards are weeks apart, and ESPN gives them all for one range of days.
+const FIGHT_DAYS_BACK = 35;
+const FIGHT_DAYS_AHEAD = 63;
+// Sorts before the day keys, so a day asked for later wins (see events()).
+const RANGE_KEY = "0";
 const PARALLEL = 4;
 
 const teamCache = new Map(); // league id -> teams
@@ -285,6 +290,22 @@ async function loadSchedule(team) {
 async function loadLeagueDays(league, now) {
   const entry = leagueCache.get(league.id) || { at: 0, days: new Map() };
   leagueCache.set(league.id, entry);
+  if (league.sport === "FIGHTING") {
+    try {
+      entry.days.set(
+        RANGE_KEY,
+        await fetchScoreboard(
+          league,
+          easternDayKey(now - FIGHT_DAYS_BACK * DAY),
+          easternDayKey(now + FIGHT_DAYS_AHEAD * DAY)
+        )
+      );
+    } catch (_) {
+      // Keep what we had.
+    }
+    entry.at = Date.now();
+    return;
+  }
   const days = [];
   for (let d = -LEAGUE_DAYS_BACK; d <= LEAGUE_DAYS_AHEAD; d += 1) {
     days.push(easternDayKey(now + d * DAY));
@@ -388,4 +409,36 @@ export function mergeEvents(primary, extra) {
     byId.set(ev.id, other ? { ...other, ...ev } : ev);
   });
   return Array.from(byId.values());
+}
+
+export async function suggestedTeams(follows, { load = teamsOf, isCancelled = () => false } = {}) {
+  const leagues = Array.from(
+    new Set(follows.teams.map((t) => t.leagueId).concat(follows.pins, follows.leagues))
+  )
+    .map(leagueOf)
+    .filter((league) => league && league.kind !== "EVENT" && !league.guideOnly)
+    .slice(0, 3);
+  const following = new Set(follows.teams.map((t) => `${teamFamily(t.leagueId)}|${t.teamId}`));
+  const seen = new Set();
+  const out = [];
+  for (const league of leagues) {
+    if (isCancelled()) return [];
+    const list = await Promise.resolve()
+      .then(() => load(league))
+      .catch(() => []);
+    if (isCancelled()) return [];
+    list
+      .filter((t) => !following.has(`${teamFamily(t.leagueId)}|${t.id}`))
+      .slice(0, 4)
+      .forEach((t) => {
+        // Ids repeat between sports.
+        const key = `${teamFamily(t.leagueId)}|${t.id}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(t);
+        }
+      });
+    if (out.length >= 8) break;
+  }
+  return out.slice(0, 8);
 }

@@ -1,5 +1,4 @@
 import { syncHtmlSubtitleClearance } from "./subtitleOverlayClearance.js";
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
 export function createPlayerScreenMethods31() {
@@ -18,6 +17,11 @@ export function createPlayerScreenMethods31() {
       }
       // Android resends the current player state to tracking add-ons after a seek.
       TrackingScrobbleService?.seeked?.(() => this.buildScrobbleContext());
+      // A seek replaces the startup position a pending audio conversion would return to.
+      this.startupPlaybackBaselineSeconds = null;
+      if (PlayerController.webOsDtsAudioState) {
+        PlayerController.webOsDtsAudioState.startPosition = null;
+      }
       // Mark user-initiated seeks so the player can stay responsive while it settles.
       this.seekLoadingBaselineSeconds = this.getPlaybackCurrentSeconds();
       this.seekLoadingTargetSeconds = Number(seconds || 0);
@@ -70,6 +74,10 @@ export function createPlayerScreenMethods31() {
     attemptPendingPlaybackRestore({ force = false } = {}) {
       const restore = this.pendingPlaybackRestore;
       if (!restore) {
+        return;
+      }
+      if (PlayerController.isLivePlaybackItemType?.() === true || this.isLivePlayback?.() === true) {
+        this.finalizePendingPlaybackRestore(restore);
         return;
       }
 

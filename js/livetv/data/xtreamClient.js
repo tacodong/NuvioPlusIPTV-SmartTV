@@ -13,6 +13,20 @@ export function normalizeServer(input) {
   return server.replace(/\/+$/, "");
 }
 
+export function xtreamServers(source, preferred) {
+  return Array.from(
+    new Set(
+      [
+        preferred,
+        source.server,
+        ...(Array.isArray(source.xtreamBackupHosts) ? source.xtreamBackupHosts : [])
+      ]
+        .map(normalizeServer)
+        .filter(Boolean)
+    )
+  );
+}
+
 // An Xtream "get.php?username=…&password=…" playlist link carries the login:
 // use the API instead, which gives categories and the guide.
 export function xtreamFromPlaylistUrl(url) {
@@ -201,6 +215,18 @@ export async function xtreamShortEpg(source, streamId, limit = 4) {
       timeoutMs: 15000
     }
   );
+  return parseListings(data);
+}
+
+export async function xtreamArchiveEpg(source, streamId) {
+  const data = await fetchJson(
+    apiUrl(source, "get_simple_data_table", `&stream_id=${encodeURIComponent(streamId)}`),
+    { headers: headersFor(source), timeoutMs: 20000 }
+  );
+  return parseListings(data);
+}
+
+function parseListings(data) {
   const listings = Array.isArray(data?.epg_listings) ? data.epg_listings : [];
   return listings
     .map((entry) => ({

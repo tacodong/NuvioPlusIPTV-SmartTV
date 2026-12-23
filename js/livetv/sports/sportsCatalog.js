@@ -156,10 +156,29 @@ export function orderedLeagues(settings = {}) {
     const index = first.indexOf(league.sport);
     return index < 0 ? 100 + SPORT_ORDER.indexOf(league.sport) : index;
   };
+  const own = new Map((settings.leagueOrder || []).map((id, i) => [id, i]));
+  const ownRank = (league) => (own.has(league.id) ? own.get(league.id) : Infinity);
   return allLeagues()
     .map((league, index) => ({ league, index }))
-    .sort((a, b) => rank(a.league) - rank(b.league) || a.index - b.index)
+    .sort(
+      (a, b) =>
+        rank(a.league) - rank(b.league) ||
+        ownRank(a.league) - ownRank(b.league) ||
+        a.index - b.index
+    )
     .map((entry) => entry.league);
+}
+
+export function moveLeague(league, by, list, settings) {
+  const ids = list.map((l) => l.id);
+  const i = ids.indexOf(league.id);
+  const to = i + by;
+  if (i < 0 || to < 0 || to >= ids.length || !Number.isInteger(to)) return settings;
+  ids.splice(to, 0, ids.splice(i, 1)[0]);
+  return {
+    ...settings,
+    leagueOrder: (settings.leagueOrder || []).filter((id) => ids.indexOf(id) === -1).concat(ids)
+  };
 }
 
 export function sportsOrder(settings = {}) {
@@ -247,6 +266,12 @@ export function norm(text) {
     s = plainSmall(s);
     if (typeof s.normalize === "function") s = s.normalize("NFD").replace(MARKS, "");
   }
+  // N.E.C. and A.C. are initials, not separate words. Preserve St. and A. Smith.
+  if (s.indexOf(".") !== -1)
+    s = s.replace(
+      /(^|[^a-z0-9])([a-z](?:\.[a-z])+)\.?(?![a-z0-9])/gi,
+      (_, prefix, initials) => prefix + initials.replace(/\./g, "")
+    );
   const body = s
     .toLowerCase()
     .replace(/&/g, " and ")

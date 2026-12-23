@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 import { TmdbService } from "../../../core/tmdb/tmdbService.js";
 import { TmdbMetadataService } from "../../../core/tmdb/tmdbMetadataService.js";
@@ -13,6 +12,7 @@ export function createPlayerScreenMethods19() {
     extractReleaseYear,
     extractPauseOverlayCast,
     normalizeItemType,
+    normalizeTrackLanguageCode,
     isSeriesItemType
   } = internals;
 
@@ -258,7 +258,25 @@ export function createPlayerScreenMethods19() {
         })
       };
     },
+    resolveContentLanguageFromMetadata(meta = null, tmdbMeta = null) {
+      const candidates = [
+        meta?.originalLanguage,
+        meta?.original_language,
+        tmdbMeta?.originalLanguage,
+        tmdbMeta?.original_language,
+        meta?.language
+      ];
+      for (const value of candidates) {
+        const normalized = normalizeTrackLanguageCode(value);
+        if (normalized) {
+          return normalized;
+        }
+      }
+      return "";
+    },
     async hydratePauseOverlayMeta() {
+      // Live TV (fork)
+      if (this.params?.itemType === "catchup") return;
       const itemId = String(this.params?.itemId || "").trim();
       const itemType = normalizeItemType(this.params?.itemType || "movie");
       if (!itemId || this.isExternalFrameMode()) {
@@ -287,6 +305,13 @@ export function createPlayerScreenMethods19() {
       const baseMeta = metaResult?.status === "success" && metaResult?.data ? metaResult.data : null;
       if (!baseMeta && !tmdbMeta) {
         return;
+      }
+      // Android TV fills a missing original language in the player from addon
+      // meta and TMDB, then re-applies the "Original language" audio preference.
+      const resolvedContentLanguage = this.contentLanguage || this.resolveContentLanguageFromMetadata(baseMeta, tmdbMeta);
+      if (resolvedContentLanguage && resolvedContentLanguage !== this.contentLanguage) {
+        this.contentLanguage = resolvedContentLanguage;
+        this.reapplyStartupAudioForResolvedContentLanguage?.();
       }
       const meta = this.buildPauseOverlayMeta(baseMeta);
       this.pauseOverlayMeta = tmdbMeta
@@ -349,6 +374,7 @@ export function createPlayerScreenMethods19() {
               : ""
             : enrichment?.description || "",
           logoUrl: settings.useArtwork ? enrichment?.logo || "" : "",
+          originalLanguage: enrichment?.originalLanguage || null,
           cast: extractPauseOverlayCast({ credits: enrichment?.credits || null })
         };
       } catch (error) {
@@ -364,6 +390,8 @@ export function createPlayerScreenMethods19() {
     },
     canShowPauseOverlay() {
       return (
+        // Live TV (fork)
+        !this.livePlayerOverlay &&
         PlayerSettingsStore.getSnapshot().pauseOverlayEnabled !== false &&
         !this.isExternalFrameMode() &&
         this.paused &&

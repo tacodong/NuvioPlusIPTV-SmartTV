@@ -1,6 +1,7 @@
 .sports-video-window {
   position: absolute;
-  z-index: 1;
+  /* Over the game page's sheet (2), under its dialogs (5). */
+  z-index: 3;
   pointer-events: none;
   overflow: hidden;
   border-radius: 28px;
@@ -13,4 +14,16 @@
   height: 100%;
   border-radius: 28px;
   object-fit: contain;
+}
+
+/* The native/split video follows the slot (in app-canvas pixels) on every page. */
+.sports-side .sports-video-slot {
+  width: 499px;
+  height: 281px;
+  margin: 0 0 16px;
+}
+.mysports-top .sports-video-slot {
+  width: 430px;
+  height: 242px;
+  margin-right: 28px;
 }

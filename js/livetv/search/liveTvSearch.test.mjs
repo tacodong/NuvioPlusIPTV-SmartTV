@@ -144,7 +144,7 @@ test("name hits carry what's on now", () => {
   assert.equal(hits[1].programme, null);
 });
 
-test("then channels with a matching programme now or within 6 hours", () => {
+test("then channels with a matching programme now or within 24 hours", () => {
   const channels = [
     channel("1", "Sports 1"),
     channel("2", "BBC One"),
@@ -159,10 +159,10 @@ test("then channels with a matching programme now or within 6 hours", () => {
       "2",
       [
         { start: NOW - 2 * HOUR, end: NOW - HOUR, title: "Morning News" },
-        { start: NOW + HOUR, end: NOW + 2 * HOUR, title: "Six O'Clock NEWS" }
+        { start: NOW + 22 * HOUR, end: NOW + 23 * HOUR, title: "Six O'Clock NEWS" }
       ]
     ],
-    ["3", [{ start: NOW + UPCOMING_WINDOW_MS + 1, end: NOW + 8 * HOUR, title: "News at Ten" }]],
+    ["3", [{ start: NOW + UPCOMING_WINDOW_MS + 1, end: NOW + 25 * HOUR, title: "News at Ten" }]],
     ["4", [{ start: NOW - HOUR, end: NOW + HOUR, title: "Channel 4 News" }]],
     ["5", [{ start: NOW - HOUR, end: NOW + HOUR, title: "News Hour" }]]
   ]);

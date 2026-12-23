@@ -1,0 +1,51 @@
+# Catching up with Nuvio + IPTV 1.2.0 for Android TV
+
+**Goal:** the Samsung and LG app looks and works like [Nuvio + IPTV 1.2.0](https://github.com/homelessbrian/NuvioPlusIPTV/releases/tag/1.2.0) (2026-12-21), wherever a Samsung or LG TV can do the same.
+
+**Decided on 2026-12-22:** Live TV gets Android's new guide. The TiviMate-style guides come back later, perhaps offered to Brian as a choice of look. They are kept on two branches: `livetv-tivimate-grid` (Brian's screen with TiviMate's grid, shipped in 1.7.1) and `livetv-tivimate-guide` (the full TiviMate-style guide).
+
+## What 1.2.0 has, and what happens to it here
+
+| Android 1.2.0                                                                                                     | Here                                                                                                                                         | Status                  |
+| ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| Nuvio 1.2.0-beta.9: launch screen, library statuses, subtitle sync panel, faster pages, tracking and player fixes | Comes from NuvioMedia's own smart TV app, 1.8.0 and later                                                                                    | Merged                  |
+| Start screen: "+ IPTV" joins the Nuvio logo                                                                       | Port                                                                                                                                         | Done, tried on an LG    |
+| New Live TV: Channels and Guide tabs, info panel, search by what's on, Detailed Rows, past shows, Fix match       | Port                                                                                                                                         | Done, tried on an LG    |
+| Backup servers, channel lineup, Sports Hub Only playlists                                                         | Port                                                                                                                                         | Done, not tried on a TV |
+| New play bar, channel overlay, Backups list, More menu                                                            | Port                                                                                                                                         | Done, tried on an LG    |
+| New Sports: My Sports, game pages, Pick Your Teams, Edit League List, league networks                             | Port                                                                                                                                         | Done, tried on an LG    |
+| Sports matching: dotted names, best channel first, remembered channel, hidden groups, league refusals             | Port                                                                                                                                         | Done, not tried on a TV |
+| Live TV on Home (off by default)                                                                                  | Port after the guide; only one video can play at a time on these TVs                                                                         | To do                   |
+| Calendar with pictures and a Week view                                                                            | Port                                                                                                                                         | To do                   |
+| Playback webhooks                                                                                                 | Port; the TV must be able to reach Home Assistant from the app                                                                               | To do                   |
+| On Demand and Tidy View (Xtream movies and shows)                                                                 | Our app never had On Demand, so this is a new section (step 6 of the [phase 1 plan](phase1-plan.md))                                         | To do                   |
+| NuTube                                                                                                            | Its own project. It uses YouTube's private interface, which the TV can only reach through the companion service. Test that on both TVs first | To do                   |
+| Music                                                                                                             | Its own project, with the same YouTube question. No background play: these TVs stop an app you leave                                         | To do                   |
+| Recordings, Downloads, own music files on USB                                                                     | Not possible: no storage for a TV app to record to                                                                                           | Left out                |
+| Update channel (Stable, Beta)                                                                                     | We publish one kind of release                                                                                                               | Left out                |
+
+## Known differences from Android in what's ported
+
+- **One playlist at a time** in the guide. Android can show several together.
+- **One live picture at a time** in Multiview on most of these TVs: the highlighted pane plays, the others show the score.
+- **Clock:** follows the TV's region. Android's new screens always use a 12-hour clock.
+- **Program times** in the guide are off until you turn them on, as in a fresh install of Android.
+- **Search by what's on** only knows listings the TV has already loaded. An M3U playlist's guide loads whole. An Xtream login's guide loads a few channels at a time, so a show on a channel you haven't scrolled past may not be found.
+- **Player:** no Record button and no audio delay slider, because these TVs don't offer either to apps. Your own channel groups aren't in the player's group list. Reminders pop up during full-screen playback only.
+- **UFC and PFL** events load for the past 5 weeks and the next 9.
+- **Sports:** two of the five card designs (Gradient, Split); no Stalker catch-up; no TheSportsDB data that needs Brian's server.
+- **Fix match** has no year box. Less common countries show a two-letter badge instead of a flag.
+
+## How it was checked
+
+Every ported screen was compared side by side with the real 1.2.0 app, in a desktop browser with made-up channels.
+
+On an LG TV (2026-12-23), with a playlist of about 16,000 channels, these worked: the start screen, the guide and its preview, full-screen playback, changing channels, the channel list, My Sports, All Events, League Networks, the UFC page, a finished game's page and its highlights, and one channel in Multiview.
+
+Not tried on a TV yet:
+
+- Game Autoplay, and the game list in Multiview (no games were live)
+- two channels at once in Multiview
+- the player's Backups list
+- the guide returning to the channel you were just watching
+- anything on a Samsung TV

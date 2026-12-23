@@ -1,12 +1,16 @@
+import { vegaAdapter } from "./adapters/vegaAdapter.js";
 import { browserAdapter } from "./adapters/browserAdapter.js";
 import { webosAdapter } from "./adapters/webosAdapter.js";
 import { tizenAdapter } from "./adapters/tizenAdapter.js";
 
 const ADAPTERS = {
+  vega: vegaAdapter,
   browser: browserAdapter,
   webos: webosAdapter,
   tizen: tizenAdapter
 };
+
+const TV_PLATFORMS = new Set(["tizen", "vega", "webos"]);
 
 let cachedWebOsMajorVersion = null;
 
@@ -126,6 +130,11 @@ export const Platform = {
 
   isBrowser() {
     return this.getName() === "browser";
+  },
+
+  // Use it for whatever does not depend on one TV platform in particular.
+  isTv() {
+    return TV_PLATFORMS.has(this.getName());
   },
 
   exitApp() {

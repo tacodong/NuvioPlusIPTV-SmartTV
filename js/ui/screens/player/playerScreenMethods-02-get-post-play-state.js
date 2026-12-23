@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
 export function createPlayerScreenMethods02() {
@@ -170,7 +169,8 @@ export function createPlayerScreenMethods02() {
         traktId: this.params?.traktId || this.params?.trakt_id || "",
         sourceAddonBaseUrl: this.getPostPlaySourceAddonBaseUrl(),
         contentLanguage: this.contentLanguage || this.params?.contentLanguage || "",
-        enabled: settings.postPlayRecommendationsEnabled !== false,
+        // Live TV (fork)
+        enabled: rawContentType !== "catchup" && settings.postPlayRecommendationsEnabled !== false,
         movieThresholdPercent: settings.postPlayMovieThresholdPercent,
         skipIntervals: settings.skipIntroEnabled ? this.skipIntervals : [],
         episodeThresholdMode: settings.nextEpisodeThresholdMode,

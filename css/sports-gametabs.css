@@ -16,7 +16,6 @@
   min-height: 0;
   padding: 0 0 28px 4px;
   box-sizing: border-box;
-  font-family: Roboto, "Helvetica Neue", Arial, sans-serif;
   line-height: 1.17;
 }
 
@@ -1081,4 +1080,488 @@
 .sgt-dlg-back {
   -webkit-align-self: flex-start;
   align-self: flex-start;
+}
+
+/* Read blocks from the Modern game page. */
+.sgt-card,
+.sgt-box {
+  border: 0;
+  border-radius: 26px;
+  background: #242424;
+}
+.sgt-title {
+  color: #a0a0a0;
+}
+.sgt-card.focused,
+.sgt-box.focused {
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+}
+.sports-replay-line {
+  border: 0;
+  border-radius: 22px;
+  background: #242424;
+}
+.sports-replay-line.focused {
+  background: #505050;
+}
+
+/* Android's 730 dp game drawer. The header and tab body scroll together. */
+.sports-shell .sports-main .sports-game-page {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+}
+
+.sports-game-sheet {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1102px;
+  padding: 36px 42px;
+  border-radius: 39px 0 0 39px;
+  box-sizing: border-box;
+  overflow: hidden;
+  overflow-y: auto;
+  background: var(--mui-card, #242424);
+}
+
+.sports-game-sheet::-webkit-scrollbar {
+  display: none;
+}
+.sports-sheet-watch.has-video,
+.sports-game-banner,
+.sports-pregame-side,
+.sports-pregame-facts {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+}
+.sports-sheet-score,
+.sports-game-center {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.sports-sheet-video {
+  position: relative;
+  margin-right: 21px;
+}
+.sports-game-sheet .sports-sheet-video .sports-video-slot.is-game {
+  margin: 0;
+  width: 498px;
+  height: 281px;
+  border-radius: 33px;
+}
+.sports-sheet-video-name,
+.sports-sheet-video-hint {
+  position: absolute;
+  left: 18px;
+  color: #fff;
+  font-size: 18px;
+  text-shadow: 0 1px 3px #000;
+}
+.sports-sheet-video-name {
+  top: 18px;
+  max-width: 410px;
+}
+.sports-sheet-video-hint {
+  bottom: 14px;
+}
+.sports-game-banner {
+  position: relative;
+  height: 196px;
+  padding: 0 48px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 33px;
+  text-align: center;
+}
+.sports-game-banner.is-pregame {
+  height: 227px;
+  padding: 0 39px;
+  border-radius: 27px;
+}
+.sports-game-banner.is-compact {
+  height: 281px;
+  padding: 0 38px;
+}
+.sports-game-crest {
+  display: block;
+  width: 121px;
+  height: 121px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.sports-game-crest img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sports-game-crest .sports-logo-disc {
+  display: -webkit-flex;
+  display: flex;
+  height: 100%;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.is-compact .sports-game-crest {
+  width: 97px;
+  height: 97px;
+}
+.is-pregame .sports-game-crest {
+  width: 109px;
+  height: 109px;
+}
+.sports-game-event-art {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.35;
+}
+.sports-game-center {
+  position: relative;
+}
+.sports-game-banner span.sports-game-state {
+  font-size: 25px;
+}
+.sports-game-banner .sports-game-state.is-live {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 8px;
+  color: #ff5a5f;
+  background: rgba(63, 36, 39, 0.83);
+  font-size: 22px;
+}
+.sports-game-result {
+  font-size: 45px;
+  line-height: 1.12;
+}
+.sports-game-result.is-score {
+  font-size: 69px;
+}
+.sports-game-league {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 6px 20px;
+  border-radius: 40px;
+  background: rgba(0, 0, 0, 0.8);
+  font-size: 24px;
+  white-space: nowrap;
+}
+.sports-game-league-mark {
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+.sports-game-league-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.is-pregame .sports-game-league {
+  font-size: 18px;
+  padding: 4px 15px;
+  background: rgba(0, 0, 0, 0.6);
+}
+.sports-pregame-side {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.sports-pregame-side.is-end {
+  -webkit-justify-content: flex-end;
+  justify-content: flex-end;
+}
+.sports-pregame-stats {
+  margin-left: 21px;
+}
+.is-end .sports-pregame-stats {
+  margin-right: 21px;
+  margin-left: 0;
+}
+.sports-pregame-side small {
+  display: block;
+  font-size: 15px;
+  color: #d3d7e0;
+}
+.sports-pregame-stat {
+  margin-right: 20px;
+  font-size: 26px;
+  line-height: 1.13;
+}
+.sports-pregame-facts {
+  margin-bottom: 6px;
+}
+.sports-pregame-form i {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-right: 4px;
+  border-radius: 4px;
+  background: #bb883d;
+}
+.sports-pregame-form .is-win {
+  background: #249758;
+}
+.sports-pregame-form .is-loss {
+  background: #b74841;
+}
+.sports-pregame-time {
+  font-size: 39px;
+}
+.sports-pregame-time.is-no-time {
+  font-size: 30px;
+}
+.sports-pregame-count {
+  margin: 4px 0;
+  font-size: 21px;
+  color: #e3e7ee;
+}
+.sports-pregame-last {
+  margin-top: 4px;
+  color: #cfd5df;
+  font-size: 17px;
+}
+.sports-sheet-copy {
+  margin: 18px 0 24px;
+}
+.sports-game-sheet .sports-sheet-title {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 39px;
+  line-height: 1.15;
+}
+.sports-game-sheet .sports-sheet-detail {
+  margin-top: 7px;
+  color: #808080;
+  font-size: 26px;
+  line-height: 1.2;
+}
+.sports-game-sheet .sports-row {
+  margin: 0 -8px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+.sports-game-control {
+  display: -webkit-inline-flex;
+  display: inline-flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  border: 0;
+  padding: 0 22px;
+  border-radius: 100px;
+  color: #fff;
+  background: transparent;
+  font: inherit;
+  white-space: nowrap;
+}
+.sports-game-control .sports-icon,
+.sports-game-glyph {
+  width: 27px;
+  height: 27px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.sports-game-control .sports-icon {
+  fill: currentColor;
+}
+.sports-game-control.focused {
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+  outline: none;
+}
+.sports-game-control.is-selected {
+  background: var(--secondary-color, #fff);
+  color: var(--on-secondary, #111);
+}
+.sports-game-control.is-selected.focused {
+  box-shadow:
+    0 0 0 3px var(--mui-card, #242424),
+    0 0 0 7px var(--secondary-color, #fff);
+}
+.sports-game-sheet .sports-actions {
+  margin-bottom: 22px;
+}
+.sports-game-sheet .sports-action {
+  height: 69px;
+  min-width: 69px;
+  padding: 0 20px;
+  margin-right: 15px;
+  font-size: 23px;
+}
+.sports-game-sheet .sports-action.focused:not(.is-selected) {
+  background: transparent;
+}
+.sports-game-action-label {
+  display: none;
+  margin-left: 10px;
+}
+.sports-action.focused .sports-game-action-label {
+  display: inline;
+}
+.sports-game-sheet .sports-action.is-record:not(.is-selected) svg {
+  color: #ff5a5f;
+}
+.sports-game-sheet .sports-action.is-disabled {
+  opacity: 0.45;
+}
+.sports-game-sheet .sports-tabs {
+  height: 85px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--mui-line, #2e2e2e);
+}
+.sports-game-sheet .sports-tab {
+  height: 63px;
+  margin-right: 12px;
+  font-size: 26px;
+  padding: 0 21px;
+}
+.sports-tab > span,
+.sports-sort-control > span {
+  margin-left: 12px;
+}
+.sports-game-sheet .sports-tab-body {
+  display: block;
+  margin-top: 18px;
+  min-height: 510px;
+  overflow: visible;
+}
+.sports-game-sheet .sports-game-right {
+  display: block;
+  margin-left: 0;
+}
+.sports-game-sheet .sports-watch-empty {
+  padding: 0;
+  margin-top: 12px;
+  color: #808080;
+  font-size: 23px;
+}
+
+.sports-game-sheet .sports-tab.is-selected > span {
+  font-family: "DM Sans", sans-serif;
+  font-variation-settings: "wght" 700;
+  font-weight: 700;
+}
+.sgt-info {
+  margin: 0;
+  font-size: 23px;
+}
+.sgt-info > div {
+  display: -webkit-flex;
+  display: flex;
+  margin-bottom: 16px;
+}
+.sgt-info dt {
+  width: 225px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  color: #808080;
+}
+.sgt-info dd {
+  margin: 0;
+}
+.sgt-wrap,
+.sgt-box {
+  font-family: inherit;
+}
+.sports-tab-body .sgt-wrap {
+  padding: 0 20px;
+}
+.sports-tab-body .sgt-scroll {
+  overflow: visible;
+}
+.sports-tab-body .sgt-box,
+.sports-tab-body .sgt-card,
+.sports-ov-panel-scroll .sgt-box,
+.sports-ov-panel-scroll .sgt-card {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.sports-tab-body .sgt-card {
+  margin: 0 0 42px;
+}
+.sgt-title {
+  font-size: 18px;
+  font-weight: 400;
+}
+.sgt-pt-line {
+  display: none;
+}
+.sgt-pt-row {
+  min-height: 42px;
+}
+.sgt-pt-name,
+.sgt-pt-cell {
+  font-size: 23px;
+}
+.sgt-pt-head .sgt-pt-cell {
+  font-size: 18px;
+}
+.sports-tab-body .sgt-ev-row {
+  min-height: 42px;
+  margin: 0;
+  padding: 2px 0;
+}
+.sports-tab-body .sgt-ev-row.is-goal {
+  background: transparent;
+}
+.sports-tab-body .sgt-ev-title,
+.sports-tab-body .sgt-ev-clock,
+.sports-tab-body .sgt-ev-score {
+  font-size: 23px;
+  font-weight: 400;
+}
+.sports-tab-body .sgt-ev-logo {
+  display: none;
+}
+.sports-lineups-toggle {
+  height: 60px;
+  background: var(--mui-raised, #2d2d2d);
+  font-size: 23px;
+}
+.sports-game-sheet .sports-tables-mini {
+  width: 100%;
+  background: transparent;
+}
+.sports-game-sheet .sports-tables-mini .sports-tables-row {
+  min-height: 49px;
+  font-size: 22px;
+  font-weight: 400;
+}
+.sports-game-sheet .sports-tables-mini .sports-tables-row.is-marked {
+  box-shadow: none;
+  background: var(--mui-raised, #2d2d2d);
+}
+.sports-game-sheet .sports-tables-mini .sports-tables-head,
+.sports-game-sheet .sports-tables-mini .sports-tables-group {
+  font-size: 17px;
+}
+.sports-game-sheet .sports-tables-mini .sports-tables-stat {
+  -webkit-flex-basis: 55px;
+  flex-basis: 55px;
 }

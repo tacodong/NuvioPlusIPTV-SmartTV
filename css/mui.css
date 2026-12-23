@@ -1,0 +1,302 @@
+/* The Modern look of Nuvio + IPTV 1.2.0 (Android MuiTheme.kt, MuiKit.kt), shared
+   by Live TV and Sports. What it should look like, with sizes in Android dp:
+   tacodong/nuvio-fork-features, features/modern-interface/.
+
+   SCALE. Android lays each page out on its own canvas, so 1 dp is not the same
+   everywhere on this 1920 x 1080 page:
+     Sports, game page, follow pages   1.51 px per dp   (rules without a prefix)
+     Live TV and its drawers           1.416 px per dp  (.livetv-shell, .livetv-popup-layer)
+     Channel list over the video       1.5
+     Full-screen play bar, Backups     2
+   Content starts at x = 148 (the side menu is 144 wide) and ends at x = 1880.
+
+   COLOURS come from js/ui/mui/muiLook.js, which tints them with the picked
+   background: always use var(--mui-card, #242424) and the like, never the grey
+   itself. page #0d0d0d, card #242424, raised #2d2d2d, focus #505050, line
+   #2e2e2e, track #444444. Fixed: dim #808080, live #ff5a5f on #3f2427, star
+   #f5b041. Accent = --secondary-color, text on it = --on-secondary.
+
+   Plain px and prefixed flex only: the oldest TVs run Chrome 38 (no gap,
+   min() or grid). */
+
+.mui-screen,
+.sports-shell.mui-screen,
+.livetv-shell.mui-screen {
+  background: #0d0d0d;
+  background: var(--mui-glow, none) 0 0 / 1920px 1080px no-repeat var(--mui-page, #0d0d0d);
+  color: #ffffff;
+}
+
+.mui-topbar {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 76px;
+}
+
+.mui-topbar-clock {
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-left: 27px;
+  color: #808080;
+  font-size: 23px;
+  font-weight: 400;
+}
+
+.mui-card {
+  border-radius: 39px;
+  background: var(--mui-card, #242424);
+  box-shadow: var(--mui-outline, none);
+}
+
+/* Focus: the accent ring sits outside the item and the item grows a little, so
+   nothing around it moves. */
+.mui-focusable {
+  -webkit-transition: -webkit-transform 80ms;
+  transition: transform 80ms;
+}
+
+.mui-focusable.focused {
+  position: relative;
+  z-index: 2;
+  background: var(--mui-focus, #505050);
+  box-shadow: 0 0 0 4px var(--secondary-color, #ffffff);
+  outline: none;
+  -webkit-transform: scale(1.04);
+  transform: scale(1.04);
+}
+
+.performance-constrained .mui-focusable {
+  -webkit-transition: none;
+  transition: none;
+}
+
+/* A top bar button: only its icon (.mui-pill-icon) until it's focused or
+   selected, then the label (span) too. .has-label always shows it. */
+.mui-pill {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  min-width: 66px;
+  height: 66px;
+  padding: 0 21px;
+  margin: 0 15px 0 0;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 33px;
+  background: var(--mui-card, #242424);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 24px;
+  white-space: nowrap;
+}
+
+.mui-pill svg {
+  display: block;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+}
+
+.mui-pill svg + span {
+  display: none;
+  margin-left: 12px;
+}
+
+.mui-pill.focused svg + span,
+.mui-pill.is-selected svg + span,
+.mui-pill.has-label svg + span {
+  display: block;
+}
+
+.mui-pill.is-selected {
+  background: var(--secondary-color, #ffffff);
+  color: var(--on-secondary, #000000);
+}
+
+/* Selected and focused: a dark gap keeps the ring apart from the fill. */
+.mui-pill.is-selected.focused {
+  background: var(--secondary-color, #ffffff);
+  box-shadow:
+    0 0 0 3px #0d0d0d,
+    0 0 0 7px var(--secondary-color, #ffffff);
+}
+
+.mui-round {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  width: 66px;
+  height: 66px;
+  margin: 0 15px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mui-card, #242424);
+  color: #ffffff;
+}
+
+.mui-round svg {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+
+.mui-tag {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 9px;
+  background: var(--mui-raised, #2d2d2d);
+  color: #808080;
+  font-size: 21px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.mui-tag.is-live {
+  background: #3f2427;
+  color: #ff5a5f;
+}
+
+.mui-progress {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--mui-track, #444444);
+  overflow: hidden;
+}
+
+.mui-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--secondary-color, #ffffff);
+}
+
+.mui-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A drawer or dialog over the page: the veil dims it, never hides it. */
+.mui-veil {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* The same controls at Live TV's scale. */
+.livetv-shell .mui-topbar {
+  height: 71px;
+}
+
+.livetv-shell .mui-topbar-clock {
+  margin-left: 25px;
+  font-size: 21px;
+}
+
+.livetv-shell .mui-card {
+  border-radius: 37px;
+}
+
+.livetv-shell .mui-pill {
+  min-width: 62px;
+  height: 62px;
+  padding: 0 20px;
+  margin-right: 14px;
+  border-radius: 31px;
+  font-size: 23px;
+}
+
+.livetv-shell .mui-round {
+  width: 62px;
+  height: 62px;
+  margin-right: 14px;
+}
+
+.livetv-shell .mui-pill svg,
+.livetv-shell .mui-round svg {
+  width: 28px;
+  height: 28px;
+}
+
+.livetv-shell .mui-pill svg + span {
+  margin-left: 11px;
+}
+
+.livetv-shell .mui-tag,
+.livetv-popup-layer .mui-tag {
+  padding: 4px 13px;
+  font-size: 20px;
+}
+
+/* A drawer: the full height of the right edge, over .mui-veil. 420 dp wide;
+   .is-wide 610 dp. Live TV display is 620 dp. */
+.mui-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 595px;
+  padding: 42px 31px;
+  box-sizing: border-box;
+  background: var(--mui-card, #242424);
+  color: #ffffff;
+  overflow: hidden;
+}
+
+.mui-drawer.is-wide {
+  width: 864px;
+}
+
+/* Text. As on Android, everything is regular Inter except what 1.2.0 marks
+   "strong" (headings, match titles, the guide's day): that is bold DM Sans.
+   Put .mui-strong on those and nothing else. */
+.livetv-shell,
+.livetv-popup-layer,
+.sports-shell,
+.sports-ov-root,
+.sports-mv {
+  font-family: var(--app-font-family);
+  font-variation-settings: var(--app-font-variation);
+}
+
+.livetv-shell button,
+.livetv-popup-layer button {
+  font-variation-settings: inherit;
+}
+
+.mui-strong,
+button.mui-strong {
+  font-family: "DM Sans", Inter, sans-serif;
+  font-variation-settings: "wght" 700;
+  font-weight: 700;
+}
+
+/* The menu looks the same on every page. */
+.sports-shell .root-sidebar {
+  font-variation-settings: var(--app-font-variation);
+}

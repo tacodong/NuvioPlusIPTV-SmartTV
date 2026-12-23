@@ -31,7 +31,11 @@ function entry(ev, host) {
     .then(() => {
       result.loading = false;
       result.until = host.now() + (result.failed ? 60000 : 10 * 60000);
-      if (!host.isLeaving() && host.gameEvent()?.id === ev.id) host.scheduleRender();
+      if (
+        !host.isLeaving() &&
+        (host.gameEvent()?.id === ev.id || host.hasHighlights?.(ev.leagueId))
+      )
+        host.scheduleRender();
     });
   return result;
 }
@@ -46,13 +50,12 @@ function rowsFor(ev, host) {
 }
 
 function line({ name, detail, zone, index, decoration = "", key = "" }) {
-  return `<button type="button" class="sports-replay-line focusable" data-zone="${zone}" data-pos="${index}" data-replay-key="${escapeAttribute(key)}">${decoration}<span class="sports-replay-name"><span>${escapeHtml(name)}</span></span><span class="sports-replay-detail">${escapeHtml(detail)}</span></button>`;
+  return `<button type="button" class="sports-replay-line mui-focusable focusable" data-zone="${zone}" data-pos="${index}" data-replay-key="${escapeAttribute(key)}">${decoration}<span class="sports-replay-name"><span>${escapeHtml(name)}</span></span><span class="sports-replay-detail">${escapeHtml(detail)}</span></button>`;
 }
 
-function swatch(ev) {
+function swatch(ev, url) {
   const sides = orderedSides(ev);
-  if (sides.length !== 2) return "";
-  return `<span class="sports-replay-swatch" aria-hidden="true">${sides.map(({ team }) => `<span style="background:rgb(${bandColor(teamColor(team)).join(",")})"></span>`).join("")}</span>`;
+  return `<span class="sports-replay-swatch" aria-hidden="true">${sides.map(({ team }) => `<span style="background:rgb(${bandColor(teamColor(team)).join(",")})"></span>`).join("")}${url ? `<img alt="" data-replay-thumb="${escapeAttribute(url)}">` : ""}</span>`;
 }
 
 function renderList(ev, host, zone) {
@@ -66,8 +69,21 @@ function renderList(ev, host, zone) {
         : "No replays or highlights for this game yet. They're often added a few hours after the game ends.";
     return `<div class="sports-replay-empty" role="status">${escapeHtml(text)}</div>`;
   }
-  const decoration = swatch(ev);
-  return `<div class="sports-replay-list">${rows.map((row, index) => line({ name: row.title, detail: replayDetail(row), zone, index, decoration, key: row.id })).join("")}</div>`;
+  requestAnimationFrame(() =>
+    document.querySelectorAll(".sports-replay-list").forEach(loadVisibleThumbnails)
+  );
+  return `<div class="sports-replay-list">${rows.map((row, index) => line({ name: row.title, detail: replayDetail(row), zone, index, decoration: swatch(ev, row.thumbnail), key: row.id })).join("")}</div>`;
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "scroll",
+    (event) => {
+      if (event.target.classList?.contains("sports-replay-list"))
+        loadVisibleThumbnails(event.target);
+    },
+    true
+  );
 }
 
 export function renderReplayColumn(ev, host) {
@@ -79,6 +95,16 @@ export function replayRowsAvailable(ev, host) {
   return ev?.state === "POST" && rowsFor(ev, host).length > 0;
 }
 
+function loadVisibleThumbnails(list) {
+  const bounds = list.getBoundingClientRect();
+  list.querySelectorAll("img[data-replay-thumb]").forEach((img) => {
+    const box = img.getBoundingClientRect();
+    if (box.bottom <= bounds.top || box.top >= bounds.bottom || img.hasAttribute("src")) return;
+    img.onload = () => img.classList.add("is-loaded");
+    img.src = img.dataset.replayThumb;
+  });
+}
+
 function markRow(host, node) {
   if (!node) return false;
   host.mark(node);
@@ -87,6 +113,7 @@ function markRow(host, node) {
   const row = node.getBoundingClientRect();
   if (row.top < bounds.top + 4) list.scrollTop += row.top - bounds.top - 4;
   else if (row.bottom > bounds.bottom - 4) list.scrollTop += row.bottom - bounds.bottom + 4;
+  loadVisibleThumbnails(list);
   const name = node.querySelector(".sports-replay-name");
   const span = name?.firstElementChild;
   if (span) {
@@ -157,26 +184,13 @@ export function onReplayColumnClick(ev, host, node, state) {
 
 registerSports("gameTabs", {
   id: REPLAY_TAB_ID,
-  order: 95,
-  label: () => "Highlights",
+  order: -20,
+  label: () => "Replays",
   available: (ev) => ev.state === "POST",
   render: (ev, host) => renderList(ev, host, TAB_ZONE),
   focusable: replayRowsAvailable,
   focus: (ev, host, state, root) => focusRow(ev, host, state, root, TAB_ZONE),
   onKey: (ev, host, code, state) => onReplayKey(ev, host, code, state, TAB_ZONE),
-  onClick: onReplayColumnClick
-});
-
-// A finished game's right column (the screen's gameColumns hook).
-registerSports("gameColumns", {
-  id: "replays",
-  order: 10,
-  zone: REPLAY_COLUMN_ZONE,
-  replacesTab: REPLAY_TAB_ID,
-  available: (ev) => ev?.state === "POST",
-  render: renderReplayColumn,
-  focus: focusReplayColumn,
-  onKey: onReplayColumnKey,
   onClick: onReplayColumnClick
 });
 
@@ -330,3 +344,21 @@ registerSports("gameActions", {
         ]
       : []
 });
+
+export function shelfClips(events, host) {
+  if (host.settings().showHighlights === false) return [];
+  const byId = new Map();
+  events.slice(0, 4).forEach((ev) =>
+    rowsFor(ev, host).forEach((row) => {
+      if (["play", "highlights", "recap"].includes(row.kind)) byId.set(row.id, row);
+    })
+  );
+  return Array.from(byId.values()).slice(0, 8);
+}
+
+export function highlightTile(row, zone, index) {
+  const duration = row.seconds
+    ? `${Math.floor(row.seconds / 60)}:${String(row.seconds % 60).padStart(2, "0")}`
+    : "";
+  return `<button class="sports-highlight-tile focusable" data-zone="${zone}" data-pos="${index}"><span class="sports-highlight-picture">${row.thumbnail ? `<img src="${escapeAttribute(row.thumbnail)}" alt="" onerror="this.style.display='none'">` : ""}<span class="sports-highlight-play">▶</span><span class="sports-highlight-kind">${escapeHtml(row.short ? "Shorts" : row.kind === "recap" ? "Recap" : "Highlights")}</span>${duration ? `<span class="sports-highlight-duration">${duration}</span>` : ""}</span><span class="sports-highlight-title">${escapeHtml(row.title)}</span><span class="sports-highlight-source">${escapeHtml(row.from || "")}</span></button>`;
+}

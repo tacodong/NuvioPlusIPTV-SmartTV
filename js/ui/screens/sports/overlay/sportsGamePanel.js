@@ -50,7 +50,11 @@ export function panelHost(base) {
 export function panelTabs(ev, host) {
   const tabs = [{ id: "overview", label: "Overview", builtin: true }];
   SportsExtensions.gameTabs.forEach((def) => {
-    if (!ask(() => def.available(ev, host), false)) return;
+    if (
+      !["overview", "form", "table", "info", "leaders", "chance"].includes(def.id) ||
+      !ask(() => def.available(ev, host), false)
+    )
+      return;
     const tab = { id: def.id, label: ask(() => def.label(ev, host), def.id), def };
     if (def.id === "overview") tabs[0] = tab;
     else tabs.push(tab);
@@ -101,19 +105,22 @@ export class GamePanel {
       ? ask(() => tab.def.render(ev, this.host, this.states[tab.id]), "")
       : overview(ev, settings, watching);
     return `
+      <div class="sports-ov-panel-veil"></div>
+      ${watching ? `<div class="sports-ov-panel-playing">${escapeHtml(`${watching} · video keeps playing`)}</div>` : ""}
       <div class="sports-ov-panel">
         ${panelHeader(ev, settings.hideScores)}
         <div class="sports-ov-panel-tabs">${tabs
+          .slice(Math.max(0, this.tabIndex - 3), this.tabIndex + 3)
           .map(
             (t, i) =>
-              `<span class="sports-ov-chip${i === this.tabIndex ? " is-selected" : ""}${i === this.tabIndex && this.zone === 0 ? " focused" : ""}">${escapeHtml(t.label)}</span>`
+              `<span class="sports-ov-chip${i + Math.max(0, this.tabIndex - 3) === this.tabIndex ? " is-selected" : ""}${i + Math.max(0, this.tabIndex - 3) === this.tabIndex && this.zone === 0 ? " focused" : ""}">${escapeHtml(t.label)}</span>`
           )
           .join("")}</div>
         <div class="sports-ov-panel-body${this.zone === 1 ? " focused" : ""}"><div class="sports-ov-panel-scroll sports-game">${body}</div></div>
         <div class="sports-ov-panel-foot">
           <span class="sports-ov-chip is-strong${this.zone === 2 ? " focused" : ""}">Open full game page</span>
           <span class="sports-ov-flex"></span>
-          <span class="sports-ov-dim">◀ ▶ tabs · Back: close</span>
+          <span class="sports-ov-dim">Left or Right: tabs · Back: close</span>
         </div>
       </div>`;
   }
@@ -137,25 +144,26 @@ export class GamePanel {
       if (next !== this.tabIndex) {
         this.tabIndex = next;
         if (body) body.scrollTop = 0;
-        const tab = this.tabs[next];
-        if (tab?.def)
-          ask(() => tab.def.onOk?.(this.base.event(), this.host, this.states[tab.id] || {}));
       }
       return "render";
     }
     if (code === 40) {
       if (this.zone === 0) this.zone = this.scrolls(root) ? 1 : 2;
       else if (this.zone === 1) {
-        if (canDown) body.scrollTop += SCROLL_STEP;
-        else this.zone = 2;
+        if (canDown) {
+          body.scrollTop += SCROLL_STEP;
+          return true;
+        } else this.zone = 2;
       }
       return "render";
     }
     if (code === 38) {
       if (this.zone === 2) this.zone = this.scrolls(root) ? 1 : 0;
       else if (this.zone === 1) {
-        if (canUp) body.scrollTop -= SCROLL_STEP;
-        else this.zone = 0;
+        if (canUp) {
+          body.scrollTop -= SCROLL_STEP;
+          return true;
+        } else this.zone = 0;
       }
       return "render";
     }

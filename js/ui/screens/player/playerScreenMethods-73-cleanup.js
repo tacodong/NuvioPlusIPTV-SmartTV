@@ -1,6 +1,4 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
-import { detachSleepTimerScreen } from "./playerSleepTimer.js"; // Live TV (fork)
 
 export function createPlayerScreenMethods73() {
   const { PlayerController, streamRepository, TrackingScrobbleService, UsenetResolver, ENGINEFS_NAVIGATION_CLEANUP_GRACE_MS } = internals;
@@ -14,9 +12,13 @@ export function createPlayerScreenMethods73() {
       }
     },
     cleanup() {
+      // Live TV (fork)
+      this.livePlayerOverlay?.detach();
+      // Live TV (fork)
+      this.livePlayerOverlay = null;
       this.sportsOverlay?.detach(); // Live TV (fork)
       this.sportsOverlay = null; // Live TV (fork)
-      detachSleepTimerScreen(this); // Live TV (fork)
+      this.detachSleepTimer?.(); // Live TV (fork)
       this.closeStreamInfo({ restore: false });
       this.stopPlayerStatsHud?.();
       this.stopTrackingBeforeTeardown();

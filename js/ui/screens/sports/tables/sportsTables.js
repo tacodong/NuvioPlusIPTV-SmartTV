@@ -1,3 +1,6 @@
+import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
+import { teamKey } from "../../../../livetv/sports/sportsFollowsModel.js";
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
 import { leagueOf, shownLeagues } from "../../../../livetv/sports/sportsCatalog.js";
 import {
@@ -12,7 +15,7 @@ import {
   tableWindows
 } from "../../../../livetv/sports/sportsStandings.js";
 import { registerSports } from "../sportsExtensions.js";
-import { bandStyle, fullDate, leagueMark, teamLogo } from "../sportsParts.js";
+import { fullDate, leagueMark, teamLogo } from "../sportsParts.js";
 import "./sportsLeagueNetworks.js";
 
 const zone = "page:tables";
@@ -58,9 +61,8 @@ function followed(settings) {
 
 function pickerLeagues(host, game) {
   const settings = host.settings();
-  const { teams = [], leagues = [], pins = [], rowOrder = [] } = followed(settings);
+  const { teams = [], leagues = [], pins = [], order = [] } = followed(settings);
   const ids = new Set();
-  const teamKey = (t) => t.key || `${t.leagueId}|${t.teamId}`;
   const addTeam = (team) => {
     if (!team) return;
     ids.add(team.leagueId);
@@ -71,26 +73,22 @@ function pickerLeagues(host, game) {
       european.forEach((id) => ids.add(id));
   };
   const leagueId = (l) => (typeof l === "string" ? l : l.leagueId || l.id);
-  rowOrder.forEach((key) => {
+  order.forEach((key) => {
     if (key.indexOf("t:") === 0) addTeam(teams.find((t) => teamKey(t) === key.slice(2)));
     else if (key.indexOf("l:") === 0) ids.add(key.slice(2));
   });
   teams.forEach(addTeam);
   leagues.forEach((l) => ids.add(leagueId(l)));
   pins.concat(settings.topBarLeagues || []).forEach((l) => ids.add(leagueId(l)));
-  // The base web hub has no follows yet. Offer its visible leagues until My
-  // Sports is wired; once it supplies follows, honor even an empty selection.
-  if (
-    !readFollows &&
-    !settings.follows &&
-    !settings.followedLeagues &&
-    !settings.followedTeams &&
-    !ids.size
-  )
-    shownLeagues(settings).forEach((l) => ids.add(l.id));
-  const order = Array.from(ids);
-  if (game && !ids.has(game.leagueId)) order.unshift(game.leagueId);
-  return order.map(leagueOf).filter((l) => l && hasStandingsFeed(l) && !tableSnapshot(l).empty);
+  const eligible = (l) => l && hasStandingsFeed(l);
+  const preferred = Array.from(ids, leagueOf).filter(eligible);
+  const choices = preferred.length
+    ? preferred
+    : shownLeagues(settings).filter(eligible).slice(0, 30);
+  const requested = leagueOf(game?.leagueId);
+  return eligible(requested) && !choices.some((l) => l.id === requested.id)
+    ? [requested].concat(choices)
+    : choices;
 }
 
 function marksFor(table, host, game) {
@@ -136,27 +134,25 @@ function knownForm(rows, events) {
   return new Map(Array.from(byId, ([id, games]) => [id, games.slice(-5)]));
 }
 
-const widthClass = (key) =>
-  /^(winPercent|gamesBehind|streak|behind|conf)$/.test(key) ? " is-wide" : "";
-function headings(table, columns, form, live) {
-  return `<div class="sports-tables-head sports-tables-line">
-    <span class="sports-tables-pos"></span><span class="sports-tables-name">${table.kind === "racing" ? "DRIVER" : "TEAM"}</span>
-    ${columns.map(([key, label]) => `<span class="sports-tables-stat${widthClass(key)}">${escapeHtml(label)}</span>`).join("")}
+function headings(columns, form, live) {
+  return `<div class="sports-tables-head sports-tables-line"><span class="sports-tables-name"></span>
+    ${columns.map(([, label]) => `<span class="sports-tables-stat">${escapeHtml(label)}</span>`).join("")}
     ${live ? '<span class="sports-tables-form">LIVE</span>' : form ? '<span class="sports-tables-form">LAST 5</span>' : ""}</div>`;
 }
 
 function standingLine(row, columns, { marked, friends, form, live, i }) {
   const active = marked.has(row.id);
   const friend = friends.has(row.id);
-  const name = row.shortName || row.name;
+  const name = row.name || row.shortName;
   const focus = i == null ? "" : ` tabindex="-1" data-zone="${zone}" data-pos="${i}"`;
-  const color = row.color ? bandStyle(row) : "";
-  const zoneColor = row.zone?.color ? `;border-left:4px solid ${row.zone.color}` : "";
-  return `<div class="sports-tables-line sports-tables-row${active || friend ? " is-marked" : ""}${i == null ? "" : " focusable"}"${focus} style="${escapeAttribute(color + zoneColor)}">
-    <span class="sports-tables-pos">${row.pos}${row.change ? `<small class="${row.change > 0 ? "is-up" : "is-down"}">${row.change > 0 ? "▲" : "▼"}${Math.abs(row.change)}</small>` : ""}</span>
+  const stripe = row.zone?.color
+    ? `<i class="sports-tables-stripe" style="background:${escapeAttribute(row.zone.color)}"></i>`
+    : "";
+  return `<div class="sports-tables-line sports-tables-row${active || friend ? " is-marked" : ""}${i == null ? "" : " mui-focusable focusable"}"${focus}>${stripe}
+    <span class="sports-tables-pos">${row.pos}${row.change ? `<small class="${row.change > 0 ? "is-up" : "is-down"}">${pageIcon(row.change > 0 ? "up" : "down")}${Math.abs(row.change)}</small>` : ""}</span>
     ${teamLogo(row, 40, "sports-tables-logo")}
-    <span class="sports-tables-name">${escapeHtml(name)}${friend ? ' <span class="sports-tables-star">★</span>' : ""}${row.clincher ? ` <small class="${row.clincher.toLowerCase() === "e" ? "is-down" : "is-up"}">${escapeHtml(row.clincher)}</small>` : ""}</span>
-    ${columns.map(([key]) => `<span class="sports-tables-stat${widthClass(key)}${/^(points|winPercent)$/.test(key) ? " is-strong" : ""}">${escapeHtml(row.values[key] || "–")}</span>`).join("")}
+    <span class="sports-tables-name">${escapeHtml(name)}${friend ? ` <span class="sports-tables-star">${pageIcon("star")}</span>` : ""}${row.clincher ? ` <small class="${row.clincher.toLowerCase() === "e" ? "is-down" : "is-up"}">${escapeHtml(row.clincher)}</small>` : ""}</span>
+    ${columns.map(([key]) => `<span class="sports-tables-stat">${escapeHtml(row.values[key] ?? "")}</span>`).join("")}
     ${live ? `<span class="sports-tables-form sports-tables-live">${escapeHtml([row.liveScore, row.liveClock].filter(Boolean).join(" · "))}</span>` : form ? `<span class="sports-tables-form">${(form.get(row.id) || []).map((r) => `<i class="result-${r}" title="${r}"></i>`).join("")}</span>` : ""}</div>`;
 }
 
@@ -183,13 +179,23 @@ function legend(table) {
 
 function choose(host, state, type, index) {
   const strip = state.root?.querySelector(`[data-table-strip="${type}"]`);
-  const items = strip?.querySelectorAll(".focusable");
-  if (!items?.length) return false;
+  if (!strip) return false;
+  if (type === "rows") {
+    if (!state.rows.length) return false;
+    index = Math.max(0, Math.min(state.rows.length - 1, index ?? 0));
+    if (!strip.querySelector(`[data-pos="${index}"]`)) {
+      strip.innerHTML = tableWindow(state, index);
+      strip.scrollTop = index < (state.index ?? 0) ? strip.scrollHeight : 0;
+    }
+  }
+  const items = strip.querySelectorAll(".focusable");
+  if (!items.length) return false;
   const selected = Array.prototype.indexOf.call(items, strip.querySelector(".is-picked"));
   if (index == null) index = Math.max(0, selected);
   state.type = type;
-  state.index = Math.max(0, Math.min(items.length - 1, index));
-  const el = items[state.index];
+  state.index = type === "rows" ? index : Math.max(0, Math.min(items.length - 1, index));
+  const el =
+    type === "rows" ? strip.querySelector(`[data-pos="${state.index}"]`) : items[state.index];
   host.mark(el);
   if (el.offsetTop < strip.scrollTop) strip.scrollTop = el.offsetTop - 5;
   if (el.offsetTop + el.offsetHeight > strip.scrollTop + strip.clientHeight)
@@ -200,14 +206,39 @@ function choose(host, state, type, index) {
   return true;
 }
 
-function pill(label, picked, i) {
-  return `<button type="button" tabindex="-1" class="sports-tables-pill focusable${picked ? " is-picked" : ""}" data-zone="${zone}" data-pos="${i}">${label}</button>`;
-}
-
 function selectLeague(state, id) {
   state.leagueId = id;
-  state.view = "division";
+  state.view = "groups";
   state.conference = null;
+}
+
+export function standingsWindow(size, index) {
+  const start = Math.max(0, Math.min(size - 20, index - 6));
+  return [start, Math.min(size, start + 20)];
+}
+
+function tableWindow(state, index) {
+  const [start, end] = standingsWindow(state.rows.length, index ?? 0);
+  const { columns, marked, friends, form, live, lines, key, source } = state.data;
+  return (
+    state.rows
+      .slice(start, end)
+      .map(({ row, group, first }, j) => {
+        const heading = first || j === 0;
+        return (
+          (heading && group.title
+            ? `<div class="sports-tables-group">${escapeHtml(group.title)}</div>`
+            : "") +
+          (heading ? headings(columns, form, live) : "") +
+          standingLine(row, columns, { marked, friends, form, live, i: start + j }) +
+          (lines.has(row.pos) ? `<div class="sports-tables-cut">${lines.get(row.pos)}</div>` : "")
+        );
+      })
+      .join("") +
+    (end === state.rows.length
+      ? key + `<div class="sports-tables-season">${escapeHtml(source)}</div>`
+      : "")
+  );
 }
 
 function renderTables(host, state) {
@@ -220,23 +251,23 @@ function renderTables(host, state) {
     selectLeague(state, league?.id);
   }
   if (!league)
-    return '<p class="sports-tables-msg">Follow a team or a league and its table shows here.</p>';
+    return '<p class="sports-tables-msg">No tables for your leagues yet. Follow a league or team first.</p>';
   const events = host.events();
   const logos = new Map();
   events.forEach((e) => {
     if (e.leagueLogo && !logos.has(e.leagueId)) logos.set(e.leagueId, e.leagueLogo);
   });
-  const leagueBar = `<div class="sports-tables-pills" data-table-strip="leagues">${leagues.map((l, i) => pill(`${leagueMark({ leagueId: l.id, leagueLogo: logos.get(l.id) }, "sports-tables-league-logo")}${escapeHtml(l.name)}`, league.id === l.id, i)).join("")}</div>`;
+  const leagueBar = `<div class="sports-tables-pills" data-table-strip="leagues">${leagues.map((l, i) => `<button type="button" tabindex="-1" aria-label="${escapeAttribute(l.name)}" class="sports-tables-disc mui-focusable focusable${league.id === l.id ? " is-picked" : ""}" data-zone="${zone}" data-pos="${i}" style="background:${escapeAttribute(l.color || "")}">${leagueMark({ leagueId: l.id, leagueLogo: logos.get(l.id) }, "sports-tables-league-logo")}</button>`).join("")}</div><div class="sports-tables-title">${escapeHtml(league.name)}</div>`;
   const snapshot = requestTable(host, league);
   const table = snapshot.table;
   state.leagues = leagues;
   if (!table) {
     const message = host.settings().hideScores
       ? "Choose Show Scores in the Sports bar to see tables."
-      : snapshot.failed
-        ? "Couldn't get this table right now. It'll try again when you come back."
-        : "Getting the table…";
-    return `<section class="sports-tables-page">${leagueBar}<p class="sports-tables-msg">${message}</p></section>`;
+      : snapshot.until
+        ? `No table for ${league.name}.`
+        : "Loading the table…";
+    return `<section class="sports-tables-page">${leagueBar}<p class="sports-tables-msg">${escapeHtml(message)}</p></section>`;
   }
   const match = state.game?.leagueId === league.id ? state.game : null;
   const { marked, friends } = marksFor(table, host, match);
@@ -257,7 +288,8 @@ function renderTables(host, state) {
         leagueEvents.filter((e) => e.id !== match.id)
       )
     : leagueEvents;
-  let groups = standingsView(table, state.view, state.conference);
+  let groups =
+    state.view === "groups" ? table.groups : standingsView(table, state.view, state.conference);
   if (league.sport === "FOOTBALL" && table.kind === "table")
     groups = groups.map((g) => liveTable(g, liveGames));
   const live = groups.some((g) => g.liveGames);
@@ -272,6 +304,7 @@ function renderTables(host, state) {
     }));
   if (table.hasDivisions) {
     state.filters = [
+      ["groups", "All groups"],
       ["division", "Division"],
       ["conference", "Conference"],
       ["league", "League"]
@@ -281,76 +314,144 @@ function renderTables(host, state) {
         state.filters.push({ value: c, label: shortGroup(c), type: "conference" })
       );
   }
-  const filters = state.filters.length
-    ? `<div class="sports-tables-pills sports-tables-filters" data-table-strip="filters">${state.filters.map((f, i) => pill(escapeHtml(f.label), (f.type === "view" ? state.view : state.conference) === f.value, i)).join("")}</div>`
-    : "";
-  const lines = new Map(playoffLines(table, state.view));
-  const body = groups
-    .map((g) => {
-      const title =
-        groups.length > 1 || table.hasDivisions
-          ? `<div class="sports-tables-group">${escapeHtml(shortGroup(g.name))}</div>`
-          : "";
-      return (
-        title +
-        g.rows
-          .map((row) => {
-            const pos =
-              state.rows.push({
-                row,
-                group: g,
-                league,
-                marked: marked.has(row.id) || friends.has(row.id)
-              }) - 1;
-            return (
-              standingLine(row, table.columns, { marked, friends, form, live, i: pos }) +
-              (lines.has(row.pos)
-                ? `<div class="sports-tables-cut">${lines.get(row.pos)}</div>`
-                : "")
-            );
-          })
-          .join("")
-      );
-    })
-    .join("");
-  const dataLine = [
-    table.groupTabs ? state.conference : "",
-    table.season ? `Season ${table.season}` : "",
-    `from ${table.source}`,
-    live ? "Live table · as it stands" : ""
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  return `<section class="sports-tables-page"><div class="sports-tables-layout"><div class="sports-tables-content">${leagueBar}${filters}
-    <div class="sports-tables-season">${escapeHtml(dataLine)}</div>${headings(table, table.columns, form, live)}
-    <div class="sports-tables-rows" data-table-strip="rows">${body}</div></div>${legend(table)}</div>
-    <footer class="sports-tables-hint">OK on a team: its card · ◄ ► on the leagues: another table</footer></section>`;
+  groups.forEach((g) => {
+    const group = { ...g, title: groups.length > 1 ? g.name : "" };
+    g.rows.forEach((row, i) =>
+      state.rows.push({
+        row,
+        group,
+        league,
+        first: i === 0,
+        form: form?.get(row.id),
+        marked: marked.has(row.id) || friends.has(row.id)
+      })
+    );
+  });
+  state.data = {
+    columns: table.columns.slice(0, 8),
+    marked,
+    friends,
+    form,
+    live,
+    lines: new Map(playoffLines(table, state.view)),
+    key: legend(table),
+    source: [
+      table.season ? `Season ${table.season}` : "",
+      `from ${table.source}`,
+      live ? "Live table · as it stands" : ""
+    ]
+      .filter(Boolean)
+      .join(" · ")
+  };
+  return `<section class="sports-tables-page">${leagueBar}<div class="sports-tables-rows" data-table-strip="rows">${tableWindow(state, state.type === "rows" ? state.index : 0)}</div></section>`;
 }
 
+const tableMenu = {
+  className: "mui-drawer sports-parity-drawer",
+  render(host, d) {
+    const { state, league } = d.args;
+    const filters = state.leagueId === league.id ? state.filters : [];
+    const isFollowed = SportsFollows.followsLeague(league.id);
+    d.items = [
+      [
+        "Open league",
+        () => {
+          host.closeDialog();
+          host.openLeague(league.id);
+        }
+      ],
+      [
+        isFollowed ? "Stop following league" : "Follow league",
+        () => {
+          SportsFollows.togglePin(league.id);
+          host.closeDialog();
+        }
+      ],
+      ...filters.map((f) => [
+        f.label,
+        () => {
+          state[f.type] = f.value;
+          if (f.type === "conference" && state.view === "groups") state.view = "division";
+          host.closeDialog();
+        }
+      ]),
+      ["Done", () => host.closeDialog()]
+    ];
+    return `<div class="sports-parity-title mui-strong">${escapeHtml(league.name)}</div>${d.items.map(([label], i) => `<button type="button" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${i}">${escapeHtml(label)}</button>`).join("")}`;
+  },
+  focus(host, d, root) {
+    d.root = root;
+    host.mark(root.querySelector(`[data-pos="${d.index}"]`));
+  },
+  onKey(host, code, d) {
+    if (code === 13) d.items[d.index]?.[1]();
+    if (code === 38 || code === 40) {
+      d.index = Math.max(0, Math.min(d.items.length - 1, d.index + (code === 38 ? -1 : 1)));
+      this.focus(host, d, d.root);
+    }
+    return true;
+  },
+  onClick(host, el, d) {
+    d.items[Number(el.dataset.pos)]?.[1]();
+  }
+};
+
 const teamCard = {
+  className: "mui-drawer sports-parity-drawer",
   render(host, state) {
-    const { row, group, league, marked } = state.args;
-    const next = host
+    const { row, group, league, form } = state.args;
+    const team = { ...row, leagueId: league.id };
+    const matches = host
       .events()
       .filter(
         (ev) =>
           ev.leagueId === league.id &&
-          ev.state === "PRE" &&
-          ev.startMs >= host.now() &&
           [ev.home, ev.away].some((side) => rowForTeam([row], side?.team))
-      )
-      .sort((a, b) => a.startMs - b.startMs)[0];
-    state.next = next;
-    return `<div class="sports-dialog-title sports-tables-team-card">${teamLogo(row, 52, "sports-tables-logo")}${escapeHtml(row.name)}${marked ? " ★" : ""}</div><div class="sports-dialog-sub">${escapeHtml([`#${row.pos} in ${group.name}`, row.record, row.home ? `Home ${row.home}` : "", row.road ? `Road ${row.road}` : "", row.zone?.label].filter(Boolean).join(" · "))}</div>
-      ${next ? `<div class="sports-dialog-row focusable" data-zone="dialog" data-pos="0"><span>${escapeHtml(`Next: ${next.title} · ${fullDate(next.startMs)}`)}</span></div>` : '<div class="sports-dialog-row focusable" data-zone="dialog" data-pos="0">Close</div>'}`;
+      );
+    const next =
+      matches.find((ev) => ev.state === "LIVE") ||
+      matches
+        .filter((ev) => ev.state === "PRE" && ev.startMs >= host.now())
+        .sort((a, b) => a.startMs - b.startMs)[0];
+    state.items = [];
+    if (next)
+      state.items.push([
+        `${next.state === "LIVE" ? "Live" : "Next"}: ${next.title} · ${fullDate(next.startMs)}`,
+        () => {
+          host.closeDialog();
+          host.openGame(next);
+        }
+      ]);
+    if (row.id && league.kind !== "RACING")
+      state.items.push([
+        SportsFollows.followsTeam(league.id, row.id)
+          ? `Stop following ${row.name}`
+          : `Follow ${row.name}`,
+        () => {
+          SportsFollows.toggleTeam(team);
+          host.render();
+        }
+      ]);
+    state.items.push(["Done", () => host.closeDialog()]);
+    return `<div class="sports-parity-title sports-tables-team-card mui-strong">${teamLogo(row, 52, "sports-tables-logo")}${escapeHtml(row.name)}</div><div class="sports-parity-sub">${escapeHtml([`#${row.pos} in ${group.name}`, row.record, row.home ? `Home ${row.home}` : "", row.road ? `Road ${row.road}` : "", row.zone?.label, form?.length ? `Form: ${form.join(" ")}` : ""].filter(Boolean).join(" · "))}</div>${state.items.map(([label], i) => `<button type="button" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${i}"><span class="mui-ellipsis">${escapeHtml(label)}</span></button>`).join("")}`;
+  },
+  focus(host, state, root) {
+    state.root = root;
+    host.mark(root.querySelector(`[data-pos="${state.index}"]`));
   },
   onKey(host, code, state) {
-    if (code === 13) this.onClick(host, null, state);
+    if (code === 13) state.items[state.index]?.[1]();
+    if (code === 38 || code === 40) {
+      state.index = Math.max(
+        0,
+        Math.min(state.items.length - 1, state.index + (code === 38 ? -1 : 1))
+      );
+      this.focus(host, state, state.root);
+    }
     return true;
   },
   onClick(host, el, state) {
-    host.closeDialog();
-    if (state.next) host.openGame(state.next);
+    state.items[Number(el.dataset.pos)]?.[1]();
   }
 };
 
@@ -361,11 +462,6 @@ function activate(host, state) {
     const snapshot = tableSnapshot(league);
     if (snapshot.failed) requestTable(host, league, true);
     if (league.id !== state.leagueId) selectLeague(state, league.id);
-    host.render();
-  } else if (state.type === "filters") {
-    const filter = state.filters[state.index];
-    if (!filter) return;
-    state[filter.type] = filter.value;
     host.render();
   } else if (state.rows?.[state.index]) {
     host.openDialog(teamCard, state.rows[state.index]);
@@ -400,21 +496,33 @@ registerSports("pages", {
   onKey(host, code, state, event) {
     const { type, index = 0 } = state;
     if (code === 13) {
-      if (!event?.repeat) activate(host, state);
+      if (event?.repeat || state.hold) return true;
+      if (type === "leagues" && state.leagues?.[index]) {
+        const league = state.leagues[index];
+        state.hold = setTimeout(() => {
+          state.hold = null;
+          if (
+            !host.isLeaving() &&
+            state.root?.querySelector(`[data-table-strip="leagues"] [data-pos="${index}"].focused`)
+              ?.isConnected
+          )
+            host.openDialog(tableMenu, { state, league });
+        }, 500);
+      } else activate(host, state);
       return true;
     }
+    clearTimeout(state.hold);
+    state.hold = null;
     if (code === 37 || code === 39) {
       if (type !== "rows") choose(host, state, type, index + (code === 37 ? -1 : 1));
       return true;
     }
     if (code === 38) {
       if (type === "rows" && index > 0) return choose(host, state, "rows", index - 1);
-      if (type === "rows" && choose(host, state, "filters")) return true;
       if (type !== "leagues" && choose(host, state, "leagues")) return true;
       return host.toTopBar();
     }
     if (code === 40) {
-      if (type === "leagues" && choose(host, state, "filters")) return true;
       return choose(host, state, "rows", type === "rows" ? index + 1 : 0);
     }
     return false;
@@ -427,10 +535,10 @@ registerSports("pages", {
 
 registerSports("gameTabs", {
   id: "table",
-  // After Top Players (40), before Win Chance (60), as on Android.
   order: 50,
   label: () => "Table",
-  available(ev) {
+  available(ev, host) {
+    if (host.settings().hideScores) return false;
     const league = leagueOf(ev.leagueId);
     return Boolean(hasStandingsFeed(league) && !tableSnapshot(league).empty);
   },
@@ -453,7 +561,7 @@ registerSports("gameTabs", {
     const live = windows.some((g) => g.rows.some((r) => r.liveScore));
     const columns = table.columns.filter(([key]) => key !== "streak");
     return `<section class="sports-tables-mini"><div class="sports-tables-mini-title">${escapeHtml(league.name)} ${table.kind === "racing" ? "standings" : "table"}${live ? " · Live" : ""}</div>
-      ${headings(table, columns, false, live)}
+      ${headings(columns, false, live)}
       ${windows.map((w, i) => `${w.title || i > 0 ? `<div class="sports-tables-group">${escapeHtml(w.title || "···")}</div>` : ""}${w.rows.map((r) => standingLine(r, columns, { marked, friends, live })).join("")}`).join("")}
       <div class="sports-tables-hint">OK: full table</div></section>`;
   },

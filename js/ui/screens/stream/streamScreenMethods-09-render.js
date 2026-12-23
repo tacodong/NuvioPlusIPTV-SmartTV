@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./streamScreen.js";
 import { bindCachedBadgeImages } from "../../../core/media/cachedBadgeImages.js";
 
@@ -22,6 +21,23 @@ export function createStreamScreenMethods09() {
   return {
     render() {
       this.cancelScheduledRender();
+      if (this.shouldRenderStreamLoadingOverlay?.()) {
+        const nextMarkup = `<div class="stream-route-shell stream-route-loading-shell">${this.renderStreamLoadingOverlay()}</div>`;
+        const overlayMounted = Boolean(this.container.querySelector(".stream-route-loading-overlay"));
+        const markupUnchanged = overlayMounted && this.renderedMarkup === nextMarkup;
+        if (!markupUnchanged) {
+          this.container.innerHTML = nextMarkup;
+          this.renderedMarkup = nextMarkup;
+          this.streamFocusDomCache = null;
+          this.focusedElement = null;
+          this.bindStreamLoadingOverlayFallback?.();
+        }
+        this.renderedStreamListStable = false;
+        this.renderedStreamListStreams = null;
+        this.renderedStreamFocusStreams = null;
+        this.renderedStreamListSourceChips = null;
+        return;
+      }
       const previousVirtualModel = this.streamVirtualized ? this.streamVirtualModel : null;
       const previousFocusedIndex = Number(this.focusState?.row);
       // New earlier sources replace the initial first result. Once the user
@@ -171,7 +187,6 @@ export function createStreamScreenMethods09() {
             <div class="stream-route-right-gradient"></div>
             ${routeContent}
             ${this.renderContinueWatchingResumeOverlay()}
-            ${this.renderAutoPlayOverlay()}
           </div>
         `;
 

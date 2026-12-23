@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerScreenContext.js";
 
 export function createPlayerVideoEventHandlers(video, isTizenAvPlayPlayback) {
@@ -317,6 +316,8 @@ export function createPlayerVideoEventHandlers(video, isTizenAvPlayPlayback) {
       reason: "media-error"
     };
     const presentMidPlaybackError = () => {
+      // Live TV (fork)
+      if (this.livePlayerOverlay?.onStall()) return;
       this.markPlaybackSourceFailed(this.activePlaybackUrl);
 
       this.clearPlaybackStallGuard();

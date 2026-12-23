@@ -1,4 +1,3 @@
-/* eslint-disable no-unused-vars */
 import * as internals from "./playerController.js";
 import { sourceCompletionThreshold } from "../../data/repository/watchProgressRepository.js";
 
@@ -27,6 +26,8 @@ export function createPlayerControllerMethods20() {
         return false;
       }
       const active = context || this.createProgressContext();
+      // Live TV (fork)
+      if (active?.itemType === "catchup") return false;
       if (!active?.itemId) {
         return;
       }

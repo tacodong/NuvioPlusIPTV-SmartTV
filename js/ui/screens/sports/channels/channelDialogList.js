@@ -1,3 +1,4 @@
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 // Sports (Nuvio + IPTV): a scrolling list of rows for the channel dialogs
 // (Fix channel, the channel picker, Channel Order, Channels from), on the
 // screen's dialog contract (sportsExtensions.js "dialogs").
@@ -30,6 +31,7 @@ function lines(rows) {
 function cellHtml(cell, pos, focused, query) {
   const classes = [
     "sports-chan-cell",
+    "mui-focusable",
     cell.search != null ? "sports-chan-search" : "",
     "focusable",
     cell.wide ? "is-wide" : "",
@@ -43,8 +45,10 @@ function cellHtml(cell, pos, focused, query) {
     return `<div class="${classes}" data-zone="dialog" data-pos="${escapeAttribute(pos)}"><input class="sports-chan-input" type="text" maxlength="60" autocomplete="off" spellcheck="false" aria-label="${escapeAttribute(cell.search)}" placeholder="${escapeAttribute(cell.search)}" value="${escapeAttribute(query || "")}"></div>`;
   const logo = cell.logo ? `<span class="sports-chan-logo">${channelLogo(cell.logo)}</span>` : "";
   const check =
-    cell.check != null ? `<span class="sports-chan-check">${cell.check ? "✓" : ""}</span>` : "";
-  return `<div class="${classes}" data-zone="dialog" data-pos="${escapeAttribute(pos)}">${check}${logo}<span class="sports-chan-label">${escapeHtml(cell.label)}</span>${cell.detail ? `<span class="sports-chan-detail">${escapeHtml(cell.detail)}</span>` : ""}</div>`;
+    cell.check != null
+      ? `<span class="sports-chan-check">${cell.check ? pageIcon("check") : ""}</span>`
+      : "";
+  return `<div class="${classes}" data-zone="dialog" data-pos="${escapeAttribute(pos)}">${check}${logo}<span class="sports-chan-label">${cell.icon ? pageIcon(cell.icon) : escapeHtml(cell.label)}</span>${cell.detail ? `<span class="sports-chan-detail">${escapeHtml(cell.detail)}</span>` : ""}</div>`;
 }
 
 function searchLine(rows) {
@@ -69,6 +73,8 @@ function inputOf(state) {
 
 export function listDialog(spec) {
   const def = {
+    className: "sports-channel-dialog",
+    drawer: spec.drawer,
     rows(host, state) {
       try {
         const rows = (spec.rows(host, state) || []).slice();

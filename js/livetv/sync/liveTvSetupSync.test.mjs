@@ -168,3 +168,38 @@ test("a new TV playlist is saved in Android's shape", () => {
     password: "p"
   });
 });
+
+test("Sports only, backup servers and the channel lineup sync under Android's names", () => {
+  const raw = {
+    ...xtreamRaw,
+    sportsOnly: true,
+    xtreamBackupHosts: ["http://two.example", " "],
+    lineupM3uUrl: "http://lineup.example/tv.m3u"
+  };
+  const source = toTvSource(raw);
+  assert.equal(source.sportsOnly, true);
+  assert.deepEqual(source.xtreamBackupHosts, ["http://two.example"]);
+  assert.equal(source.lineupM3uUrl, "http://lineup.example/tv.m3u");
+
+  // Synced by a version that didn't know them: they arrive, nothing is sent back.
+  const before = toTvSource(xtreamRaw);
+  const arrived = mergePlaylists({ base: baseOf([before]), local: [before], remote: [raw] });
+  assert.equal(arrived.local[0].sportsOnly, true);
+  assert.equal(arrived.remoteChanged, false);
+
+  // Turned off on this TV: removed from the saved copy, and the lineup is cleared, not left out.
+  const off = { ...before };
+  const sent = mergePlaylists({ base: baseOf([source]), local: [off], remote: [raw] });
+  assert.equal("sportsOnly" in sent.remote[0], false);
+  assert.equal("xtreamBackupHosts" in sent.remote[0], false);
+  assert.equal(sent.remote[0].lineupM3uUrl, "");
+  assert.equal(sent.remote[0].catchupTimezone, "Europe/London");
+
+  // Turned off on another device: turned off here too.
+  const cleared = mergePlaylists({ base: baseOf([source]), local: [source], remote: [xtreamRaw] });
+  assert.equal(Boolean(cleared.local[0].sportsOnly), false);
+  assert.equal(cleared.local[0].lineupM3uUrl, undefined);
+
+  // A playlist without them has the same fingerprint as before.
+  assert.equal(JSON.parse(sourceFingerprint(before)).length, 6);
+});

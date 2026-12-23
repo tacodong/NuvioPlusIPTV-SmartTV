@@ -1,9 +1,12 @@
 import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
+import { titleMarks } from "../../../../livetv/data/titleMarks.js";
 import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
-import { hasWord, leagueOf, norm, SPORTS } from "../../../../livetv/sports/sportsCatalog.js";
+import { hasWord, leagueOf, norm } from "../../../../livetv/sports/sportsCatalog.js";
 import { isBanner, networkKey, preferenceRank } from "../../../../livetv/sports/sportsMatcher.js";
-import { channelLogo, formatTime, WEEKDAYS } from "../sportsParts.js";
+import { formatTime, WEEKDAYS } from "../sportsParts.js";
 import { registerSports } from "../sportsExtensions.js";
+
+const titleOf = (programme) => titleMarks(programme.title).title;
 
 const ZONE = "page:leagueNetworks";
 const antenna =
@@ -48,7 +51,7 @@ const regions = {
 };
 const choices = ["leagueNetworkChannels", "networkChannels", "leagueChannels"];
 const idsFor = (net) => [net.id, networkKey(net.name), net.league];
-const channelId = (ch) => ch.id;
+const channelId = (ch) => ch?.id;
 const quality = (ch) => {
   const name = norm(ch.name);
   if (/\b(4k|uhd)\b/.test(name)) return 4;
@@ -60,7 +63,7 @@ function find(channels) {
   const out = new Map();
   channels.forEach((ch) => {
     if (isBanner(ch.name)) return;
-    const name = networkKey(ch.name);
+    const name = ` ${networkKey(ch.name)} `;
     if (archives.some((word) => hasWord(name, word))) return;
     networks.forEach((net) => {
       if (
@@ -76,7 +79,7 @@ function find(channels) {
 }
 
 function tiles(host, state) {
-  const channels = host.repo.playlist()?.channels || EMPTY;
+  const channels = host.repo.sportsChannels().channels;
   if (state.channels !== channels) {
     state.channels = channels;
     state.found = find(channels);
@@ -104,69 +107,108 @@ function tiles(host, state) {
 }
 const EMPTY = [];
 
-function guideLine(channel, now) {
-  const guide = LiveTvGuide.programmesFor(channel) || EMPTY;
-  const on = guide.find((p) => p.start <= now && p.end > now);
-  if (on) return [on.title, true];
-  const next = guide.find((p) => p.start > now);
-  if (!next) return ["No guide info", false];
+export function networkProgramme(guide, now) {
+  const current = guide.find((p) => p.start <= now && p.end > now);
+  const next = guide.reduce(
+    (soonest, p) => (p.start > now && (!soonest || p.start < soonest.start) ? p : soonest),
+    null
+  );
+  return { current, next };
+}
+
+function guideLine({ current, next }, now) {
+  if (current) return `Now ${titleOf(current)}${next ? ` · Next: ${titleOf(next)}` : ""}`;
+  if (!next) return "No guide for this channel";
   const date = new Date(next.start);
   const day =
     date.toDateString() === new Date(now).toDateString() ? "" : `${WEEKDAYS[date.getDay()]} `;
-  return [`Next: ${day}${formatTime(next.start)}`, false];
+  return `Next: ${titleOf(next)} at ${day}${formatTime(next.start)}`;
+}
+
+const notFound = "Not found in your playlists · OK to pick a channel";
+function hasChannel(tile, channel) {
+  return (
+    channel &&
+    (channelId(tile.lead) === channelId(channel) ||
+      tile.others.some((c) => channelId(c) === channelId(channel)))
+  );
+}
+
+function networkDetails(host, state) {
+  const playing = host.playing?.()?.channel;
+  const live = state.video && state.cards.find((t) => hasChannel(t, playing));
+  const tile = live || (state.active ? state.cards[state.index] : null);
+  if (!tile) return "";
+  const { current, next } = tile.programme;
+  const times = current
+    ? `${formatTime(current.start)} – ${formatTime(current.end)}${next ? ` · Next: ${titleOf(next)} at ${formatTime(next.start)}` : ""}`
+    : "";
+  return `<small>${escapeHtml(tile.net.name)}</small>${current ? `<div class="sports-networks-now mui-strong">${escapeHtml(titleOf(current))}</div><small>${escapeHtml(times)}</small>` : ""}
+    <div class="sports-networks-hints"><small>${tile.lead ? (state.video && tile !== live ? "OK plays it here · OK again for full screen" : "OK full screen") : notFound}</small><small>Hold OK: other copies · pick a channel · automatic</small></div>`;
+}
+
+function networkRows(host, state, start) {
+  const playing = host.playing?.()?.channel;
+  return state.cards
+    .slice(start, start + 11)
+    .map((tile, i) => {
+      const { net, lead, others, programme } = tile;
+      return `<div tabindex="-1" class="sports-networks-card mui-focusable focusable" data-zone="${ZONE}" data-pos="${start + i}">
+      <div class="sports-networks-logo mui-strong" style="background:${net.color}">${escapeHtml(net.mark)}</div>
+      <div class="sports-networks-text"><div class="sports-networks-name mui-strong mui-ellipsis">${escapeHtml(net.name)}</div>
+      <div class="mui-ellipsis">${programme.current ? '<i class="sports-networks-dot"></i>' : ""}${escapeHtml(lead ? guideLine(programme, state.now) : notFound)}</div></div>
+      ${others.length ? `<small>+${others.length} more</small>` : ""}${state.video && hasChannel(tile, playing) ? '<span class="mui-tag is-live">PLAYING</span>' : ""}</div>`;
+    })
+    .join("");
 }
 
 function render(host, state) {
-  const bySport = new Map();
   const now = host.now();
   const all = tiles(host, state);
-  all.forEach((tile) => {
-    const sport = leagueOf(tile.net.league)?.sport || (tile.net.id === "golf" ? "GOLF" : "TENNIS");
-    if (!bySport.has(sport)) bySport.set(sport, []);
-    bySport.get(sport).push(tile);
-  });
   const guides = all.map((tile) => tile.lead).filter(Boolean);
   const guideKey = `${Math.floor(now / 300000)}:${guides.map(channelId).join(",")}`;
   if (guideKey !== state.guideKey) {
     state.guideKey = guideKey;
     LiveTvGuide.request(guides);
   }
-  state.cards = [];
-  let row = -1;
-  const sections = Array.from(bySport, ([sport, group]) => {
-    const sorted = group.filter((t) => t.lead).concat(group.filter((t) => !t.lead));
-    const combined = sorted.length > 1 && sorted.every((t) => !t.lead);
-    const cards = combined ? [{ ...sorted[0], group: sorted }] : sorted;
-    row += 1;
-    return `<h3 class="sports-tables-group">${escapeHtml(SPORTS[sport]?.label || sport)}</h3><div class="sports-networks-row">${cards
-      .map((tile, col) => {
-        const { net, lead, others } = tile;
-        const pos = state.cards.push({ ...tile, row, col }) - 1;
-        const [line, live] = lead
-          ? guideLine(lead, now)
-          : ["Not found. OK to choose a channel", false];
-        const title = tile.group ? tile.group.map((t) => t.net.name).join(" · ") : net.name;
-        return `<div tabindex="-1" class="sports-networks-card focusable${combined ? " is-combined" : ""}" data-zone="${ZONE}" data-pos="${pos}">
-        <div class="sports-networks-logo" style="background:${net.color}">${lead?.logo ? channelLogo(lead) : escapeHtml(net.mark)}</div>
-        <div class="sports-networks-text"><strong>${escapeHtml(title)}${others.length ? ` <small>+${others.length}</small>` : ""}</strong>
-        <span class="${live ? "is-up" : ""}">${escapeHtml(line)}</span>${lead ? `<span>${escapeHtml(lead.name)}</span>` : ""}</div></div>`;
-      })
-      .join("")}</div>`;
-  }).join("");
-  return `<section class="sports-tables-page sports-networks"><div class="sports-tables-msg">Each league's own channel, found in your playlists by name.</div>
-    <div class="sports-tables-rows sports-networks-list">${sections}</div>
-    <footer class="sports-tables-hint">OK: watch · Hold OK: other copies, pick a channel</footer></section>`;
+  state.cards = all
+    .filter((t) => t.lead)
+    .concat(all.filter((t) => !t.lead))
+    .map((tile) => ({
+      ...tile,
+      programme: networkProgramme(
+        tile.lead ? LiveTvGuide.programmesFor(tile.lead) || EMPTY : EMPTY,
+        now
+      )
+    }));
+  const slot = host.videoSlot?.() || "";
+  state.now = now;
+  state.video = host.settings().videoWindow !== false;
+  const start = Math.max(0, Math.min(state.index - 3, state.cards.length - 11));
+  return `<section class="sports-networks${state.video ? " has-video" : ""}"><div class="sports-networks-list">${networkRows(host, state, start)}</div><aside class="sports-networks-side">${state.video ? `<div class="sports-networks-preview">${slot || '<div class="sports-video-slot"></div>'}</div>` : ""}<div class="sports-networks-details"></div></aside></section>`;
 }
 
 function mark(host, state, index) {
+  if (index < 0 || index >= state.cards.length) return;
   const viewport = state.root?.querySelector(".sports-networks-list");
-  const el = viewport?.querySelector(`[data-pos="${index}"]`);
-  if (!el) return;
+  if (!viewport) return;
+  let el = viewport.querySelector(`[data-pos="${index}"]`);
+  if (!el) {
+    viewport.innerHTML = networkRows(
+      host,
+      state,
+      Math.max(0, Math.min(index - 3, state.cards.length - 11))
+    );
+    el = viewport.querySelector(`[data-pos="${index}"]`);
+  }
   state.index = index;
+  state.active = true;
   host.mark(el);
-  if (el.offsetTop - 5 < viewport.scrollTop) viewport.scrollTop = el.offsetTop - 5;
-  if (el.offsetTop + el.offsetHeight + 5 > viewport.scrollTop + viewport.clientHeight)
-    viewport.scrollTop = el.offsetTop + el.offsetHeight + 5 - viewport.clientHeight;
+  if (el.offsetTop < viewport.scrollTop) viewport.scrollTop = el.offsetTop - 6;
+  else if (el.offsetTop + el.offsetHeight > viewport.scrollTop + viewport.clientHeight)
+    viewport.scrollTop = el.offsetTop + el.offsetHeight - viewport.clientHeight + 6;
+  const details = state.root.querySelector(".sports-networks-details");
+  if (details) details.innerHTML = networkDetails(host, state);
 }
 
 function save(host, tile, field, channel) {
@@ -203,7 +245,7 @@ function renderMenu(host, state) {
       mode === "copies"
         ? "OK uses that copy."
         : "Select Search channels to filter by name or group.";
-    const all = host.repo.playlist()?.channels || EMPTY;
+    const all = host.repo.sportsChannels().channels;
     const terms = norm(state.query || "")
       .split(" ")
       .filter(Boolean);
@@ -236,12 +278,12 @@ function renderMenu(host, state) {
       });
     if (others.length)
       items.push({
-        label: "Other copies…",
+        label: "Other copies",
         detail: String(others.length),
         run: () => switchMenu(host, state, { mode: "copies" })
       });
     items.push({
-      label: "Pick a different channel…",
+      label: "Pick a different channel",
       run: () => switchMenu(host, state, { mode: "pick", field: 0 })
     });
     items.push({
@@ -255,7 +297,7 @@ function renderMenu(host, state) {
     tile.saved.forEach((id, i) => {
       if (id != null)
         items.push({
-          label: ["Reset to automatic", "Reset matching broadcasts", "Reset league channel"][i],
+          label: ["Back to automatic", "Reset matching broadcasts", "Reset league channel"][i],
           run: () => save(host, tile, i, null)
         });
     });
@@ -264,13 +306,13 @@ function renderMenu(host, state) {
   state.index = Math.max(0, Math.min(items.length - 1, state.index));
   // Window long playlists independently of the screen's asynchronous redraws.
   const start = Math.max(0, Math.min(items.length - 7, state.index - 3));
-  return `<div class="sports-dialog-title">${escapeHtml(title)}</div>${sub ? `<div class="sports-dialog-sub">${escapeHtml(sub)}</div>` : ""}
+  return `<div class="sports-parity-title mui-strong">${escapeHtml(title)}</div>${sub ? `<div class="sports-parity-sub">${escapeHtml(sub)}</div>` : ""}
     ${state.editing ? `<input class="sports-networks-search" aria-label="Search channels" value="${escapeAttribute(state.query || "")}">` : ""}
     <div class="sports-networks-menu">${items
       .slice(start, start + 7)
       .map(
         (item, i) =>
-          `<div tabindex="-1" class="sports-dialog-row focusable" data-zone="dialog" data-pos="${start + i}"><span class="sports-dialog-name">${escapeHtml(item.label)}</span>${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ""}</div>`
+          `<div tabindex="-1" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${start + i}"><span class="mui-ellipsis">${escapeHtml(item.label)}</span>${item.detail ? `<small>${escapeHtml(item.detail)}</small>` : ""}</div>`
       )
       .join(
         ""
@@ -291,8 +333,11 @@ function startSearch(host, state) {
 }
 
 const menu = {
+  className: "mui-drawer sports-parity-drawer sports-networks-dialog",
   render: renderMenu,
   focus(host, state, root) {
+    state.menuRoot = root;
+    root.classList.toggle("is-wide", ["pick", "copies"].includes(state.args.mode));
     const input = root.querySelector("input");
     if (input) {
       input.oninput = () => {
@@ -318,7 +363,9 @@ const menu = {
         0,
         Math.min(state.items.length - 1, state.index + (code === 38 ? -1 : 1))
       );
-      host.render();
+      const node = state.menuRoot?.querySelector(`[data-pos="${state.index}"]`);
+      if (node) host.mark(node);
+      else host.render();
     }
     return true;
   },
@@ -332,7 +379,7 @@ function activate(host, tile, hold) {
   if (tile.group) host.openDialog(menu, { tile, mode: "choose" });
   else if (!tile.lead) host.openDialog(menu, { tile, mode: "pick" });
   else if (hold) host.openDialog(menu, { tile });
-  else host.play(tile.lead);
+  else if (!host.playHere?.(tile.lead)) host.play(tile.lead);
 }
 
 function cancelHold(state) {
@@ -373,25 +420,22 @@ registerSports("pages", {
             state.root.querySelector(`[data-pos="${pos}"].focused`)
           )
             activate(host, state.cards[pos], true);
-        }, 550);
+        }, 500);
       }
       return true;
     }
     cancelHold(state);
-    const vertical = code === 38 || code === 40;
-    if (vertical) {
-      const row = tile.row + (code === 38 ? -1 : 1);
-      if (row < 0) return host.toTopBar();
-      const adjacent = state.cards.filter((card) => card.row === row);
-      if (adjacent.length)
-        mark(host, state, state.cards.indexOf(adjacent[Math.min(tile.col, adjacent.length - 1)]));
+    if (code === 38 && state.index === 0) {
+      state.active = false;
+      const details = state.root?.querySelector(".sports-networks-details");
+      if (details) details.innerHTML = networkDetails(host, state);
+      return host.toTopBar();
+    }
+    if (code === 38 || code === 40) {
+      mark(host, state, state.index + (code === 38 ? -1 : 1));
       return true;
     }
-    if (code === 37 || code === 39) {
-      const next = state.index + (code === 37 ? -1 : 1);
-      if (state.cards[next]?.row === tile.row) mark(host, state, next);
-      return true;
-    }
+    if (code === 37 || code === 39) return true;
     return false;
   },
   onKeyUp(host, code, state) {

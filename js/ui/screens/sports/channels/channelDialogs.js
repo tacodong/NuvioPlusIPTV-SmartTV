@@ -83,6 +83,7 @@ function pickerFirstLine(picker, state, rows) {
 // args: the picker.
 export const CHANNEL_PICKER = listDialog({
   className: "is-picker",
+  drawer: "wide",
   head: (host, state) => pickerHead(state.args, state),
   rows: (host, state) => pickerRows(state.args, state),
   firstLine: (host, state, rows) => pickerFirstLine(state.args, state, rows)
@@ -396,12 +397,14 @@ function orderRows(host, state) {
       cells: [
         { label: qualityLabel(q), wide: true, press: () => {} },
         {
-          label: "▲",
+          label: "Move up",
+          icon: "up",
           disabled: i === 0,
           press: () => update({ backupQualityOrder: moved(qualities, i, -1).join(",") })
         },
         {
-          label: "▼",
+          label: "Move down",
+          icon: "down",
           disabled: i === qualities.length - 1,
           press: () => update({ backupQualityOrder: moved(qualities, i, 1).join(",") })
         }
@@ -418,12 +421,14 @@ function orderRows(host, state) {
       cells: [
         { label: nameOf(g), wide: true, press: () => {} },
         {
-          label: "▲",
+          label: "Move up",
+          icon: "up",
           disabled: i === 0,
           press: () => update({ preferredGroups: moved(groups, i, -1) })
         },
         {
-          label: "▼",
+          label: "Move down",
+          icon: "down",
           disabled: i === groups.length - 1,
           press: () => update({ preferredGroups: moved(groups, i, 1) })
         },
@@ -510,3 +515,7 @@ export const CHANNEL_ORDER = listDialog({
     if (state.adding) host.openDialog(CHANNEL_ORDER, state.args);
   }
 });
+
+FIX_CHANNEL.drawer = "narrow";
+CHANNEL_ORDER.drawer = "wide";
+REGION_DIALOG.drawer = "narrow";

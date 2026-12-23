@@ -4,15 +4,15 @@
 // the games known (the screen's and the follow feeds'), opening a game.
 
 import { Router } from "../../../navigation/routerState.js";
-import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
+import { escapeHtml } from "../../home/homeUtils.js";
 import {
   MONTHS,
   WEEKDAYS,
   bandColor,
   bandStyle,
   formatTime,
-  leagueMark,
-  sportIcon,
+  matchCard,
+  shortSportsChannel,
   teamColor,
   teamLogo
 } from "../sportsParts.js";
@@ -20,8 +20,7 @@ import { homeFirst, leagueOf, orderedSides } from "../../../../livetv/sports/spo
 import { SportsRepository, dayStart } from "../../../../livetv/sports/sportsRepository.js";
 import { SportsMyFeed, mergeEvents } from "../../../../livetv/sports/sportsTeams.js";
 import { hasScore } from "../../../../livetv/sports/sportsAlerts.js";
-import { dayWordOffset, splitSubtitle } from "../../../../livetv/sports/sportsRows.js";
-import { followsTeam } from "../../../../livetv/sports/sportsFollowsModel.js";
+import { dayWordOffset } from "../../../../livetv/sports/sportsRows.js";
 
 export const ICON_STAR =
   "M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z";
@@ -99,7 +98,7 @@ export function openGame(host, ev) {
   if (!host || !ev) return;
   const known = () => host.events().find((e) => e.id === ev.id);
   if (known()) {
-    host.openGame(known());
+    host.selectGame(known());
     return;
   }
   const offset = Math.round((dayStart(0, ev.startMs) - dayStart(0)) / 86400000);
@@ -111,7 +110,7 @@ export function openGame(host, ev) {
   void SportsRepository.loadDays([offset]).then(() => {
     if (host.isLeaving()) return;
     const found = known();
-    if (found) host.openGame(found);
+    if (found) host.selectGame(found);
     else host.notice("Its league isn't on All Events. Turn it on in Edit League List to open it.");
   });
 }
@@ -156,7 +155,7 @@ export function gameName(ev) {
   const sides = orderedSides(ev);
   if (sides.length !== 2) return ev.title || "";
   const sport = leagueOf(ev.leagueId)?.sport;
-  return sides.map((s) => s.team.name).join(homeFirst(sport) ? " v " : " at ");
+  return sides.map((s) => s.team.name).join(homeFirst(sport) ? " vs " : " at ");
 }
 
 /** The game's first channel: yours, else the network that has it. */
@@ -167,209 +166,69 @@ export function channelOf(ev, matches) {
 
 // ---- cards ----------------------------------------------------------------------------
 
-function rgb(c) {
-  return c.join(",");
-}
-
 /** LIVE, TODAY or TOMORROW in a card's top corner. */
-function cornerBadge(ev, now) {
-  if (ev.state === "LIVE") return `<span class="mysports-badge is-live">● LIVE</span>`;
-  if (ev.state === "PRE") {
-    const d = dayWordOffset(ev.startMs, now);
-    if (d === 0) return `<span class="mysports-badge is-outline">TODAY</span>`;
-    if (d === 1) return `<span class="mysports-badge is-outline">TOMORROW</span>`;
-  }
-  return "";
-}
-
-function smallBand(ev, side, showScore, dim, follows) {
-  const star = followsTeam(follows, ev.leagueId, side.team.id)
-    ? `<span class="mysports-star">★</span>`
-    : "";
-  const record = side.record
-    ? `<span class="mysports-card-record">${escapeHtml(side.record)}</span>`
-    : "";
-  return `
-    <span class="mysports-card-band${dim ? " is-dim" : ""}" style="${bandStyle(side.team)}">
-      ${teamLogo(side.team, 36, "mysports-card-logo")}
-      <span class="mysports-card-name">${side.collegeRank ? `<span class="sports-rank">${side.collegeRank}</span>` : ""}${escapeHtml(side.team.name)}${star}${showScore ? "" : record}</span>
-      ${showScore ? `<span class="mysports-card-score">${escapeHtml(side.score)}</span>` : ""}
-    </span>`;
-}
-
-function eventBlock(ev, big) {
-  const league = leagueOf(ev.leagueId);
-  const style = league?.color ? bandStyle({ color: league.color }) : "";
-  return `
-    <span class="mysports-card-event${big ? " is-big" : ""}"${style ? ` style="${style}"` : ""}>
-      <span class="mysports-card-event-label">${sportIcon(league?.sport)} ${escapeHtml((league?.name || "").toUpperCase())}</span>
-      <span class="mysports-card-event-title">${escapeHtml(ev.title || "")}</span>
-    </span>`;
-}
-
-/** A game in a row (Android RowCard): competition on top, the two teams, then when and where. */
-export function rowCard({ ev, pos, focused, follows, now, hideScores, channel, zone }) {
-  const league = leagueOf(ev.leagueId);
-  const sides = orderedSides(ev);
-  const { round, place } = splitSubtitle(ev);
-  let middle;
-  if (sides.length === 2) {
-    const showScore = hasScore(ev) && !hideScores;
-    const scores = sides.map((s) => parseFloat(s.score) || 0);
-    const lead = Math.max(scores[0], scores[1]);
-    const tied = sides[0].score === sides[1].score;
-    middle = sides
-      .map((side, i) =>
-        smallBand(ev, side, showScore, showScore && !tied && scores[i] < lead, follows)
-      )
-      .join("");
-  } else {
-    middle = eventBlock(ev, false);
-  }
-  const top = [league?.name, round].filter(Boolean).join(" · ");
-  const extra = place || ev.note || "";
-  return `
-    <div class="mysports-card focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="${escapeAttribute(pos)}">
-      <span class="mysports-card-top">
-        ${leagueMark(ev, "mysports-card-mark")}
-        <span class="mysports-card-league">${escapeHtml(top)}</span>
-        ${cornerBadge(ev, now)}
-      </span>
-      <span class="mysports-card-middle">${middle}</span>
-      <span class="mysports-card-foot">
-        <span class="mysports-card-when">${escapeHtml(whenLabel(ev, now, hideScores))}</span>
-        <span class="mysports-card-place">${extra ? ` · ${escapeHtml(extra)}` : ""}</span>
-        ${channel ? `<span class="mysports-card-channel">${escapeHtml(channel)}</span>` : ""}
-      </span>
-    </div>`;
-}
-
-/**
- * The big card (Android HeroCard): the next game for your teams, split in the
- * two teams' colours with their badges large, the score or VS between them.
- */
-export function heroCard({
+export function rowCard({
   ev,
-  index,
-  count,
-  follows,
   now,
+  pos,
+  focused,
   hideScores,
   channel,
+  more,
+  choice,
+  playing,
   reminded,
-  focused,
   zone
 }) {
-  const league = leagueOf(ev.leagueId);
-  const sport = league?.sport;
-  const sides = orderedSides(ev);
-  const mine = sides.find((s) => followsTeam(follows, ev.leagueId, s.team.id));
-  const day = dayWord(ev.startMs, now).toUpperCase();
-  let label;
-  if (ev.state === "LIVE") label = "● LIVE NOW";
-  else if (ev.state === "POST") label = `FINAL · ${day}`;
-  else if (mine) label = `NEXT FOR ${mine.team.name.toUpperCase()} · ${day}`;
-  else label = `COMING UP · ${day}`;
-  const { round, place } = splitSubtitle(ev);
-  let background = "";
-  let middle;
-  if (sides.length === 2) {
-    const a = rgb(bandColor(teamColor(sides[0].team)));
-    const b = rgb(bandColor(teamColor(sides[1].team)));
-    background = `
-      <span class="mysports-hero-half" style="background:-webkit-linear-gradient(left, rgba(${a},0.98), rgba(${a},0.75) 70%, rgba(${a},0.45));background:linear-gradient(to right, rgba(${a},0.98), rgba(${a},0.75) 70%, rgba(${a},0.45))"></span>
-      <span class="mysports-hero-split"></span>
-      <span class="mysports-hero-half" style="background:-webkit-linear-gradient(left, rgba(${b},0.45), rgba(${b},0.75) 30%, rgba(${b},0.98));background:linear-gradient(to right, rgba(${b},0.45), rgba(${b},0.75) 30%, rgba(${b},0.98))"></span>`;
-    const showScore = hasScore(ev) && !hideScores;
-    const name = (side, end) => `
-      <span class="mysports-hero-team${end ? " is-end" : ""}">
-        ${end ? "" : teamLogo(side.team, 100, "mysports-hero-logo")}
-        <span class="mysports-hero-name">${escapeHtml(side.team.name)}${
-          side.record && !hideScores
-            ? `<span class="mysports-hero-record">${escapeHtml(side.record)}</span>`
-            : ""
-        }</span>
-        ${end ? teamLogo(side.team, 100, "mysports-hero-logo") : ""}
-      </span>`;
-    middle = `
-      <span class="mysports-hero-teams">
-        ${name(sides[0], false)}
-        <span class="mysports-hero-vs">${
-          showScore
-            ? `<span class="mysports-hero-score">${escapeHtml(sides[0].score)} – ${escapeHtml(sides[1].score)}</span>`
-            : homeFirst(sport)
-              ? "VS"
-              : "AT"
-        }</span>
-        ${name(sides[1], true)}
-      </span>`;
-  } else {
-    const c = league?.color ? rgb(bandColor(teamColor({ color: league.color }))) : "42,47,58";
-    background = `<span class="mysports-hero-half is-whole" style="background:-webkit-linear-gradient(left, rgba(${c},0.98), rgba(${c},0.55) 70%, rgba(${c},0.25));background:linear-gradient(to right, rgba(${c},0.98), rgba(${c},0.55) 70%, rgba(${c},0.25))"></span>`;
-    middle = `
-      <span class="mysports-hero-event">
-        <span class="mysports-hero-event-label">${escapeHtml((league?.name || "").toUpperCase())}</span>
-        <span class="mysports-hero-event-title">${escapeHtml(ev.title || "")}</span>
-      </span>`;
-  }
-  const foot = [league?.name, round, whenLabel(ev, now, hideScores), place, channel]
-    .filter(Boolean)
-    .join("  ·  ");
-  let dots = "";
-  if (count > 1) {
-    const list = [];
-    for (let i = 0; i < count; i += 1)
-      list.push(`<span class="mysports-hero-dot${i === index ? " is-on" : ""}"></span>`);
-    dots = `<span class="mysports-hero-dots">${focused ? `<span class="mysports-hero-arrows">◀ ▶</span>` : ""}${list.join("")}</span>`;
-  }
-  return `
-    <div class="mysports-hero focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="hero">
-      <span class="mysports-hero-bg">${background}</span>
-      <span class="mysports-hero-fade"></span>
-      <span class="mysports-hero-content">
-        <span class="mysports-hero-head">
-          <span class="mysports-hero-label${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(label)}</span>
-          ${reminded ? `<span class="mysports-hero-bell">🔔</span>` : ""}
-          <span class="mysports-hero-mark">${leagueMark(ev, "mysports-hero-league")}</span>
-        </span>
-        ${middle}
-        <span class="mysports-hero-foot"><span class="mysports-hero-foot-text">${escapeHtml(foot)}</span>${dots}</span>
-      </span>
-    </div>`;
+  return matchCard({
+    ev,
+    now,
+    pos,
+    focused,
+    hide: hideScores,
+    channel,
+    more,
+    choice,
+    playing,
+    reminded,
+    zone,
+    extra: "mysports-match-card"
+  });
 }
 
-/** A row's heading: the team's badge (or the league's mark), its name, and how many games. */
+export function heroCard({ ev, now, hideScores, channel, more, scoring }) {
+  const league = leagueOf(ev.leagueId);
+  const sides = orderedSides(ev);
+  const colors =
+    sides.length === 2
+      ? sides.map(({ team }) => bandColor(teamColor(team)).join(","))
+      : [bandColor(teamColor({ color: league?.color })).join(","), "22,22,22"];
+  const score = hasScore(ev) && !hideScores && sides.length === 2;
+  const status =
+    ev.state === "LIVE"
+      ? ["LIVE", ev.status && ev.status !== "LIVE" && ev.status].filter(Boolean).join(" · ")
+      : whenLabel(ev, now, hideScores);
+  return `<section class="mysports-hero" style="background:linear-gradient(117deg,rgb(${colors[0]}),rgba(0,0,0,.6) 50%,rgb(${colors[1]}))">
+    ${sides.length === 2 ? `<div class="mysports-hero-teams">${teamLogo(sides[0].team, 100, "mysports-hero-logo")}<span class="mysports-hero-score">${score ? escapeHtml(`${sides[0].score} – ${sides[1].score}`) : "vs"}</span>${teamLogo(sides[1].team, 100, "mysports-hero-logo")}</div>` : ""}
+    <div class="mysports-hero-content">
+      <div class="mysports-hero-head"><span class="mysports-hero-label${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(status)}</span>${league ? `<span class="mysports-hero-league mui-strong">${escapeHtml(league.name)}</span>` : ""}</div>
+      <div class="mysports-hero-title mui-strong mui-ellipsis">${escapeHtml(gameName(ev))}</div>
+      ${scoring ? `<div class="mysports-hero-note mui-ellipsis">${escapeHtml(scoring)}</div>` : ""}
+      ${channel ? `<div class="mysports-hero-note mui-ellipsis">On ${escapeHtml(shortSportsChannel(channel))}${more > 0 ? ` · +${more} more` : ""}</div>` : ""}
+    </div>
+  </section>`;
+}
+
+export function resultLabel(ev, hide) {
+  const { away, home } = ev;
+  if (!away?.team || !home?.team) return "";
+  const a = away.team.abbr || away.team.name;
+  const h = home.team.abbr || home.team.name;
+  return !hide && hasScore(ev) ? `${a} ${away.score} – ${home.score} ${h}` : `${a} – ${h}`;
+}
+
 export function rowHeader(row) {
-  let mark = "";
-  if (row.kind === "UPCOMING") mark = `<span class="mysports-row-dot"></span>`;
-  else if (row.kind === "TEAM" && row.team) {
-    mark = teamLogo(
-      {
-        id: row.team.teamId,
-        name: row.team.name,
-        abbr: row.team.abbr,
-        color: row.team.color,
-        logo: row.team.logo
-      },
-      44,
-      "mysports-row-logo"
-    );
-  } else if (row.kind === "LEAGUE" && row.league) {
-    mark = leagueMark({ leagueId: row.league.id }, "mysports-row-logo");
-  } else mark = `<span class="mysports-row-star">★</span>`;
-  const ahead = row.events.filter((ev) => ev.state !== "POST").length;
-  const right =
-    row.kind === "UPCOMING"
-      ? "Everything you follow, soonest first"
-      : ahead === 1
-        ? "1 game ahead"
-        : `${ahead} games ahead`;
-  return `
-    <div class="mysports-row-head">
-      ${mark}
-      <span class="mysports-row-title">${escapeHtml(row.title)}</span>
-      <span class="mysports-row-count">${escapeHtml(right)}</span>
-    </div>`;
+  return `<div class="mysports-row-head"><span class="mysports-row-title mui-strong">${escapeHtml(row.kind === "UPCOMING" ? "Live and today" : row.title)}</span></div>`;
 }
 
 /** Two teams on their colours with the score (alerts, reminders, pinned scores). */

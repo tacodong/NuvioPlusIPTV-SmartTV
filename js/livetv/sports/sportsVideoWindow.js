@@ -7,6 +7,7 @@ import { ProfileManager } from "../../core/profile/profileManager.js";
 import { Platform } from "../../platform/index.js";
 import { loadStreamingLibs } from "../../runtime/loadStreamingLibs.js";
 import { Router } from "../../ui/navigation/routerState.js";
+import { isLockedParams, unlockParams } from "../../ui/screens/livetv/liveTvLockGate.js";
 import { SportsRepository } from "./sportsRepository.js";
 
 export const SPORTS_VIDEO_RECTS = {
@@ -239,6 +240,13 @@ export const SportsVideoWindow = {
   play(next, { rect: target = rect, params: given = null } = {}) {
     const params = given || (next && SportsRepository.playbackParams(next));
     if (!params?.streamUrl || !host) return false;
+    if (isLockedParams(params)) {
+      // The PIN dialog is up: nothing plays until it's right.
+      void unlockParams(params).then((open) => {
+        if (open && host) this.play(next, { rect: target, params: open });
+      });
+      return true;
+    }
     pending = null;
     if (active && next.id === channel.id) {
       this.move(target);
@@ -304,7 +312,7 @@ export const SportsVideoWindow = {
     )
       return false;
     // M3U IDs are positional, so check the name too after a playlist refresh.
-    const next = SportsRepository.playlist()?.channels.find(
+    const next = SportsRepository.sportsChannels().channels.find(
       (c) => c.id === request.id && c.name === request.name
     );
     return this.play(next, { rect: target });

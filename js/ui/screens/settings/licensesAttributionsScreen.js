@@ -27,7 +27,8 @@ const SECTIONS = [
       ["dash.js 5.2.1", "https://github.com/Dash-Industry-Forum/dash.js", "BSD-3-Clause"],
       ["JSZip 3.10.2", "https://github.com/Stuk/jszip", "MIT OR GPL-3.0-or-later"],
       ["pako 1.0.11", "https://github.com/nodeca/pako", "MIT"],
-      ["libbitsub 1.12.1", "https://github.com/altqx/libbitsub", "MIT"]
+      ["libbitsub 1.12.1", "https://github.com/altqx/libbitsub", "MIT"],
+      ["Material Icons", "https://github.com/google/material-design-icons", "Apache-2.0"]
     ]
   }
 ];

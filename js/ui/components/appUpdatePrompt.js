@@ -65,6 +65,7 @@ export function buildReleaseNotesContent(notes, documentRef = globalThis.documen
 }
 
 function resolveUpdateInstaller(update) {
+  if (Platform.getName() === "vega") return Promise.resolve(null);
   return Platform.isTizen() ? resolveTizenSelfUpdater(update) : resolveWebosUpdateInstaller(update);
 }
 
@@ -104,35 +105,6 @@ function scrollNotes(notes, direction) {
   const previous = notes.scrollTop;
   notes.scrollTop += direction * Math.max(120, Math.round(notes.clientHeight * 0.7));
   return notes.scrollTop !== previous;
-}
-
-// Shown once after a Tizen TV installed an update by itself.
-export function showAppUpdatedNotice(update, { documentRef = globalThis.document } = {}) {
-  if (!update || !documentRef?.body) {
-    return null;
-  }
-  const { content, notes } = buildVersionContent(update, documentRef);
-  let dialog = null;
-  dialog = new NuvioDialog({
-    title: t("update_applied_title", "Nuvio TV has been updated"),
-    subtitle: update.shellChanged
-      ? t(
-          "update_applied_installer_note",
-          "Update installed. App name, icon or bundled services need Nuvio TV Installer to apply. Automatic updates keep working; reinstall only if you want them."
-        )
-      : "",
-    widthVw: 52.1,
-    panelClassName: "app-update-dialog",
-    actionsClassName: "app-update-actions",
-    content,
-    onVerticalNavigate: (direction) => scrollNotes(notes, direction),
-    buttons: [{ key: "ok", label: "OK", onAction: () => dialog?.destroy() }],
-    onDismiss: () => {
-      dialog = null;
-    }
-  });
-  dialog.mount(documentRef.body);
-  return dialog;
 }
 
 export function showAppUpdatePrompt(

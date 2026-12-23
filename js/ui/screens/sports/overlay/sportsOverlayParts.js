@@ -185,22 +185,25 @@ export function panelHeader(ev, hideScores) {
   const score =
     !hideScores && hasScore(ev) && sides.length === 2
       ? `${sides[0].score} – ${sides[1].score}`
-      : "v";
+      : "vs";
   const live =
     ev.state === "LIVE"
       ? `<span class="sports-badge is-live">${escapeHtml(["LIVE", hideScores ? "" : ev.status].filter(Boolean).join(" · "))}</span>`
       : "";
   if (sides.length !== 2)
-    return `<div class="sports-ov-panel-head"><span class="sports-ov-panel-team">${escapeHtml(ev.title)}</span><span class="sports-ov-flex"></span>${live}</div>`;
+    return `<div class="sports-ov-panel-head"><span class="sports-ov-panel-team mui-strong">${escapeHtml(ev.title)}</span><span class="sports-ov-flex"></span>${live}</div>`;
+  const paints = sides.map(({ team }) =>
+    bandColor(teamColor(team))
+      .map((x) => Math.round(x * 0.5))
+      .join(",")
+  );
   return `
-    <div class="sports-ov-panel-head">
+    <div class="sports-ov-panel-head" style="background:linear-gradient(90deg, rgb(${paints[0]}), #242424 50%, rgb(${paints[1]}))">
       ${teamLogo(sides[0].team, 60, "sports-ov-panel-logo")}
-      <span class="sports-ov-panel-team">${escapeHtml(sides[0].team.name)}</span>
-      <span class="sports-ov-panel-score">${escapeHtml(score)}</span>
-      <span class="sports-ov-panel-team">${escapeHtml(sides[1].team.name)}</span>
+      <span class="sports-ov-panel-team mui-strong">${escapeHtml(sides[0].team.name)}</span>
+      <span class="sports-ov-panel-center">${live}<span class="sports-ov-panel-score">${escapeHtml(score)}</span></span>
+      <span class="sports-ov-panel-team mui-strong">${escapeHtml(sides[1].team.name)}</span>
       ${teamLogo(sides[1].team, 60, "sports-ov-panel-logo")}
-      <span class="sports-ov-flex"></span>
-      ${live}
     </div>`;
 }
 

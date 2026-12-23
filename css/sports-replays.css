@@ -193,3 +193,113 @@
   height: 100%;
   border: 0;
 }
+
+/* MuiHighlights: keep the two-team fallback underneath the visible image. */
+.sports-replay-swatch {
+  position: relative;
+  width: 144px;
+  height: 81px;
+  background: #2d2d2d;
+}
+.sports-replay-swatch img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  visibility: hidden;
+}
+.sports-replay-swatch img.is-loaded {
+  visibility: visible;
+}
+.sports-replay-list .sports-replay-line.focused {
+  background: #505050;
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+}
+
+.sports-highlights {
+  padding: 0 0 28px;
+}
+.sports-highlights .sports-section-title {
+  margin: 0 0 12px;
+  font-size: 36px;
+}
+.sports-highlights .sports-row {
+  height: 268px;
+  margin: 0 0 0 -6px;
+  padding: 0 0 0 6px;
+}
+.sports-highlight-tile {
+  display: block;
+  width: 329px;
+  height: 260px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+  margin-right: 27px;
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+  text-align: left;
+  font: inherit;
+}
+.sports-highlight-picture {
+  display: block;
+  position: relative;
+  height: 185px;
+  overflow: hidden;
+  border-radius: 24px;
+  background: var(--mui-card, #242424);
+}
+.sports-highlight-tile.focused .sports-highlight-picture {
+  box-shadow: 0 0 0 4px rgb(var(--focus-color-rgb-legacy));
+}
+.sports-highlight-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sports-highlight-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -32px 0 0 -32px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  line-height: 64px;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 30px;
+}
+.sports-highlight-kind,
+.sports-highlight-duration {
+  position: absolute;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 18px;
+}
+.sports-highlight-kind {
+  top: 8px;
+  left: 8px;
+}
+.sports-highlight-duration {
+  bottom: 8px;
+  right: 8px;
+}
+.sports-highlight-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-top: 6px;
+  font-size: 21px;
+}
+.sports-highlight-source {
+  display: block;
+  color: #808080;
+  font-size: 18px;
+}

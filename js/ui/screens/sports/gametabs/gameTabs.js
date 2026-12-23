@@ -1,3 +1,4 @@
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 // Sports (Nuvio + IPTV): the game page's tabs (Android gameExtrasTabs in
 // SportsGameExtras.kt, the Overview box in SportsScreen.kt). Overview, then
 // every panel ESPN has something for, in the Android order:
@@ -14,23 +15,15 @@
 
 import { registerSports } from "../sportsExtensions.js";
 import { escapeHtml } from "../../home/homeUtils.js";
-import {
-  ensureGameData,
-  gameData,
-  hasMatchInfo,
-  hasOdds
-} from "../../../../livetv/sports/sportsGameData.js";
+import { ensureGameData, gameData, hasOdds } from "../../../../livetv/sports/sportsGameData.js";
 import { bandColor, teamColor, teamLogo } from "../sportsParts.js";
 import {
   chanceHtml,
-  eventsHtml,
   formHtml,
   infoHtml,
-  lineupsHtml,
   overviewHtml,
   panelContext,
   playerPhoto,
-  statsHtml,
   topPlayersHtml
 } from "./gamePanels.js";
 
@@ -48,22 +41,18 @@ function parts() {
 }
 
 function maxScroll(p) {
-  return Math.max(0, p.inner.offsetHeight - p.box.clientHeight);
-}
-
-function shift(offset) {
-  const y = `translateY(-${Math.round(offset)}px)`;
-  return `-webkit-transform:${y};transform:${y}`;
+  const sheet = p.root.closest(".sports-game-sheet");
+  return sheet
+    ? Math.max(0, sheet.scrollHeight - sheet.clientHeight - 36)
+    : Math.max(0, p.inner.offsetHeight - p.box.clientHeight);
 }
 
 function setOffset(state, value) {
   const p = parts();
-  const offset = p ? Math.max(0, Math.min(maxScroll(p), value)) : 0;
-  state.offset = offset;
-  if (p) {
-    p.inner.style.webkitTransform = `translateY(-${Math.round(offset)}px)`;
-    p.inner.style.transform = `translateY(-${Math.round(offset)}px)`;
-  }
+  if (!p) return;
+  const sheet = p.root.closest(".sports-game-sheet");
+  state.offset = Math.max(0, Math.min(maxScroll(p), value));
+  if (sheet) sheet.scrollTop = state.offset + 36;
 }
 
 function overflows() {
@@ -95,12 +84,15 @@ function keepInView(state, el, first) {
     setOffset(state, 0);
     return;
   }
-  const h = p.box.clientHeight;
-  const top = el.offsetTop;
-  const bottom = top + el.offsetHeight;
-  const offset = state.offset || 0;
-  if (top - 8 < offset) setOffset(state, top - 8);
-  else if (bottom + 8 > offset + h) setOffset(state, bottom + 8 - h);
+  const sheet = p.root.closest(".sports-game-sheet");
+  if (!sheet) return;
+  const box = sheet.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const scale = box.height / sheet.clientHeight || 1;
+  if (rect.bottom + 15 > box.bottom)
+    setOffset(state, sheet.scrollTop - 36 + (rect.bottom - box.bottom) / scale + 15);
+  else if (rect.top < box.top + 15)
+    setOffset(state, sheet.scrollTop - 36 + (rect.top - box.top) / scale - 15);
 }
 
 function moveItem(host, state, code) {
@@ -174,7 +166,7 @@ const PLAYER_DIALOG = {
             ? `<div class="sgt-title">THIS GAME</div><div class="sgt-dlg-game">${escapeHtml(pick.thisGame)}</div>`
             : ""
         }
-        <button type="button" class="sports-pill sports-action focusable sgt-dlg-back" data-zone="dialog" data-pos="0"><span class="sports-pill-label">‹  Back</span></button>
+        <button type="button" class="sports-pill sports-action focusable sgt-dlg-back" data-zone="dialog" data-pos="0"><span class="sports-pill-label">${pageIcon("left")} Back</span></button>
       </div>`;
   },
   // Sized to what it shows (the dialog box is tall by default).
@@ -214,6 +206,7 @@ function reset(ev, state) {
   state.evId = ev.id;
   state.offset = 0;
   state.pos = 0;
+  state.lineups = false;
 }
 
 function makeTab(def) {
@@ -224,7 +217,21 @@ function makeTab(def) {
     label: (ev, host) => def.label(ev, gameData(ev)?.extras, host),
     available(ev, host) {
       const data = dataFor(ev, host);
-      if (def.id === "overview") return true;
+      if (def.id === "info") return true;
+      if (def.id === "overview") {
+        if (host.settings().hideScores) return Boolean(ev.about);
+        const x = data?.extras;
+        return Boolean(
+          ev.about ||
+          data?.standings?.length ||
+          data?.plays?.length ||
+          Object.keys(data?.periods || {}).some((id) => data.periods[id]?.length) ||
+          x?.moments?.length ||
+          x?.incidents?.length ||
+          x?.lineups?.length ||
+          x?.stats?.length
+        );
+      }
       const x = data?.extras;
       if (!x) return false;
       return def.available(ev, x, host.settings().hideScores ? true : false, data);
@@ -236,22 +243,24 @@ function makeTab(def) {
       const picks = [];
       state.picks = picks;
       const inside = def.render(ev, data, ctx, picks, host, state);
-      const style = shift(state.offset || 0);
       if (def.id === "overview") {
         return `
           <div class="sgt-wrap">
-            <div class="sgt-scroll is-overview"><div class="sgt-scroll-inner" style="${style}">${inside}</div></div>
+            <div class="sgt-scroll is-overview"><div class="sgt-scroll-inner">${inside}</div></div>
           </div>`;
       }
       return `
         <div class="sgt-wrap">
           <div class="sgt-box sgt-panel-${def.id} focusable" data-zone="${zone}" data-pos="box">
-            <div class="sgt-scroll"><div class="sgt-scroll-inner" style="${style}">${inside}</div></div>
+            <div class="sgt-scroll"><div class="sgt-scroll-inner">${inside}</div></div>
           </div>
         </div>`;
     },
     focusable(ev, host, state) {
-      const can = (state.picks && state.picks.length > 0) || overflows();
+      const can =
+        (state.picks && state.picks.length > 0) ||
+        Boolean(parts()?.root.querySelector(".sports-lineups-toggle")) ||
+        overflows();
       if (can) state.pos = 0;
       return can;
     },
@@ -264,8 +273,11 @@ function makeTab(def) {
           return;
         }
       }
-      const target = root?.querySelector(def.id === "overview" ? ".sgt-card-details" : ".sgt-box");
+      const target =
+        root?.querySelector(".sports-lineups-toggle") ||
+        root?.querySelector(def.id === "overview" ? ".sgt-card-details" : ".sgt-box");
       if (target) host.mark(target);
+      if (state.offset) setOffset(state, state.offset);
     },
     onKey(ev, host, code, state) {
       if (state.picks && state.picks.length) {
@@ -278,6 +290,11 @@ function makeTab(def) {
       const p = parts();
       if (!p) return false;
       const offset = state.offset || 0;
+      if (code === KEY.ENTER && p.root.querySelector(".sports-lineups-toggle")) {
+        state.lineups = !state.lineups;
+        host.render();
+        return true;
+      }
       if (code === KEY.DOWN) {
         if (offset < maxScroll(p)) setOffset(state, offset + STEP);
         return true;
@@ -296,79 +313,48 @@ function makeTab(def) {
         state.pos = pos;
         host.mark(el);
         openPlayer(ev, host, state);
+      } else if (el?.classList.contains("sports-lineups-toggle")) {
+        state.lineups = !state.lineups;
+        host.render();
       } else if (el) host.mark(el);
     }
   };
 }
-
-const notPre = (ev) => ev.state !== "PRE";
-const formLabel = (ev, x) => (x && x.meetings.length ? "Head to Head" : "Form");
-const hasForm = (x) => x.form.length > 0 || x.meetings.length > 0;
 
 const TABS = [
   {
     id: "overview",
     order: 0,
     label: () => "Overview",
-    render: (ev, data, ctx) => overviewHtml(ev, data, ctx, false)
+    render: (ev, data, ctx, picks, host, state) => overviewHtml(ev, data, ctx, false, state)
   },
   {
-    id: "formBefore",
-    order: 5,
-    label: formLabel,
-    available: (ev, x, hide) => !hide && ev.state === "PRE" && hasForm(x),
+    id: "form",
+    order: 20,
+    label: () => "Form",
+    available: (ev, x, hide) => !hide && (x.form.length || x.meetings.length),
     render: (ev, data) => formHtml(data.extras)
   },
   {
-    id: "stats",
-    order: 10,
-    label: () => "Stats",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.stats.length > 0,
-    render: (ev, data, ctx) => statsHtml(data.extras, ctx)
-  },
-  {
-    // Cards, substitutions, injuries, tactical changes (and every sport's reported events).
-    id: "events",
-    order: 20,
-    label: () => "Events",
-    available: (ev, x, hide) =>
-      !hide && notPre(ev) && (x.moments.length > 0 || x.incidents.length > 0),
-    render: (ev, data) => eventsHtml(ev, data.extras, data.plays || [])
-  },
-  {
-    id: "lineups",
-    order: 30,
-    label: () => "Line-ups",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.lineups.length > 0,
-    render: (ev, data) => lineupsHtml(data.extras)
+    id: "info",
+    order: 55,
+    label: () => "Info",
+    available: () => true,
+    render: (ev, data, ctx) => infoHtml(ev, data?.extras || {}, ctx, false)
   },
   {
     id: "leaders",
-    order: 40,
+    order: 60,
     label: () => "Top Players",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.performers.length > 0,
+    available: (ev, x, hide) => !hide && x.performers.length > 0,
     render: (ev, data, ctx, picks) => topPlayersHtml(ev, data.extras, ctx, picks)
   },
   {
     id: "chance",
-    order: 60,
-    label: () => "Win Chance",
-    available: (ev, x, hide) => !hide && notPre(ev) && (x.winHistory.length >= 2 || hasOdds(x)),
-    render: (ev, data, ctx) => chanceHtml(ev, data.extras, ctx)
-  },
-  {
-    id: "info",
     order: 70,
-    label: () => "Match Info",
-    available: (ev, x, hide) => hasMatchInfo(x) || (hasOdds(x) && !hide),
-    render: (ev, data, ctx) => infoHtml(ev, data.extras, ctx, !ctx.hide)
-  },
-  {
-    id: "form",
-    order: 80,
-    label: formLabel,
-    available: (ev, x, hide) => !hide && notPre(ev) && hasForm(x),
-    render: (ev, data) => formHtml(data.extras)
+    label: () => "Win Chance",
+    available: (ev, x, hide) => !hide && (x.winHistory.length >= 2 || hasOdds(x)),
+    render: (ev, data, ctx) => chanceHtml(ev, data.extras, ctx)
   }
 ];
 

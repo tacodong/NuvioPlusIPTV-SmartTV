@@ -50,16 +50,17 @@ export function withoutSmallMarks(raw) {
 
 function workOut(title) {
   let text = title;
-  const small = smallWords(text);
-  const smallLive = small.indexOf("live") >= 0;
-  const smallNew = small.indexOf("new") >= 0;
-  if (smallLive || smallNew) {
-    text = tidy(
-      text.replace(SMALL_RUN, (run) => {
-        const word = plainOf(run);
-        return word === "live" || word === "new" ? " " : run;
-      })
-    );
+  let smallLive = false;
+  let smallNew = false;
+  if (hasSmall(text)) {
+    text = text.replace(SMALL_RUN, (run) => {
+      const words = run.split(/\s+/).map(plainOf);
+      if (!words.every((word) => word === "live" || word === "new")) return run;
+      smallLive = smallLive || words.includes("live");
+      smallNew = smallNew || words.includes("new");
+      return " ";
+    });
+    if (smallLive || smallNew) text = tidy(text);
   }
   const live = LIVE_MARK.test(text) || smallLive;
   if (live) text = text.replace(LIVE_MARK, "");

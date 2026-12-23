@@ -37,7 +37,7 @@ registerSports("gameActions", {
     return [
       {
         key: "multiview",
-        label: "▦  Multiview",
+        label: "Multiview",
         press() {
           const best = resolveMatch(matches, null);
           SportsWatchLaunch.request(2, best ? best.channel.id : null, ev.id);
