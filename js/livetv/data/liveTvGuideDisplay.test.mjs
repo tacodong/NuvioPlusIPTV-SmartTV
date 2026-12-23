@@ -15,6 +15,7 @@ test("guide display starts on the Android defaults", () => {
   assert.equal(display.showInfo, true);
   assert.equal(display.smallHeader, false);
   assert.equal(display.showPreview, true);
+  assert.equal(display.showTimes, false);
   assert.equal(LiveTvGuideDisplay.update({ showPreview: true }).showPreview, true);
   assert.equal(LiveTvGuideDisplay.update({ showPreview: false }).showPreview, false);
   assert.match([...store.values()].join(""), /"showPreview":false/);

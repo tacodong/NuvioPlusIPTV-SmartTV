@@ -948,9 +948,7 @@ export const LiveTvScreen = {
         const selected = row.index === this.groupIndex;
         const flag = d.showFlags && liveTvFlagHtml(row.label);
         const icon = playlist
-          ? this.playlistCollapsed
-            ? "›"
-            : "⌄"
+          ? `<svg class="livetv-playlist-chevron${this.playlistCollapsed ? " is-collapsed" : ""}" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>`
           : d.groupIcons
             ? row.id === FAVORITES
               ? STAR_ICON

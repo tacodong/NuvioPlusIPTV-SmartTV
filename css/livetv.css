@@ -895,24 +895,11 @@
 .livetv-info-small .livetv-now-line {
   top: 59px;
 }
-.livetv-tab-guide .livetv-grid::before,
-.livetv-tab-guide .livetv-grid::after {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  pointer-events: none;
-  bottom: 0;
-  right: 0;
+.livetv-tab-guide .livetv-grid {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 35px), transparent);
 }
-.livetv-tab-guide .livetv-grid::before {
-  top: 65px;
-  width: 52px;
-  background: linear-gradient(to right, transparent, var(--mui-page, #0d0d0d));
-}
-.livetv-tab-guide .livetv-grid::after {
-  left: 0;
-  height: 35px;
-  background: linear-gradient(transparent, var(--mui-page, #0d0d0d));
+.livetv-tab-guide .livetv-rows {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 52px), transparent);
 }
 .livetv-tab-channels .livetv-groups {
   width: calc((100% - 48px) * 0.2353);
@@ -1318,4 +1305,14 @@
   -webkit-transform: none;
   transform: none;
   box-shadow: inset 0 0 0 3px var(--secondary-color, #fff);
+}
+
+.livetv-playlist-chevron {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+.livetv-playlist-chevron.is-collapsed {
+  -webkit-transform: rotate(-90deg);
+  transform: rotate(-90deg);
 }
