@@ -162,5 +162,8 @@ test("cards near you, pictures at the size they're shown", () => {
     sizedArtwork("https://x.example/original/a.jpg", 500),
     "https://x.example/original/a.jpg"
   );
+  const wide = "https://images.metahub.space/background/medium/tt1/img";
+  assert.equal(sizedArtwork(wide, 300), wide.replace("medium", "small"));
+  assert.equal(sizedArtwork(wide, 1280), wide);
   assert.equal(sizedArtwork(null, 500), "");
 });

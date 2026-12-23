@@ -111,8 +111,15 @@ export function cardWindow(index, count, before, after) {
 // A picture no bigger than it's shown: a full-size one takes many times the
 // memory on the TV.
 export function sizedArtwork(url, width) {
-  return String(url || "").replace(
+  const sized = String(url || "").replace(
     /^(https?:\/\/image\.tmdb\.org\/t\/p\/)(original|w\d+)\//i,
     `$1w${width}/`
   );
+  // Its wide pictures come as 480 across, or 1920: 8 MB each once on screen.
+  return width > 500
+    ? sized
+    : sized.replace(
+        /^(https?:\/\/images\.metahub\.space\/background\/)(medium|large)\//i,
+        "$1small/"
+      );
 }
