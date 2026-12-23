@@ -33,8 +33,7 @@ const mine = (f, id) =>
 const every = (f, id) => f.pins.indexOf(id) >= 0 || f.leagues.indexOf(id) >= 0;
 const isWomen = (l) => Boolean(l.women || l.womens);
 function originFor(l) {
-  return;
-  l.id === "football/cfl"
+  return l.id === "football/cfl"
     ? { flag: "ca", label: "Canada" }
     : l.id === "football/ufl"
       ? { flag: "us", label: "United States" }
