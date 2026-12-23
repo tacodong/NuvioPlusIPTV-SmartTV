@@ -533,6 +533,9 @@ class LivePlayerOverlay {
         this.open("audio")
       )
     );
+    const sports = this.screen.sportsOverlay;
+    if (sports?.channelId)
+      this.actions.push(action("multiview", "grid", "Multiview", () => sports.openMultiview(2)));
     if (next && this.prefs.layout.remind)
       this.actions.push(action("remind", "bell", "Remind me", () => this.toggleReminder(next)));
     this.actions.push(action("more", "more", "More", () => this.open("more"), true));
@@ -998,6 +1001,9 @@ class LivePlayerOverlay {
         row("Stream info", () => this.openNative("showStreamInfo"), "", "info"),
         row("Reload stream", () => this.tune(this.feed, null, { reload: true }), "", "reload"),
         row("Last channel", () => this.lastChannel(), "", "history"),
+        ...(this.screen.sportsOverlay?.channelId
+          ? [row("Add to Multiview", () => this.screen.sportsOverlay.openMultiview(2), "", "grid")]
+          : []),
         ...(current ? [row("Find in Nuvio", () => this.findInNuvio(current), "", "search")] : []),
         { ...row("Play bar layout", () => this.open("layout"), "›"), heading: "PLAY BAR" },
         row(
