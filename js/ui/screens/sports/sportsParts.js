@@ -474,3 +474,36 @@ export function spotlightTable(host, ev) {
     .join("")}</section>`;
 }
 const spotlightRequests = new Set();
+
+// Modern panel band (104 dp) and game-sheet header (130 dp).
+export function modernScoreBand(ev, hide, now, sheet = false) {
+  const sides = orderedSides(ev);
+  const two = sides.length === 2 && leagueOf(ev.leagueId)?.sport !== "TENNIS";
+  const colors = two
+    ? sides.map(({ team }) => bandColor(teamColor(team)).join(","))
+    : [bandColor(teamColor({ color: leagueOf(ev.leagueId)?.color })).join(","), "36,36,36"];
+  const status =
+    ev.state === "LIVE"
+      ? ["LIVE", !hide && ev.status].filter(Boolean).join(" · ")
+      : ev.state === "POST"
+        ? hide
+          ? "Over"
+          : "Final"
+        : ev.hasTime
+          ? sheet
+            ? `${fullDate(ev.startMs)} · ${formatTime(ev.startMs)}`
+            : ev.startMs - now < 24 * HOUR
+              ? untilLabel(ev.startMs, now)
+              : fullDate(ev.startMs)
+          : ev.note || "";
+  const main = !two
+    ? ev.title
+    : showsScore(ev, hide)
+      ? `${sides[0].score} – ${sides[1].score}`
+      : !sheet && ev.state === "PRE" && ev.hasTime
+        ? formatTime(ev.startMs)
+        : "vs";
+  const crest = (side) =>
+    `<span class="sports-modern-score-team" title="${escapeAttribute(side.team.name)}">${teamLogo(side.team, sheet ? 128 : 90, "sports-modern-score-logo")}<span>${escapeHtml(side.team.abbr || side.team.name)}</span></span>`;
+  return `<div class="sports-modern-score${sheet ? " is-sheet" : ""}" style="background:linear-gradient(105deg,rgb(${colors[0]}),#242424 49%,rgb(${colors[1]}))">${two ? crest(sides[0]) : ""}<div class="sports-modern-score-center"><span class="sports-modern-score-state${ev.state === "LIVE" ? " mui-tag is-live" : ""}">${escapeHtml(status)}</span><strong class="sports-modern-score-value${two ? "" : " is-event"}">${escapeHtml(main || "")}</strong><span class="sports-modern-score-league">${escapeHtml(leagueOf(ev.leagueId)?.name || "")}</span></div>${two ? crest(sides[1]) : ""}</div>`;
+}

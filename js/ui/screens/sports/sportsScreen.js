@@ -47,7 +47,7 @@ import {
   icon,
   leagueMark,
   longDay,
-  scoreboard,
+  modernScoreBand,
   showsScore,
   teamColor,
   teamLogo
@@ -453,7 +453,7 @@ export const SportsScreen = {
         .slice(0, 2)
         .map((c) => c.name);
       panel = `
-        ${scoreboard(ev, Boolean(this.settings.hideScores), this.now, false)}
+        ${modernScoreBand(ev, Boolean(this.settings.hideScores), this.now)}
         <div class="sports-card-box sports-watching">
           <div class="sports-watching-label">WATCHING ON</div>
           <div class="sports-watching-name">${escapeHtml(playing.name)}</div>
@@ -574,7 +574,7 @@ export const SportsScreen = {
         this.actionButtons(ev).map((b) => b.label)
       ]);
       if (signature !== this.sheetSignature) return false;
-      const html = scoreboard(ev, Boolean(this.settings.hideScores), this.now, true);
+      const html = modernScoreBand(ev, Boolean(this.settings.hideScores), this.now, true);
       if (header.innerHTML !== html.trim()) header.innerHTML = html;
       this.patchSheetNotes();
     } else {
@@ -751,7 +751,7 @@ export const SportsScreen = {
           <section class="sports-left">
             ${this.renderDays()}
             ${this.renderSportBar()}
-            ${this.renderLeagueBar()}
+            ${this.page.league ? "" : this.renderLeagueBar()}
             ${this.page.league ? `<div class="sports-modern-league-head">${leagueMark({ leagueId: this.page.league }, "sports-league-disc")}<strong>${escapeHtml(leagueOf(this.page.league)?.name || "")}</strong></div>` : ""}
             <div class="sports-list-viewport">${this.renderList()}</div>
           </section>
@@ -1164,7 +1164,7 @@ export const SportsScreen = {
   },
 
   renderSide() {
-    return `${this.windowInUse() ? `<div class="sports-video-slot">${this.videoSlotInner()}</div>` : ""}<div class="sports-side-content">${this.renderSideContent()}</div>`;
+    return `${this.windowInUse() && (video.current() || this.returnParams?.sportsVideoReturn) ? `<div class="sports-video-slot">${this.videoSlotInner()}</div>` : ""}<div class="sports-side-content">${this.renderSideContent()}</div>`;
   },
 
   renderSideContent() {
@@ -1176,7 +1176,7 @@ export const SportsScreen = {
       ms.length && ev.state !== "POST"
         ? `On ${ms.length} of your channels  ·  Hold OK to watch it here`
         : (ev.broadcasts || []).join(" · ");
-    return `${scoreboard(ev, Boolean(this.settings.hideScores), this.now, false)}${line ? `<div class="sports-side-line">${escapeHtml(line)}</div>` : ""}${spotlightTable(this.host, ev) || this.renderSideChannels(ev, ms)}`;
+    return `${modernScoreBand(ev, Boolean(this.settings.hideScores), this.now)}${line ? `<div class="sports-side-line">${escapeHtml(line)}</div>` : ""}${spotlightTable(this.host, ev) || this.renderSideChannels(ev, ms)}`;
   },
 
   renderSideChannels(ev, ms) {
@@ -1304,7 +1304,7 @@ export const SportsScreen = {
       <section class="sports-game-sheet" aria-label="Game page">
         <div class="sports-game-body"><div class="sports-game-left">
           ${(video.current() || this.returnParams?.sportsVideoReturn) && this.windowInUse() ? `<div class="sports-video-slot is-game">${this.videoSlotInner()}</div>` : ""}
-          <div class="sports-sheet-score">${scoreboard(ev, hide, this.now, true)}</div>
+          <div class="sports-sheet-score">${modernScoreBand(ev, hide, this.now, true)}</div>
           <div class="sports-sheet-note">${escapeHtml(this.sheetNotes())}</div>
           ${this.renderActions(ev)}
           ${this.renderTabs(ev)}
@@ -2011,7 +2011,7 @@ export const SportsScreen = {
     for (let i = order.indexOf(zone) + 1; i < order.length; i += 1) {
       const next = order[i];
       if (next === "sports" && this.page.allSports.length < 1) continue;
-      if (next === "leagues" && !this.leagueChoices.length) continue;
+      if (next === "leagues" && (!this.leagueChoices.length || this.page.league)) continue;
       return next;
     }
     return zone;
@@ -2022,7 +2022,7 @@ export const SportsScreen = {
     for (let i = order.indexOf(zone) - 1; i >= 0; i -= 1) {
       const next = order[i];
       if (next === "sports" && this.page.allSports.length < 1) continue;
-      if (next === "leagues" && !this.leagueChoices.length) continue;
+      if (next === "leagues" && (!this.leagueChoices.length || this.page.league)) continue;
       return next;
     }
     return zone;
