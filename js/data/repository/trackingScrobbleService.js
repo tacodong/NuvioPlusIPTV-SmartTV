@@ -30,16 +30,22 @@ export const TrackingScrobbleService = {
   },
 
   start(context) {
+    // Live TV (fork): do not send IPTV activity to any provider.
+    if (context?.isLive === true) return;
     stopped = false;
     completedInBackground = false;
     enabledProviders().forEach((provider) => provider.start(context));
   },
 
   pause(context) {
+    // Live TV (fork): do not send IPTV activity to any provider.
+    if (context?.isLive === true) return;
     enabledProviders().forEach((provider) => provider.pause(context));
   },
 
   stop(context) {
+    // Live TV (fork): do not send IPTV activity to any provider.
+    if (context?.isLive === true) return;
     if (stopped) return;
     stopped = true;
     enabledProviders().forEach((provider) => provider.stop(context));
@@ -50,6 +56,8 @@ export const TrackingScrobbleService = {
    * A title paused in its credits would otherwise stay a pause and never count as watched.
    */
   stopInBackground(context) {
+    // Live TV (fork): do not send IPTV activity to any provider.
+    if (context?.isLive === true) return;
     if (stopped || completedInBackground) return;
     if (!(Number(context?.progressPercent) >= COMPLETION_BAR_PERCENT)) return;
     trackers.forEach((provider) => {
@@ -59,7 +67,10 @@ export const TrackingScrobbleService = {
   },
 
   seeked(getContext) {
-    if (AddonPlayerScrobbleService.isEnabled()) AddonPlayerScrobbleService.seeked(getContext);
+    if (!AddonPlayerScrobbleService.isEnabled()) return;
+    // Live TV (fork)
+    const context = getContext();
+    if (context?.isLive !== true) AddonPlayerScrobbleService.seeked(getContext);
   },
 
   cancel() {

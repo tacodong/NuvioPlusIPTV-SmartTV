@@ -99,6 +99,8 @@ export function createPlayerPartyMethods() {
         Boolean(String(this.params?.itemId || "").trim()) &&
         Boolean(type) &&
         type !== "cloud" &&
+        // Live TV (fork)
+        type !== "catchup" &&
         !this.isExternalFrameMode?.()
       );
     },
@@ -437,6 +439,8 @@ export function createPlayerPartyMethods() {
     // ---- lifecycle ----
     bindParty(navigationContext = {}) {
       this.unbindParty();
+      // Live TV (fork)
+      if (this.params?.itemType === "catchup") return;
       // Android keeps the previous key inside one player: only a player that
       // replaces a player (next episode) carries it over.
       const fromPlayer =

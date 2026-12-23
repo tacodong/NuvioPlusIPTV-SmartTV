@@ -35,7 +35,8 @@ export function createPlayerScreenMethods07() {
       // The subtitle add-on contract filters on the real id prefix, so keep the
       // full id ("kitsu:1234", "tmdb:550") unless an IMDb id is known.
       const imdbItemId = normalizePlayableImdbId(identity.imdbId);
-      const id = imdbItemId || rawItemId || "";
+      // Live TV (fork)
+      const id = type === "catchup" || type === "channel" ? "" : imdbItemId || rawItemId || "";
       const currentStream = this.getCurrentStreamCandidate();
       const rawStream = currentStream?.raw || currentStream || {};
       const behaviorHints = {
@@ -291,7 +292,8 @@ export function createPlayerScreenMethods07() {
         episodeTitle: String(this.params?.playerEpisodeTitle || this.params?.episodeTitle || this.params?.playerSubtitle || ""),
         positionMs: Math.round(currentSec * 1000),
         durationMs: Math.round(durationSec * 1000),
-        isLive: this.isLivePlayback(),
+        // Live TV (fork)
+        isLive: this.params?.itemType === "catchup" || this.isLivePlayback(),
         progressPercent: progress,
         // Android TrackingScrobbleEvent.contentEndPercent: Simkl and MDBList count a watch from the
         // earlier credits marker when there is one.
@@ -314,6 +316,8 @@ export function createPlayerScreenMethods07() {
       this.showParentalGuideOverlay();
     },
     async fetchParentalGuide() {
+      // Live TV (fork)
+      if (this.params?.itemType === "catchup") return;
       if (PlayerSettingsStore.get().parentalGuideEnabled === false) return;
       const mountToken = this.playerMountToken;
       const { itemType, imdbId, season, episode } = this.buildPlaybackIdentityContext();
@@ -389,6 +393,8 @@ export function createPlayerScreenMethods07() {
       return { chapters, ready: true };
     },
     async fetchSkipIntervals() {
+      // Live TV (fork)
+      if (this.params?.itemType === "catchup") return;
       const requestToken = (this.skipIntervalsRequestToken || 0) + 1;
       this.skipIntervalsRequestToken = requestToken;
       if (!PlayerSettingsStore.get().skipIntroEnabled) {

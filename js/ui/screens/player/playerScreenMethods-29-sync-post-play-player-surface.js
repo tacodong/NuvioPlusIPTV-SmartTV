@@ -477,6 +477,8 @@ export function createPlayerScreenMethods29() {
       return stalledForMs >= BUFFERING_SPINNER_STALL_MS;
     },
     isLivePlayback() {
+      // Live TV (fork): a provider can expose catch-up as a growing playlist.
+      if (this.params?.itemType === "catchup") return false;
       const mediaKey = this.activePlaybackUrl || PlayerController.video?.currentSrc || "";
       const durationMs = Number(this.getPlaybackDurationSeconds?.() || 0) * 1000;
       this.liveDurationGrowth = nextLiveDurationGrowth(

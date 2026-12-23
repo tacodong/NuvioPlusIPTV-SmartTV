@@ -6,6 +6,8 @@ export function createPlayerControllerMethods17() {
   return {
     saveProgressIfNeeded() {
       if (
+        // Live TV (fork)
+        this.currentItemType === "catchup" ||
         this.currentPlaybackIsLive === true ||
         this.isLivePlaybackItemType?.() === true ||
         !this.playbackSessionActive ||
@@ -46,6 +48,8 @@ export function createPlayerControllerMethods17() {
       }
     },
     scheduleProgressSyncAfterSeek() {
+      // Live TV (fork)
+      if (this.currentItemType === "catchup") return;
       this.cancelProgressSyncAfterSeek();
       if (!this.playbackSessionActive) {
         return;

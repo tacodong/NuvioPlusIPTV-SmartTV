@@ -438,6 +438,7 @@ export const LiveTvRepository = {
       streamUrl: primary,
       streamCandidates,
       itemId: `${live.itemId}:archive:${programme.start}`,
+      itemType: "catchup",
       videoId: streamCandidates[0].id,
       playerTitle: programme.title,
       playerSubtitle: channel.name
