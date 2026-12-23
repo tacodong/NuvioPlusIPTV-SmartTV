@@ -119,6 +119,9 @@ export function createXmltvReader({
     const title = firstElementText(block, "title");
     if (!title) return;
     const entry = { start, end, title };
+    const iconTag = /<icon\b[^>]*>/i.exec(block);
+    const icon = iconTag && attribute(iconTag[0], "src");
+    if (/^https?:\/\//i.test(icon || "")) entry.icon = decodeXmlText(icon);
     const subtitle = firstElementText(block, "sub-title");
     if (subtitle) entry.subtitle = subtitle;
     const description = firstElementText(block, "desc");

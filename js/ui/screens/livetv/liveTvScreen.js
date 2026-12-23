@@ -8,6 +8,11 @@ import {
   matchesGuideLanguage,
   matchesGuideListings
 } from "../../../livetv/data/guideChannelFilters.js";
+import {
+  findGuideTitleMatches,
+  guideTitleMatch,
+  saveGuideTitleMatch
+} from "../../../livetv/data/guideTitleMatch.js";
 import { isCatchupAvailable } from "../../../livetv/data/catchupUrlBuilder.js";
 import { titleMarks } from "../../../livetv/data/titleMarks.js";
 import { ScreenUtils } from "../../navigation/screen.js";
@@ -837,6 +842,8 @@ export const LiveTvScreen = {
     } else {
       description = this.guideStatusText(channel);
     }
+    const match = guideTitleMatch(programme);
+    const artwork = match?.poster || programme?.icon || "";
     const marks = programme ? titleMarks(programme.title) : { title: channel.name };
     const title = marks.title;
     const tag = show("tags") ? tagsHtml(marks) : "";
@@ -850,7 +857,7 @@ export const LiveTvScreen = {
         ? `<div class="livetv-hero-channel">${tag}</div>`
         : "";
     return `
-
+      ${artwork ? `<img class="livetv-hero-poster" src="${escapeAttribute(artwork)}" alt="">` : ""}
       <div class="livetv-hero-text">
         ${channelRow}
         ${show("title") ? `<h2 class="livetv-hero-title">${escapeHtml(title)}</h2>` : ""}
@@ -1448,6 +1455,7 @@ export const LiveTvScreen = {
     const choices = [];
     if (programme)
       choices.push({ label: "Program info", run: () => this.openProgramInfo(channel, programme) });
+    if (programme) choices.push({ label: "Fix match", run: () => this.openFixMatch(programme) });
     if (isCatchupAvailable(channel, programme))
       choices.push({
         label: programme.end > Date.now() ? "Watch from the beginning" : "Watch replay",
@@ -1573,6 +1581,56 @@ export const LiveTvScreen = {
     popup.input = value;
     this.renderPopup();
     this.container.querySelector(".livetv-popup input")?.focus();
+  },
+
+  openFixMatch(programme, query = titleMarks(programme.title).title, type = "multi") {
+    const choices = [
+      {
+        label: "Edit search",
+        run: () =>
+          this.openTextPrompt("Search TMDB", query, (value) => {
+            this.closePopup();
+            this.closePopup();
+            this.openFixMatch(programme, value, type);
+          })
+      },
+      {
+        label: `Type: ${{ multi: "All", tv: "Shows", movie: "Movies" }[type]}`,
+        run: () => {
+          this.closePopup();
+          this.openFixMatch(programme, query, { multi: "tv", tv: "movie", movie: "multi" }[type]);
+        }
+      }
+    ];
+    if (guideTitleMatch(programme))
+      choices.push({
+        label: "Clear match",
+        run: () => {
+          saveGuideTitleMatch(programme, null);
+          this.refreshAfterPreferences();
+        }
+      });
+    const popup = this.openPopup("Fix match", `${query} · Searching…`, choices);
+    void findGuideTitleMatches(query, type)
+      .catch(() => [])
+      .then((results) => {
+        if (this.destroyed || this.popup !== popup) return;
+        popup.text = results.length ? query : `${query} · No matches found`;
+        popup.actions = choices.concat(
+          results.map((choice) => ({
+            label: [choice.name, choice.type === "tv" ? "Show" : "Movie", choice.year]
+              .filter(Boolean)
+              .join(" · "),
+            run: () => {
+              saveGuideTitleMatch(programme, choice);
+              this.refreshAfterPreferences();
+            }
+          }))
+        );
+        if (results.length) popup.index = choices.length;
+        this.renderPopup();
+        this.applyFocus();
+      });
   },
 
   openProgramInfo(channel, programme) {
