@@ -42,6 +42,17 @@ export function sourceLabel(source) {
   }
 }
 
+export function isSportsOnly(sourceOrChannel) {
+  return sourceOrChannel?.sportsOnly === true;
+}
+
+function activeFrom(sources) {
+  const activeId = LocalStore.get(ACTIVE_KEY, "");
+  const normal = sources.filter((source) => !isSportsOnly(source));
+  const eligible = normal.length ? normal : sources;
+  return eligible.find((source) => source.id === activeId) || eligible[0] || null;
+}
+
 export const LiveTvSources = {
   list() {
     return readAll();
@@ -52,9 +63,21 @@ export const LiveTvSources = {
   },
 
   getActive() {
+    return activeFrom(readAll());
+  },
+
+  forSports() {
     const sources = readAll();
-    const activeId = LocalStore.get(ACTIVE_KEY, "");
-    return sources.find((source) => source.id === activeId) || sources[0] || null;
+    const active = activeFrom(sources);
+    const result = active ? [active] : [];
+    const seen = new Set(result.map((source) => source.id));
+    sources.forEach((source) => {
+      if (isSportsOnly(source) && !seen.has(source.id)) {
+        result.push(source);
+        seen.add(source.id);
+      }
+    });
+    return result;
   },
 
   setActive(id) {
