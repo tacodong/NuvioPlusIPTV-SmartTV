@@ -4,6 +4,7 @@ import { LocalStore } from "../../core/storage/localStore.js";
 const KEY = "nuvioIptv.liveTvChannelPrefs.v1";
 let cached;
 let revision = -1;
+const listeners = new Set();
 
 function read() {
   const next = LocalStore.revision(KEY);
@@ -29,6 +30,26 @@ export const LiveTvChannelPrefs = {
       ...all,
       [sourceId]: { ...source, [kind]: { ...entries, [id]: { ...entries[id], ...change } } }
     });
+    listeners.forEach((listener) => {
+      try {
+        listener({ sourceId, kind, id });
+      } catch (_) {
+        /* Other screens still hear about it. */
+      }
+    });
+  },
+  isFavorite(sourceId, channel) {
+    return Boolean(
+      channel && this.get(sourceId, "channels", channel.originalId || channel.id).favorite
+    );
+  },
+  setFavorite(sourceId, channel, on) {
+    if (!sourceId || !channel || this.isFavorite(sourceId, channel) === Boolean(on)) return;
+    this.update(sourceId, "channels", channel.originalId || channel.id, { favorite: Boolean(on) });
+  },
+  subscribe(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
   },
   isHidden(sourceId, channel) {
     return (
