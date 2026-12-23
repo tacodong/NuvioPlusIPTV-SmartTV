@@ -1,3 +1,4 @@
+import { LiveTvRepository } from "../../../../livetv/data/liveTvRepository.js";
 // Sports (Nuvio + IPTV): YOUR CHANNELS on the game page (Android
 // SportsScreen.kt watchOn, SportsProbeHost.kt): stream checks and their
 // summary, your channel order, "Channels from", your own channel picks
@@ -72,7 +73,7 @@ function source() {
 }
 
 function playlist() {
-  return SportsRepository.playlist();
+  return SportsRepository.sportsChannels();
 }
 
 const idCache = { channels: null, ids: null };
@@ -127,11 +128,11 @@ function targetFor(channel) {
 
 // Just back from the player on a one-connection account: ask the provider
 // whether our old connection has gone before opening another.
-function accountHold() {
-  const src = source();
+function accountHold(channel) {
+  const src = SportsRepository.sourceFor(channel);
   if (!src || src.type !== "xtream" || !playbackEndedAt) return null;
   if (Date.now() - playbackEndedAt > PLAYBACK_GRACE_MS) return null;
-  const max = playlist()?.account?.maxConnections;
+  const max = LiveTvRepository.getLoaded(src.id)?.account?.maxConnections;
   if (max && max > 1) return null;
   // Our stream has closed, so the provider's count is the whole story
   // (Android counts its own preview once; there's none here).
@@ -140,15 +141,16 @@ function accountHold() {
 
 const queue = new SportsProbeQueue({
   engine: { check: (channel, options) => engine.check(targetFor(channel), options) },
-  canCheck: (channel) => Boolean(source() && playlistIds().has(channel.id)),
+  canCheck: (channel) =>
+    Boolean(SportsRepository.sourceFor(channel) && playlistIds().has(channel.id)),
   busy,
   epoch: () => {
     const data = playlist();
-    return `${source()?.id || ""}|${data?.loadedAt || 0}`;
+    return `${data.version}`;
   },
   cache,
   historyKey: (channel) => {
-    const src = source() || {};
+    const src = SportsRepository.sourceFor(channel) || {};
     return probeHistoryKey([
       src.id,
       channel.id,
@@ -158,7 +160,7 @@ const queue = new SportsProbeQueue({
       src.userAgent
     ]);
   },
-  accountHoldReason: () => accountHold(),
+  accountHoldReason: accountHold,
   onChange: () => {
     if (host && !host.isLeaving() && host.gameEvent()?.id === queue.event) host.scheduleRender();
   }
@@ -191,8 +193,8 @@ function gameMatches(groups, ev, h) {
   const data = playlist();
   const src = source();
   const base = flattenGroups(groups);
-  if (!data?.channels?.length || !src) return base;
-  const index = channelIndex(data.channels, src.id);
+  if (!data.channels.length) return base;
+  const index = channelIndex(data.channels, src?.id);
   const extra = pickedMatches(ev, index, settings).concat(foundFor(ev, h.now()));
   return withPicks(base, extra, ev, settings);
 }
@@ -211,7 +213,7 @@ function view(groups, ev, h) {
     JSON.stringify(settings),
     manual.has(ev.id),
     otherRegions.get(ev.id) || "",
-    playlist()?.loadedAt || 0,
+    playlist().version,
     found.has(ev.id)
   ].join("|");
   if (memo.key === key && memo.value) return memo.value;
@@ -286,7 +288,10 @@ function wait(ms) {
 
 async function findChannels(ev, h) {
   let data = playlist();
-  if (!data?.channels?.length) data = await SportsRepository.loadPlaylist();
+  if (!data.channels.length) {
+    await SportsRepository.loadPlaylist();
+    data = playlist();
+  }
   if (!data?.channels?.length) return 0;
   // Ask the guide for the channels that might show it, and give it a moment.
   SportsRepository.checkGuide(ev);
@@ -324,22 +329,35 @@ const dialogContext = {
     return (playlist()?.channels || []).filter((c) => !isBanner(c.name));
   },
   channelDetail(channel) {
-    return [sourceLabel(source()), channel.group].filter(Boolean).join(" · ");
+    return [sourceLabel(SportsRepository.sourceFor(channel)), channel.group]
+      .filter(Boolean)
+      .join(" · ");
   },
   mayPlay(channel) {
-    return Boolean(source() && playlistIds().has(channel.id));
+    return Boolean(SportsRepository.sourceFor(channel) && playlistIds().has(channel.id));
   },
   pick(ev, channel, options) {
     const settings = SportsRepository.settings();
     SportsRepository.updateSettings(
-      pickChange(settings, ev, pickKey(source()?.id, channel), channel.id, options)
+      pickChange(
+        settings,
+        ev,
+        pickKey(SportsRepository.sourceFor(channel)?.id, channel),
+        channel.id,
+        options
+      )
     );
     memo.key = "";
   },
   block(ev, channel) {
     const settings = SportsRepository.settings();
     SportsRepository.updateSettings(
-      blockChange(settings, ev, pickKey(source()?.id, channel), channel.id)
+      blockChange(
+        settings,
+        ev,
+        pickKey(SportsRepository.sourceFor(channel)?.id, channel),
+        channel.id
+      )
     );
     const entry = found.get(ev.id);
     if (entry) entry.matches = entry.matches.filter((m) => m.channel.id !== channel.id);
@@ -397,6 +415,8 @@ registerSports("channelInfo", {
         text: `None of your ${regionShortName(String(settings.channelRegion || ""))} channels list this game, so here are all of them.`,
         tone: "dim"
       };
+    if (SportsRepository.isMatching() && !v.rows.length)
+      return { text: "Looking through your channels…", tone: "dim" };
     return null;
   },
 
@@ -416,7 +436,7 @@ registerSports("channelInfo", {
     if (ev.state === "POST") return [];
     const v = viewFor(ev, h);
     const buttons = [];
-    if (playlist())
+    if (playlist().channels.length)
       buttons.push({
         key: "sort",
         label: "Channel Order",

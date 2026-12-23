@@ -18,6 +18,7 @@
 //   Blue                    Multiview             OK on a goal pop-up: game panel
 
 import { Router } from "../../../navigation/routerState.js";
+import { PlayerController } from "../../../../core/player/playerController.js";
 import { Platform } from "../../../../platform/index.js";
 import { escapeHtml } from "../../home/homeUtils.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
@@ -35,6 +36,7 @@ import {
   channelById,
   channelIdFromParams,
   playbackParamsFor,
+  rememberWorkingChannel,
   resolveMatch,
   watchGames,
   watchRows
@@ -172,6 +174,18 @@ class PlayerSportsOverlay {
     SportsLive.watching = this.gameHere?.id || null;
     // The goal pop-up: the game being watched scores (its score went up since we last saw it).
     const g = this.gameHere;
+    const eventId =
+      g?.id || (SportsLive.picked?.channelId === this.channelId ? SportsLive.picked.eventId : null);
+    const clock = PlayerController.getCurrentTimeSeconds();
+    if (
+      this.channelId &&
+      eventId &&
+      PlayerController.isPlaying &&
+      clock > (this.playbackClock || 0)
+    ) {
+      rememberWorkingChannel(eventId, this.channelId);
+    }
+    this.playbackClock = clock;
     if (g) {
       const side = scoringSide(this.lastScores, g);
       this.lastScores = { eventId: g.id, scores: scoreSnapshot(g) };
@@ -609,7 +623,7 @@ class PlayerSportsOverlay {
 
   /** OK on a game or stream: it plays here right away (the strip stays open). */
   playGame(game, channelId) {
-    const match = resolveMatch(game.channels, channelId);
+    const match = resolveMatch(game.channels, channelId, game.event.id);
     if (!match) return false;
     if (match.channel.id === this.channelId) {
       SportsLive.pick(this.channelId, game.event.id);

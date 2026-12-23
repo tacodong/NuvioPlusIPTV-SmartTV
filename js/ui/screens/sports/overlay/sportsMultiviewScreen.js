@@ -25,6 +25,7 @@ import {
   SportsWatchLaunch,
   channelById,
   playbackParamsFor,
+  rememberWorkingChannel,
   resolveMatch,
   watchFilters,
   watchGames,
@@ -119,7 +120,13 @@ export const SportsMultiviewScreen = {
     this.ui = this.container.querySelector(".sports-mv-ui");
     this.panes = new MultiviewPanes({
       host: this.videoLayer,
-      onChange: () => this.scheduleRender()
+      onChange: () => {
+        this.channels.forEach((channel, id) => {
+          if (channel && this.events[id] && this.panes?.status(id) === "playing")
+            rememberWorkingChannel(this.events[id], channel.id);
+        });
+        this.scheduleRender();
+      }
     });
     this.unsubscribe = [
       SportsRepository.subscribe(() => this.scheduleRender()),
@@ -249,7 +256,7 @@ export const SportsMultiviewScreen = {
   },
 
   playGame(paneId, game, channelId) {
-    const match = resolveMatch(game.channels, channelId);
+    const match = resolveMatch(game.channels, channelId, game.event.id);
     if (!match) return false;
     this.assign(paneId, match.channel, game.event.id);
     this.focusPane(paneId);
@@ -508,7 +515,7 @@ export const SportsMultiviewScreen = {
   },
 
   groups() {
-    const list = SportsRepository.playlist()?.channels || [];
+    const list = SportsRepository.sportsChannels().channels;
     const out = [];
     const at = new Map();
     list.forEach((c) => {
