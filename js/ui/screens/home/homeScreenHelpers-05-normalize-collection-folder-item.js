@@ -110,6 +110,10 @@ export function normalizeHomeRowItem(row = null, item = null) {
       }
     );
   }
+  // Live TV (fork)
+  if (row.rowKind === "livetv") {
+    return row.live.heroFor(item);
+  }
   return normalizeCatalogItem(item, row.type || "movie");
 }
 

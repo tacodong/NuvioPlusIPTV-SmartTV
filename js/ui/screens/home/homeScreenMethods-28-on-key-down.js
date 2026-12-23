@@ -122,6 +122,7 @@ export function createHomeScreenMethods28() {
       }
       if (action === "openDetail" || action === "openCollectionFolder") this.openDetailFromNode(current);
       if (action === "openCatalogSeeAll") this.openCatalogSeeAllFromNode(current);
+      if (this.isHomeLiveAction?.(action) && !event?.repeat) void this.openHomeLiveCard(current); // Live TV (fork)
       if (action === "resumeProgress") {
         this.scheduleContinueWatchingEnter(current);
       }

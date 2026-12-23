@@ -1,0 +1,233 @@
+/* Live TV and Sports rows on Home (Nuvio + IPTV). Plain px, prefixed flex and
+   no gap: the oldest TVs run Chrome 38. The sports cards are the Sports page's
+   own (css/sports.css). */
+
+.home-screen-shell .home-track > .home-content-card.home-live-card,
+.home-screen-shell .home-grid-track > .home-content-card.home-live-card {
+  -webkit-box-flex: 0;
+  -webkit-flex: 0 0 302px;
+  flex: 0 0 302px;
+  width: 302px;
+  min-width: 302px;
+  max-width: 302px;
+  height: 240px;
+  padding: 0;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  outline: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-screen-shell .home-content-card.home-live-card.focused {
+  border: 0;
+  box-shadow: none;
+  -webkit-transform: none;
+  transform: none;
+}
+
+.home-live-spacer {
+  -webkit-box-flex: 0;
+  -webkit-flex: 0 0 auto;
+  flex: 0 0 auto;
+  height: 1px;
+  pointer-events: none;
+}
+
+.home-screen-shell.home-layout-grid .home-grid-section[data-row-kind="livetv"] .home-grid-track {
+  grid-template-columns: repeat(auto-fill, minmax(302px, 1fr));
+  gap: 24px 16px;
+}
+
+html.no-css-grid .home-screen-shell.home-layout-grid .home-content-card.home-live-card {
+  margin: 0 16px 24px 0;
+}
+
+.home-live-frame {
+  position: relative;
+  box-sizing: border-box;
+  height: 232px;
+  margin: 4px;
+  width: 294px;
+  border-radius: 23px;
+  overflow: hidden;
+  background: #242424;
+  background: var(--card-bg, #242424);
+}
+
+.home-live-card.focused .home-live-frame {
+  box-shadow:
+    0 0 0 3px #0d0d0d,
+    0 0 0 6px var(--secondary-color, #fff);
+}
+
+.home-live-top {
+  position: relative;
+  height: 136px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.home-live-logo {
+  position: absolute;
+  top: 34px;
+  left: 42px;
+  width: 210px;
+  height: 86px;
+  object-fit: contain;
+}
+
+.home-live-name {
+  display: none;
+  position: absolute;
+  top: 34px;
+  left: 20px;
+  right: 20px;
+  max-height: 68px;
+  overflow: hidden;
+  color: #fff;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 34px;
+  text-align: center;
+}
+
+.home-live-top.is-broken .home-live-name {
+  display: block;
+}
+
+.home-live-top.is-broken .home-live-logo {
+  display: none;
+}
+
+.home-live-number {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.home-live-title,
+.home-live-line {
+  margin: 0 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-live-title {
+  padding-top: 12px;
+  color: #fff;
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 32px;
+}
+
+.home-live-line {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.home-live-progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.home-live-progress.is-empty {
+  display: none;
+}
+
+.home-live-bar {
+  height: 6px;
+  background: var(--secondary-color, #fff);
+}
+
+.home-live-card .home-live-match {
+  width: 294px;
+  margin: 4px;
+}
+
+.home-live-card.focused .home-live-match .sports-match-art {
+  box-shadow:
+    0 0 0 3px #0d0d0d,
+    0 0 0 6px var(--secondary-color, #fff);
+}
+
+/* Reorder Home Catalogs: "Add a row" and its dialog. */
+.catalog-order-add {
+  margin-top: 24px;
+}
+
+.home-live-dialog .nuvio-dialog-panel {
+  width: 960px;
+  max-width: 960px;
+}
+
+.home-live-options {
+  margin-top: 4px;
+}
+
+.nuvio-dialog-button.home-live-option {
+  display: block;
+  min-height: 0;
+  margin: 0 0 12px;
+  padding: 14px 32px;
+  border-radius: 24px;
+  font-family: inherit;
+  text-align: left;
+}
+
+.nuvio-dialog-button.home-live-option.focused {
+  -webkit-transform: none;
+  transform: none;
+}
+
+.home-live-option-label {
+  font-size: 28px;
+  line-height: 34px;
+}
+
+.home-live-option-detail {
+  font-size: 21px;
+  line-height: 28px;
+  opacity: 0.7;
+}
+
+.home-live-option-label,
+.home-live-option-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-live-count {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 22px;
+  text-align: right;
+}
+
+.home-live-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 80px;
+  padding: 0 28px;
+  border: 3px solid transparent;
+  border-radius: 24px;
+  outline: none;
+  background: #2d2d2d;
+  color: #fff;
+  font: inherit;
+  font-size: 28px;
+}
+
+.home-live-input:focus {
+  border-color: #fff;
+}

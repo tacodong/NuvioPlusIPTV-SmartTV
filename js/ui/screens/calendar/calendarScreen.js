@@ -57,6 +57,7 @@ import {
   formatWeekdayLabels
 } from "./calendarPresentation.js";
 
+import { createModernCalendar } from "../../../livetv/calendar/modernCalendar.js"; // Live TV (fork)
 import { createCalendarScreenMethods01 } from "./calendarScreenMethods-01-lifecycle.js";
 import { createCalendarScreenMethods02 } from "./calendarScreenMethods-02-data.js";
 import { createCalendarScreenMethods03 } from "./calendarScreenMethods-03-render.js";
@@ -70,7 +71,7 @@ function monthKeyOf(date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export const CalendarScreen = {
+const originalScreen = {
   ...createCalendarScreenMethods01(),
   ...createCalendarScreenMethods02(),
   ...createCalendarScreenMethods03(),
@@ -78,6 +79,9 @@ export const CalendarScreen = {
   t,
   monthKeyOf
 };
+
+// Live TV (fork): the Modern look, channels and followed games go over it.
+export const CalendarScreen = { ...originalScreen, ...createModernCalendar(originalScreen) };
 
 export {
   Router,

@@ -1,69 +1,8 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 import { getTvRuntimePerformanceProfile } from "../../../platform/tvRuntimePerformance.js";
 
+import { HOME_GRID_DEFAULT_ROW_COUNT, HOME_GRID_SAFE_MAX_COLUMNS } from "./homeConstants.js";
 
-
-
-
-
-
-
-
-
-
-
-
-
-import {
-  HOME_GRID_DEFAULT_ROW_COUNT,
-  HOME_GRID_SAFE_MAX_COLUMNS,
-  
-} from "./homeConstants.js";
-
-
-
-
-
-
-
-
-
-import {
-  escapeAttribute,
-  parseCssPx,
-  
-} from "./homeUtils.js";
+import { escapeAttribute, parseCssPx } from "./homeUtils.js";
 
 import { groupNodesByOffsetTop } from "./homeScreenHelpers-13-continue-watching-stream-params.js";
 
@@ -128,13 +67,16 @@ export function normalizeHomeGridCatalogSections(
     if (!contentCards.length) {
       return;
     }
+    // Live TV (fork): these cards are wider, so the section has its own columns.
+    if (section.dataset?.rowKind === "livetv") {
+      track.homeLiveColumns = getHomeGridColumnCount(track, cards) || track.homeLiveColumns;
+      return;
+    }
     const columnCount = getHomeGridColumnCount(track, cards);
     if (columnCount && !sharedColumnCount) {
       sharedColumnCount = columnCount;
     }
-    const isCollectionSection =
-      section.dataset?.rowKind === "collection" ||
-      section.getAttribute?.("data-row-kind") === "collection";
+    const isCollectionSection = section.dataset?.rowKind === "collection" || section.getAttribute?.("data-row-kind") === "collection";
     // Catalog sections keep the rest behind See All; collection folders have
     // no See All card, so they must not be trimmed to the grid viewport.
     plans.push({ cards, contentCards, columnCount, trim: !isCollectionSection });

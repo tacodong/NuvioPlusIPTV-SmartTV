@@ -537,6 +537,7 @@ export function createHomeScreenMethods23() {
         this.isRestoringFocusFromBack = false;
         this.clearStoredReturnFocusState();
       }
+      this.settleHomeLiveFocus?.(); // Live TV (fork)
       if (!this.container?.querySelector(".home-poster-card.focused")) {
         this.clearFocusedPosterFlowState();
       }

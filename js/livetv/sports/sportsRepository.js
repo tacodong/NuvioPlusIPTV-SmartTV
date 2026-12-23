@@ -457,6 +457,30 @@ export const SportsRepository = {
     await Promise.all(existing);
   },
 
+  // ---- Home's sports rows ---------------------------------------------------
+  // The public schedule for some leagues only. Unlike load() and events() it
+  // never looks at the playlist or its guide, so Home needs neither for it.
+
+  loadForHome(leagueIds, offsets, { force = false } = {}) {
+    restoredDisk();
+    const now = Date.now();
+    const keys = new Set();
+    offsets.forEach((offset) => offsetsFor(offset, now).forEach((key) => keys.add(key)));
+    return this.loadKeys(Array.from(keys), {
+      force,
+      now,
+      allowed: (key, league) =>
+        leagueIds.has(league.id) && (force || !state.days.get(key)?.leagues.has(league.id))
+    });
+  },
+
+  homeEvents(leagueIds, now = Date.now()) {
+    restoredDisk();
+    return publicEvents()
+      .filter((ev) => leagueIds.has(ev.leagueId) && !stalePre(ev, now))
+      .map((ev) => fixStale(ev, now));
+  },
+
   load({ force = false } = {}) {
     state.errors = 0;
     return this.loadDays([0, -1, 1], { force });

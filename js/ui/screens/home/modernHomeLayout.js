@@ -3,6 +3,7 @@ import { unchangedHomeRowMarkup } from "./homeDomUpdate.js";
 import { I18n } from "../../../i18n/index.js";
 import { isMediaServerResumeRow } from "./homeUtils.js";
 import { buildHeroLogoErrorHandler } from "./homeImageHelpers.js";
+import { homeLiveSpacerMarkup } from "../../../livetv/home/homeLiveRowsCards.js"; // Live TV (fork)
 
 export const MODERN_HOME_CONSTANTS = {
   heroFocusDelayMs: 450,
@@ -94,6 +95,7 @@ export function renderModernHomeLayout({
 
   rows.forEach((rowData, rowIndex) => {
     const isCollectionRow = rowData?.rowKind === "collection";
+    const isLiveRow = rowData?.rowKind === "livetv"; // Live TV (fork)
     const items = Array.isArray(rowData?.result?.data?.items) ? rowData.result.data.items : [];
     const isLoading = rowData?.result?.status === "loading";
     const rowItems = items.length ? items : rowData.loadingItems || [];
@@ -103,7 +105,7 @@ export function renderModernHomeLayout({
 
     const rowKey = String(rowData?.homeCatalogKey || buildModernRowKey(rowData));
     const seeAllId = `${rowData.addonId || "addon"}_${rowData.catalogId || "catalog"}_${rowData.type || "movie"}`;
-    if (!isLoading && !isCollectionRow) {
+    if (!isLoading && !isCollectionRow && !isLiveRow) {
       const catalogResultData = rowData?.result?.data || {};
       catalogSeeAllMap.set(seeAllId, {
         addonBaseUrl: rowData.addonBaseUrl || "",
@@ -126,15 +128,16 @@ export function renderModernHomeLayout({
       focusedRowKey === rowKey && Number.isFinite(focusedItemIndex)
         ? Math.max(0, Number(focusedItemIndex)) + 1
         : 0;
-    const visibleItems = isCollectionRow
-      ? rowItems
-      : rowItems.slice(0, Math.max(maxItems, focusedItemLimit));
+    const visibleItems =
+      isCollectionRow || isLiveRow
+        ? rowItems
+        : rowItems.slice(0, Math.max(maxItems, focusedItemLimit));
     const rowTitle = isCollectionRow
       ? String(rowData.collectionTitle || rowData.collection?.title || "Collection")
       : formatCatalogRowTitle(
           rowData.catalogName,
           rowData.type,
-          showCatalogTypeSuffix && !isMediaServerResumeRow(rowData)
+          showCatalogTypeSuffix && !isMediaServerResumeRow(rowData) && !isLiveRow
         );
     const deferRowImages =
       typeof shouldDeferRowImages === "function"
@@ -159,7 +162,8 @@ export function renderModernHomeLayout({
       expandFocusedPoster && focusedRowKey === rowKey ? focusedItemIndex : -1,
       posterSettingsKey
     ].join("\u0000");
-    const cached = rowMarkupCache && !isCollectionRow ? rowMarkupCache.get(rowItems) : null;
+    const cached =
+      rowMarkupCache && !isCollectionRow && !isLiveRow ? rowMarkupCache.get(rowItems) : null;
     if (cached && cached.key === cacheKey && cached.watchedTitleIds === watchedTitleIds) {
       sectionsMarkup.push(cached.markup);
       domSectionsMarkup.push(
@@ -195,7 +199,7 @@ export function renderModernHomeLayout({
           <h2 class="home-row-title">${escapeHtml(rowTitle)}</h2>
         </div>
         <div class="home-track" data-track-row-key="${escapeHtml(rowKey)}">
-          ${cardsMarkup}
+          ${isLiveRow ? homeLiveSpacerMarkup(rowData) : ""}${cardsMarkup}
         </div>
       </section>
     `;
@@ -206,7 +210,7 @@ export function renderModernHomeLayout({
         : sectionMarkup
     );
     rowMarkups.set(escapedRowKey, sectionMarkup);
-    if (rowMarkupCache && !isCollectionRow) {
+    if (rowMarkupCache && !isCollectionRow && !isLiveRow) {
       rowMarkupCache.set(rowItems, { key: cacheKey, watchedTitleIds, markup: sectionMarkup });
     }
   });

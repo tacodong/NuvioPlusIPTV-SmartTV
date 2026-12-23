@@ -30,6 +30,7 @@ export function ensureHeroMdbListRatings() {
   if (
     !hero?.id ||
     hero.heroSource === "collection" ||
+    hero.heroSource === "liveTv" || // Live TV (fork)
     !settings.enabled ||
     !settings.showOnHero ||
     !settings.apiKey ||
