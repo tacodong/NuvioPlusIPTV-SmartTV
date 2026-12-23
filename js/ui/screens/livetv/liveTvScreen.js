@@ -1591,10 +1591,21 @@ export const LiveTvScreen = {
     if (!target.hasAttribute("tabindex") && target.tagName !== "BUTTON") target.tabIndex = 0;
     focusWithoutScroll(target);
     if (this.zone === "gear" && !this.popup && this.gearRow >= 0) this.keepGearRowInView(target);
+    if (this.zone === "list" && !this.popup) this.keepPlaylistRowInView(target);
     if (!this.popup) this.lastMainZone = this.zone;
     if (!this.layoutPrefs?.modernSidebar) {
       setLegacySidebarExpanded(this.container, false);
     }
+  },
+
+  keepPlaylistRowInView(target) {
+    const list = this.container.querySelector(".livetv-playlists");
+    const row = target.closest(".livetv-playlist-row");
+    if (!list || !row) return;
+    const view = list.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    if (box.top < view.top + 4) list.scrollTop -= view.top + 4 - box.top;
+    else if (box.bottom > view.bottom - 4) list.scrollTop += box.bottom - view.bottom + 4;
   },
 
   focusSidebar() {
