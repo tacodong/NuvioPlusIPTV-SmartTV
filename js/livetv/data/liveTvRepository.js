@@ -1,5 +1,5 @@
 // Loads and keeps the channels of the active Live TV playlist.
-// Only one playlist is held in memory at a time to stay light on TVs.
+// Sports-only sources have a separate, compact cache.
 
 import { parseM3u, looksLikeM3u, readM3uGuideUrl } from "./m3uParser.js";
 import {
@@ -10,7 +10,11 @@ import {
   xtreamLogin,
   xtreamShortEpg
 } from "./xtreamClient.js";
-import { LiveTvChannelCache } from "./liveTvChannelCache.js";
+import { buildCatchupUrl, catchupAlternatives, isCatchupAvailable } from "./catchupUrlBuilder.js";
+import { LiveTvGuide } from "./liveTvGuide.js";
+import { isSportsOnly, LiveTvSources } from "./liveTvSources.js";
+import { LiveTvChannelPrefs } from "./liveTvChannelPrefs.js";
+import { playlistSignature, LiveTvChannelCache } from "./liveTvChannelCache.js";
 
 export const ALL_CHANNELS_GROUP = "__all__";
 const UNGROUPED_LABEL = "Other";
@@ -25,6 +29,30 @@ let loading = null; // { sourceId, promise }
 const epgCache = new Map();
 let refreshing = null; // sourceId being refreshed in the background
 const refreshListeners = new Set();
+
+const sports = new Map();
+let sportsLoad = null;
+let sportsSnapshot = null;
+let sportsVersion = 0;
+let sportsEpoch = 0;
+
+function tagChannels(source, data, prefixId = false) {
+  data.channels.forEach((channel) => {
+    channel.sourceId = source.id;
+    if (isSportsOnly(source)) channel.sportsOnly = true;
+    else if (channel.sportsOnly) delete channel.sportsOnly;
+    if (prefixId) {
+      channel.originalId = channel.id;
+      channel.id = `${source.id}/${channel.id}`;
+    }
+  });
+  return data.channels;
+}
+
+function replacementFor(sourceId, promise) {
+  if (loading?.sourceId === sourceId && loading.promise !== promise) return loading.promise;
+  return loaded?.sourceId === sourceId ? loaded : null;
+}
 
 function fromRecord(record) {
   return {
@@ -45,13 +73,23 @@ function saveLater(source, result) {
 
 // Downloads the playlist again behind a saved list and swaps it in.
 function refreshInBackground(source) {
-  if (refreshing === source.id) return;
-  refreshing = source.id;
+  const signature = playlistSignature(source);
+  if (refreshing?.signature === signature && refreshing.sourceId === source.id) return;
+  const refresh = { signature, sourceId: source.id };
+  refreshing = refresh;
   loadSource(source).then(
     (result) => {
-      if (refreshing === source.id) refreshing = null;
-      if (loaded?.sourceId !== source.id) return;
-      loaded = { sourceId: source.id, loadedAt: Date.now(), savedAt: Date.now(), ...result };
+      if (refreshing !== refresh) return;
+      refreshing = null;
+      if (loaded?.sourceId !== source.id || loaded.signature !== signature) return;
+      tagChannels(source, result);
+      loaded = {
+        sourceId: source.id,
+        signature,
+        loadedAt: Date.now(),
+        savedAt: Date.now(),
+        ...result
+      };
       epgCache.clear();
       saveLater(source, result);
       refreshListeners.forEach((listener) => {
@@ -64,7 +102,7 @@ function refreshInBackground(source) {
     },
     () => {
       // Keep showing the saved list; the next opening tries again.
-      if (refreshing === source.id) refreshing = null;
+      if (refreshing === refresh) refreshing = null;
     }
   );
 }
@@ -118,13 +156,15 @@ export const LiveTvRepository = {
 
   async load(source, { force = false } = {}) {
     if (!source) return null;
-    if (!force && loaded?.sourceId === source.id) {
+    const signature = playlistSignature(source);
+    if (!force && loaded?.sourceId === source.id && loaded.signature === signature) {
       if (Date.now() - (loaded.savedAt || loaded.loadedAt) > PLAYLIST_REFRESH_MS) {
         refreshInBackground(source);
       }
       return loaded;
     }
-    if (!force && loading?.sourceId === source.id) return loading.promise;
+    if (!force && loading?.sourceId === source.id && loading.signature === signature)
+      return loading.promise;
     // Let the previous playlist go before loading the next one.
     loaded = null;
     epgCache.clear();
@@ -136,11 +176,14 @@ export const LiveTvRepository = {
       })
       .then(
         ({ record, result }) => {
-          if (loading?.promise === promise) loading = null;
+          if (loading?.promise !== promise) return replacementFor(source.id, promise);
+          loading = null;
+          tagChannels(source, record || result);
           if (record) {
             // The saved list: shown now, refreshed behind it once it's a day old.
             loaded = {
               sourceId: source.id,
+              signature,
               loadedAt: Date.now(),
               savedAt: Number(record.savedAt) || 0,
               fromCache: true,
@@ -148,18 +191,138 @@ export const LiveTvRepository = {
             };
             if (Date.now() - loaded.savedAt > PLAYLIST_REFRESH_MS) refreshInBackground(source);
           } else {
-            loaded = { sourceId: source.id, loadedAt: Date.now(), savedAt: Date.now(), ...result };
+            loaded = {
+              sourceId: source.id,
+              signature,
+              loadedAt: Date.now(),
+              savedAt: Date.now(),
+              ...result
+            };
             saveLater(source, result);
           }
           return loaded;
         },
         (error) => {
-          if (loading?.promise === promise) loading = null;
+          if (loading?.promise !== promise) return replacementFor(source.id, promise);
+          loading = null;
           throw error;
         }
       );
-    loading = { sourceId: source.id, promise };
+    loading = { sourceId: source.id, signature, promise };
     return promise;
+  },
+
+  async loadForSports({ force = false } = {}) {
+    const sources = LiveTvSources.forSports();
+    const key = JSON.stringify(
+      sources.map((source) => [source.id, playlistSignature(source), isSportsOnly(source)])
+    );
+    if (sportsLoad?.key === key && (!force || sportsLoad.force)) return sportsLoad.promise;
+    const epoch = ++sportsEpoch;
+    const job = { key, force, promise: null };
+    job.promise = (async () => {
+      const ids = new Set(sources.map((source) => source.id));
+      sports.forEach((_, id) => {
+        if (!ids.has(id)) sports.delete(id);
+      });
+      const active = sources[0];
+      if (active) {
+        try {
+          const data = await this.load(active, { force });
+          if (epoch !== sportsEpoch) return;
+          if (data) LiveTvGuide.attach(active, data);
+          sports.delete(active.id);
+        } catch (_) {
+          /* Other sources can still supply Sports channels. */
+        }
+      }
+      // One source at a time: never hold several decoded playlist responses at once.
+      for (const source of sources.slice(1)) {
+        if (epoch !== sportsEpoch) return;
+        const signature = playlistSignature(source);
+        const cached = sports.get(source.id);
+        if (
+          !force &&
+          cached?.signature === signature &&
+          Date.now() - cached.savedAt < PLAYLIST_REFRESH_MS
+        )
+          continue;
+        if (cached && cached.signature !== signature) sports.delete(source.id);
+        try {
+          const saved = force ? null : await LiveTvChannelCache.read(source).catch(() => null);
+          const fresh = saved && Date.now() - saved.savedAt < PLAYLIST_REFRESH_MS;
+          const data = fresh ? fromRecord(saved) : await loadSource(source);
+          if (epoch !== sportsEpoch) return;
+          // IndexedDB must clone the provider IDs before the Sports namespace is added.
+          if (!fresh) await LiveTvChannelCache.write(source, data).catch(() => {});
+          if (epoch !== sportsEpoch) return;
+          const channels = tagChannels(source, data, true);
+          sports.set(source.id, {
+            signature,
+            savedAt: fresh ? saved.savedAt : Date.now(),
+            channels,
+            formats: data.account?.formats || [],
+            timezone: data.account?.timezone || ""
+          });
+          LiveTvGuide.attachSports(source, { epgUrl: data.epgUrl, channels });
+        } catch (_) {
+          if (!cached || cached.signature !== signature) sports.delete(source.id);
+        }
+      }
+      if (epoch === sportsEpoch)
+        LiveTvGuide.retainSports(sources.slice(1).map((source) => source.id));
+    })().finally(() => {
+      if (sportsLoad === job) sportsLoad = null;
+    });
+    sportsLoad = job;
+    return job.promise;
+  },
+
+  sportsChannels({ includeHidden = false } = {}) {
+    const sources = LiveTvSources.forSports();
+    const active = sources[0];
+    const activeData =
+      loaded && loaded.sourceId === active?.id && loaded.signature === playlistSignature(active)
+        ? loaded
+        : null;
+    const extra = sources.slice(1).map((source) => {
+      const entry = sports.get(source.id);
+      return entry?.signature === playlistSignature(source) ? entry : null;
+    });
+    const hiddenRevision = LiveTvChannelPrefs.revision();
+    if (
+      !sportsSnapshot ||
+      sportsSnapshot.active !== activeData ||
+      sportsSnapshot.sportsOnly !== isSportsOnly(active) ||
+      sportsSnapshot.hiddenRevision !== hiddenRevision ||
+      sportsSnapshot.extra.length !== extra.length ||
+      extra.some((entry, i) => entry !== sportsSnapshot.extra[i])
+    ) {
+      const collections = extra.filter(Boolean).map((entry) => entry.channels);
+      const base = activeData?.channels || [];
+      const allChannels = collections.length ? base.concat(...collections) : base;
+      const hasHidden = allChannels.some((channel) => this.isHidden(channel));
+      const version = ++sportsVersion;
+      sportsSnapshot = {
+        active: activeData,
+        sportsOnly: isSportsOnly(active),
+        extra,
+        hiddenRevision,
+        all: { channels: allChannels, version },
+        visible: {
+          channels: hasHidden
+            ? allChannels.filter((channel) => !this.isHidden(channel))
+            : allChannels,
+          version
+        }
+      };
+    }
+    return includeHidden ? sportsSnapshot.all : sportsSnapshot.visible;
+  },
+
+  isHidden(channel) {
+    if (!channel) return false;
+    return LiveTvChannelPrefs.isHidden(channel.sourceId || loaded?.sourceId, channel);
   },
 
   // Checks a playlist before it is saved.
@@ -186,6 +349,8 @@ export const LiveTvRepository = {
 
   // A playlist was removed: drop its saved channels too.
   removeSaved(sourceId) {
+    sports.delete(sourceId);
+    LiveTvGuide.removeSports(sourceId);
     void LiveTvChannelCache.remove(sourceId).catch(() => {});
   },
 
@@ -207,7 +372,10 @@ export const LiveTvRepository = {
     const headers = source.userAgent ? { "User-Agent": String(source.userAgent) } : null;
     const candidates = [];
     if (source.type === "xtream") {
-      const formats = loaded?.account?.formats || [];
+      const formats =
+        (loaded?.sourceId === source.id
+          ? loaded.account?.formats
+          : sports.get(source.id)?.formats) || [];
       const order = formats.includes("m3u8") && !formats.includes("ts") ? ["m3u8"] : ["ts", "m3u8"];
       order.forEach((extension) => {
         candidates.push({ extension, url: xtreamLiveUrl(source, channel.streamId, extension) });
@@ -236,6 +404,43 @@ export const LiveTvRepository = {
       returnRoute,
       returnRouteParams,
       streamCandidates
+    };
+  },
+
+  archivePlaybackParams(source, channel, programme, { now = Date.now() } = {}) {
+    if (!isCatchupAvailable(channel, programme, now)) return null;
+    const live = this.playbackParams(source, channel);
+    if (!live) return null;
+    const serverTimezone =
+      loaded?.sourceId === source.id ? loaded.account?.timezone : sports.get(source.id)?.timezone;
+    const primary = buildCatchupUrl(
+      live.streamUrl,
+      channel.catchup,
+      programme.start,
+      programme.end,
+      { now, preferHls: true, serverTimezone }
+    );
+    if (!/^https?:\/\//i.test(primary || "")) return null;
+    const variants = catchupAlternatives(primary, {
+      serverTimezone,
+      airedMinutes: Math.floor((now - programme.start) / 60000)
+    });
+    const streamCandidates = [primary, ...variants].map((url, index) => ({
+      ...live.streamCandidates[0],
+      url,
+      id: `${live.itemId}:archive:${programme.start}:${index}`,
+      name: programme.title,
+      title: programme.title,
+      addonName: "Catch-up"
+    }));
+    return {
+      ...live,
+      streamUrl: primary,
+      streamCandidates,
+      itemId: `${live.itemId}:archive:${programme.start}`,
+      videoId: streamCandidates[0].id,
+      playerTitle: programme.title,
+      playerSubtitle: channel.name
     };
   },
 
