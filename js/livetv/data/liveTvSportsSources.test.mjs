@@ -145,3 +145,40 @@ test("unused new source options keep the old playlist cache signature", () => {
     assert.notEqual(playlistSignature({ ...primary, ...change }), signature);
   }
 });
+
+test("a Sports download is cached with original ids and works on the next load", async (t) => {
+  setup(t);
+  LiveTvRepository.removeSaved(sport.id);
+  let saved;
+  let calls = 0;
+  t.mock.method(LiveTvChannelCache, "read", async (source) =>
+    source.id === sport.id ? structuredClone(saved) : record(source)
+  );
+  t.mock.method(LiveTvChannelCache, "write", async (source, data) => {
+    if (source.id === sport.id) saved = { ...structuredClone(data), savedAt: Date.now() };
+    return true;
+  });
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calls += 1;
+    const action = new URL(url).searchParams.get("action");
+    if (action === "get_live_streams")
+      return Response.json([{ stream_id: 7, name: "Sports archive" }]);
+    if (action === "get_live_categories") return Response.json([]);
+    return Response.json({ user_info: { auth: 1, allowed_output_formats: ["m3u8"] } });
+  });
+  LiveTvSources.replaceAll([primary, sport]);
+  await LiveTvRepository.loadForSports();
+  assert.equal(saved.channels[0].id, "xt:7");
+  assert.equal(LiveTvRepository.sportsChannels().channels[1].id, "sport/xt:7");
+  const downloaded = calls;
+  LiveTvSources.replaceAll([primary]);
+  await LiveTvRepository.loadForSports();
+  LiveTvSources.replaceAll([primary, sport]);
+  await LiveTvRepository.loadForSports();
+  assert.equal(LiveTvRepository.sportsChannels().channels[1].id, "sport/xt:7");
+  assert.equal(calls, downloaded);
+  LiveTvSources.replaceAll([sport]);
+  await LiveTvRepository.loadForSports();
+  assert.equal(LiveTvRepository.getLoaded(sport.id).channels[0].id, "xt:7");
+  assert.equal(calls, downloaded);
+});

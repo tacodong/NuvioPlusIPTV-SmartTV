@@ -252,6 +252,9 @@ export const LiveTvRepository = {
           const fresh = saved && Date.now() - saved.savedAt < PLAYLIST_REFRESH_MS;
           const data = fresh ? fromRecord(saved) : await loadSource(source);
           if (epoch !== sportsEpoch) return;
+          // IndexedDB must clone the provider IDs before the Sports namespace is added.
+          if (!fresh) await LiveTvChannelCache.write(source, data).catch(() => {});
+          if (epoch !== sportsEpoch) return;
           const channels = tagChannels(source, data, true);
           sports.set(source.id, {
             signature,
