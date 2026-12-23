@@ -36,6 +36,8 @@ import {
 import { renderLoadingIndicator } from "../../components/loadingIndicator.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { LiveTvSources, sourceLabel } from "../../../livetv/data/liveTvSources.js";
+// Live TV (fork)
+import { flagCodeFor, flagMarkup } from "../../components/countryFlags.js";
 import { LiveTvChannelPrefs } from "../../../livetv/data/liveTvChannelPrefs.js";
 import { playlistSignature } from "../../../livetv/data/liveTvChannelCache.js";
 import { LiveTvRepository } from "../../../livetv/data/liveTvRepository.js";
@@ -270,6 +272,11 @@ function logoHtml(channel, className) {
 
 // A "LIVE:" prefix becomes the red tag, as in the Android guide.
 // The title without its LIVE / NEW marks ("LIVE: …", "Squawk Box ᴸᶦᵛᵉ").
+
+function liveTvFlagHtml(title) {
+  const art = flagMarkup(flagCodeFor(title));
+  return art ? `<span class="livetv-country-flag" aria-hidden="true">${art}</span>` : "";
+}
 
 function tagsHtml(marks) {
   return `${marks.live ? '<span class="mui-tag is-live">LIVE</span>' : ""}${marks.isNew ? '<span class="mui-tag livetv-tag-new">NEW</span>' : ""}`;
@@ -793,7 +800,7 @@ export const LiveTvScreen = {
     for (let i = start; i < Math.min(groups, start + visible); i += 1) {
       const row = this.panelRow(i + 1);
       const selected = i === this.groupIndex ? " is-active" : "";
-      tiles += `<div class="livetv-group-tile focusable${selected}" data-zone="groups" data-row="${i + 1}"><span class="livetv-group-name">${escapeHtml(row.label)}</span><span class="livetv-group-count">${row.count}</span></div>`;
+      tiles += `<div class="livetv-group-tile focusable${selected}" data-zone="groups" data-row="${i + 1}">${this.showFlags ? liveTvFlagHtml(row.label) : ""}<span class="livetv-group-name">${escapeHtml(row.label)}</span><span class="livetv-group-count">${row.count}</span></div>`;
     }
     return `<div class="livetv-group-search focusable" data-zone="groups" data-row="0">${SEARCH_ICON}<span>Search</span></div><div class="livetv-group-list">${tiles}</div>`;
   },
@@ -935,7 +942,7 @@ export const LiveTvScreen = {
       );
       const marks = current && titleMarks(current.title);
       const playing = this.isPreviewing(channel) || channel.id === memory.playedId;
-      return `<div class="livetv-row livetv-channel-item focusable${playing ? " is-playing" : ""}" data-channel="${escapeAttribute(channel.id)}" data-zone="grid" data-row="${index}">${number}${logo}<div class="livetv-channel-copy">${name || (!marks ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>` : "")}${marks ? `<div class="livetv-current-show"><span>${escapeHtml(marks.title)}</span>${tagsHtml(marks)}</div>` : ""}</div>${star}</div>`;
+      return `<div class="livetv-row livetv-channel-item focusable${playing ? " is-playing" : ""}" data-channel="${escapeAttribute(channel.id)}" data-zone="grid" data-row="${index}">${number}${logo}${this.showFlags ? liveTvFlagHtml(channelName) : ""}<div class="livetv-channel-copy">${name || (!marks ? `<span class="livetv-row-name">${escapeHtml(channel.name)}</span>` : "")}${marks ? `<div class="livetv-current-show"><span>${escapeHtml(marks.title)}</span>${tagsHtml(marks)}</div>` : ""}</div>${star}</div>`;
     }
     const [mainLabel, feed] = display.detailedRows
       ? guideFeedLabel(channelName)
@@ -949,7 +956,7 @@ export const LiveTvScreen = {
     const quality = /(?:4K|UHD|FHD|HD|SD)\b/i.exec(channel.name);
     const slots = `<span class="livetv-channel-slots"><span>${star}</span><span>${channel.catchup ? ARCHIVE_ICON : ""}</span><span>${quality ? escapeHtml(quality[0].toUpperCase()) : ""}</span></span>`;
     return `<div class="${this.rowClass(channel, index)}" data-channel="${escapeAttribute(channel.id)}">
-        <div class="livetv-row-channel" data-zone="channel" data-row="${index}" style="width:${this.columnWidth}px">${display.showNames ? "" : number}${logo}${groupName}${slots}</div>
+        <div class="livetv-row-channel" data-zone="channel" data-row="${index}" style="width:${this.columnWidth}px">${display.showNames ? "" : number}${logo}${this.showFlags ? liveTvFlagHtml(channelName) : ""}${groupName}${slots}</div>
         <div class="livetv-row-programmes">${this.renderCells(channel, index, focused)}</div>
       </div>`;
   },
@@ -1096,6 +1103,7 @@ export const LiveTvScreen = {
     this.measureArea();
     this.keepRowInView();
     this.now = Date.now();
+    this.showFlags = LiveTvGuideDisplay.get().showFlags;
     this.updateRows(rows);
     const hero = this.container.querySelector("#liveTvHeroInfo");
     this.patchRegion(
@@ -1418,10 +1426,10 @@ export const LiveTvScreen = {
 
   // With the preview window on, OK plays a channel there and OK on the same
   // channel again goes full screen (Android); otherwise straight to full screen.
-  play(channel = this.currentChannel()) {
+  play(channel = this.currentChannel(), { full = false } = {}) {
     const params = LiveTvRepository.playbackParams(this.source, channel);
     if (!params) return;
-    if (this.previewOn() && !this.isPreviewing(channel)) {
+    if (!full && this.previewOn() && !this.isPreviewing(channel)) {
       const rect = this.previewRect();
       if (rect && video.play(channel, { rect, params })) {
         memory.preview = { sourceId: this.source.id, id: channel.id, name: channel.name };
@@ -1468,33 +1476,36 @@ export const LiveTvScreen = {
     const channel = this.currentChannel();
     const programme = this.focusedProgramme();
     if (!channel) return;
-    const choices = [];
-    if (programme)
-      choices.push({ label: "Program info", run: () => this.openProgramInfo(channel, programme) });
-    if (programme) choices.push({ label: "Fix match", run: () => this.openFixMatch(programme) });
+    const id = this.source.id;
+    const favorite = LiveTvChannelPrefs.isFavorite(id, channel);
+    const choices = [
+      {
+        label: favorite ? "Remove from Favorites" : "Add to Favorites",
+        run: () => {
+          LiveTvChannelPrefs.setFavorite(id, channel, !favorite);
+          this.refreshAfterPreferences();
+        }
+      }
+    ];
     if (isCatchupAvailable(channel, programme))
       choices.push({
         label: programme.end > Date.now() ? "Watch from the beginning" : "Watch replay",
         run: () => this.playArchive(channel, programme)
       });
-    if (channel.catchup)
-      choices.push({ label: "Past shows", run: () => this.openPastShows(channel) });
     choices.push({
-      label: "Watch live",
+      label: "Watch full screen",
       run: () => {
         this.closePopup();
-        this.play(channel);
+        this.play(channel, { full: true });
       }
     });
-    const id = this.source.id;
-    const favorite = LiveTvChannelPrefs.isFavorite(id, channel);
-    choices.push({
-      label: favorite ? "Remove from Favorites" : "Add to Favorites",
-      run: () => {
-        LiveTvChannelPrefs.setFavorite(id, channel, !favorite);
-        this.refreshAfterPreferences();
-      }
-    });
+    if (channel.catchup)
+      choices.push({ label: "Past shows", run: () => this.openPastShows(channel) });
+    if (programme)
+      choices.push(
+        { label: "Program info", run: () => this.openProgramInfo(channel, programme) },
+        { label: "Fix match", run: () => this.openFixMatch(programme) }
+      );
     choices.push({
       label: "Rename channel",
       run: () =>
@@ -2503,6 +2514,7 @@ export const LiveTvScreen = {
             { id: "names", label: "Channel names", on: display.showNames },
             { id: "detailedRows", label: "Detailed rows", on: display.detailedRows }
           ],
+          [{ id: "flags", label: "Country flags", on: display.showFlags }],
           [
             {
               id: "guideFilters",
@@ -2659,6 +2671,7 @@ export const LiveTvScreen = {
       LiveTvGuideDisplay.update({ showNumbers: !display.showNumbers });
     else if (item.id === "logos") LiveTvGuideDisplay.update({ showLogos: !display.showLogos });
     else if (item.id === "names") LiveTvGuideDisplay.update({ showNames: !display.showNames });
+    else if (item.id === "flags") LiveTvGuideDisplay.update({ showFlags: !display.showFlags });
     else if (item.id === "detailedRows")
       LiveTvGuideDisplay.update({ detailedRows: !display.detailedRows });
     // The guide changes underneath as you go.

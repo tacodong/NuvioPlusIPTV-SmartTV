@@ -15,6 +15,7 @@ export const SIZES = ["compact", "standard", "large"];
 export const SIZE_LABELS = { compact: "Compact", standard: "Standard", large: "Large" };
 
 const DEFAULTS = {
+  showFlags: true,
   detailedRows: false,
   guideListingMode: 0,
   guideLanguage: "",
@@ -45,6 +46,7 @@ function clean(value) {
       if (typeof stored[key] === "boolean") settings[key] = stored[key];
     }
   );
+  if (typeof stored.showFlags === "boolean") settings.showFlags = stored.showFlags;
   if (typeof stored.detailedRows === "boolean") settings.detailedRows = stored.detailedRows;
   if (typeof stored.guideIncludeUnknown === "boolean")
     settings.guideIncludeUnknown = stored.guideIncludeUnknown;
