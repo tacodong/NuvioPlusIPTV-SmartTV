@@ -437,3 +437,23 @@ test("sliced scan finds late guide/name candidates and supports invalidation", a
     null
   );
 });
+
+test("overlapping game windows reuse guide data only within the same revision", () => {
+  const event = { ...nflGame(), broadcasts: [] };
+  const channels = [{ id: "a", name: "Station A" }];
+  let reads = 0;
+  const programmesFor = () => {
+    reads += 1;
+    return [{ title: event.title, start: event.startMs, end: event.startMs + HOUR }];
+  };
+  const results = (events, guideRevision) =>
+    matchChannels({ events, now: NOW, channels, programmesFor, guideRevision });
+  const later = { ...event, id: "later", startMs: event.startMs + 10 * 60000 };
+  assert.ok(results([event, later], 1).has(event.id));
+  assert.equal(reads, 1);
+  const changed = { ...event, startMs: event.startMs + 60000 };
+  assert.ok(results([changed], 1).has(event.id));
+  assert.equal(reads, 1);
+  assert.ok(results([changed], 2).has(event.id));
+  assert.equal(reads, 2);
+});

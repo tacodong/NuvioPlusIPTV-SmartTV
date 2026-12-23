@@ -717,6 +717,7 @@ export const SportsRepository = {
               ? await matchChannelsSliced(
                   {
                     events: needed,
+                    guideRevision: scanKey,
                     channels,
                     programmesFor: (channel) => {
                       const list = LiveTvGuide.programmesFor(channel);

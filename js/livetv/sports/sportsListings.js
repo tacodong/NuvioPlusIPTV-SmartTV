@@ -260,12 +260,12 @@ function* guideEventsWork(channels, programmesFor, leagues, settings, from, to, 
   const shift = (Number(settings.guideShiftMinutes) || 0) * MINUTE;
   let scanned = 0;
   for (let i = 0; i < channels.length; i += 1) {
-    if (i % 64 === 0) yield;
+    if (i % 16 === 0) yield;
     const channel = channels[i];
     if (blocked.has(channel.id) || isBanner(channel.name)) continue;
     const seen = new Set();
     for (const p of programmesFor(channel) || []) {
-      if (++scanned % 64 === 0) yield;
+      if (++scanned % 16 === 0) yield;
       const start = p.start + shift,
         end = p.end + shift;
       if (start < from || start >= to || end <= start || seen.has(start)) continue;

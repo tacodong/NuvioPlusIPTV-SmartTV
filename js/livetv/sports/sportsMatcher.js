@@ -25,6 +25,7 @@ export const AHEAD_MS = 56 * HOUR;
 export const NATIONAL_GUIDE_SCORE = 62;
 export const REGIONAL_GUIDE_SCORE = 52;
 const MAX_MATCHES = 40;
+let guideIndexCache = null;
 
 // "x at y", "x vs y", "x v y" in a show title (text already through norm).
 const MATCHUP = /\s(?:at|vs|v|versus)\s/;
@@ -883,7 +884,7 @@ function* buildChannelNames(channels) {
   const names = [];
   const index = new Map();
   for (let i = 0; i < channels.length; i += 1) {
-    if (i % 64 === 0) yield;
+    if (i % 16 === 0) yield;
     const channel = channels[i];
     if (isBanner(channel.name)) continue;
     const nn = norm(
@@ -913,18 +914,23 @@ function finish(work) {
   return step.value;
 }
 
-function forNamed(cache, tokens, block) {
+// Merge ordered token postings; an all-stations token stays cooperative too.
+function* namedMatches(cache, tokens) {
   const hits = new Set();
-  tokens.forEach((tok) => (cache.index.get(tok) || []).forEach((i) => hits.add(i)));
-  Array.from(hits)
-    .sort((x, y) => x - y)
-    .forEach((i) => block(cache.names[i].channel, cache.names[i].nn));
+  let visited = 0;
+  for (const token of tokens) {
+    for (const i of cache.index.get(token) || []) {
+      if (++visited % 16 === 0) yield null;
+      hits.add(i);
+    }
+  }
+  for (const i of Array.from(hits).sort((a, b) => a - b)) yield cache.names[i];
 }
 
 // The channels named like a network ESPN lists. A network not on the list is
 // usually a regional sports network ("FanDuel Sports Network Detroit"): every
 // distinctive word of its name has to be in the channel's.
-function networkChannels(n, names) {
+function* networkChannels(n, names) {
   const mapped = NETWORKS[n];
   const words = mapped
     ? []
@@ -939,10 +945,14 @@ function networkChannels(n, names) {
   const not = NETWORK_NOT[n] || [];
   const anchors = new Set(pats.map((p) => p.trim().split(" ")[0]).filter(Boolean));
   const list = [];
-  forNamed(names, anchors, (channel, nn) => {
+  let checked = 0;
+  for (const entry of namedMatches(names, anchors)) {
+    if (!entry || ++checked % 16 === 0) yield;
+    if (!entry) continue;
+    const { channel, nn } = entry;
     const isMatch = mapped ? pats.some((p) => hasWord(nn, p)) : pats.every((p) => hasWord(nn, p));
     if (isMatch && !not.some((w) => hasWord(nn, w))) list.push(channel);
-  });
+  }
   return list;
 }
 
@@ -968,17 +978,19 @@ function* candidateWork(event, channels) {
       out.push(channel);
     }
   };
-  forNamed(names, t.anchorTokens(), (channel, nn) => {
-    if (t.inName(nn)) push(channel);
-  });
+  let checked = 0;
+  for (const entry of namedMatches(names, t.anchorTokens())) {
+    if (!entry || ++checked % 16 === 0) yield;
+    if (entry && t.inName(entry.nn)) push(entry.channel);
+  }
   const rank = preferenceRank({});
-  (event.broadcasts || []).forEach((b) => {
-    networkChannels(networkKey(b), names)
+  for (const b of event.broadcasts || []) {
+    (yield* networkChannels(networkKey(b), names))
       .slice()
       .sort((x, y) => rank(y) - rank(x))
       .slice(0, 6)
       .forEach(push);
-  });
+  }
   return out;
 }
 
@@ -1011,21 +1023,48 @@ export async function runSportsSlices(
   work,
   {
     isCurrent = () => true,
-    budgetMs = 5,
+    budgetMs = 0.18,
     clock = () => (typeof performance === "undefined" ? Date.now() : performance.now()),
-    yieldTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+    yieldTask = defaultSportsYield
   } = {}
 ) {
-  let start = clock();
-  while (isCurrent()) {
-    const step = work.next();
-    if (step.done) return step.value;
-    if (clock() - start >= budgetMs) {
-      await yieldTask();
-      start = clock();
+  // A timer has a 4 ms nesting clamp. Message tasks yield to input/paint
+  // without adding that delay to every sub-millisecond scan slice.
+  let nextTask = yieldTask;
+  let port = null;
+  if (
+    yieldTask === defaultSportsYield &&
+    typeof MessageChannel !== "undefined" &&
+    typeof window !== "undefined"
+  ) {
+    port = new MessageChannel();
+    nextTask = () =>
+      new Promise((resolve) => {
+        port.port1.onmessage = resolve;
+        port.port2.postMessage(0);
+      });
+  }
+  try {
+    let start = clock();
+    while (isCurrent()) {
+      const step = work.next();
+      if (step.done) return step.value;
+      if (clock() - start >= budgetMs) {
+        await nextTask();
+        start = clock();
+      }
+    }
+    return null;
+  } finally {
+    if (port) {
+      port.port1.close();
+      port.port2.close();
     }
   }
-  return null;
+}
+
+function defaultSportsYield() {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function* matchWork({
@@ -1033,6 +1072,7 @@ function* matchWork({
   channels,
   programmesFor = () => null,
   isGuideTitleExcluded = () => false,
+  guideRevision,
   settings = {},
   now = Date.now(),
   language
@@ -1042,7 +1082,7 @@ function* matchWork({
   const rank = preferenceRank(settings, language);
   const byId = new Map();
   for (let i = 0; i < channels.length; i += 1) {
-    if (i % 128 === 0) yield;
+    if (i % 32 === 0) yield;
     byId.set(channels[i].id, channels[i]);
   }
   const blocked = new Set(settings.blocked || []);
@@ -1162,36 +1202,50 @@ function* matchWork({
   // ---- 1. The guide: shows around each game's start that name it.
   const fromMs = Math.min(...wanted.map((ev) => ev.startMs)) - 100 * MINUTE;
   const toMs = Math.max(...wanted.map((ev) => ev.startMs)) + 70 * MINUTE;
-  const shows = [];
-  // Providers repeat identical listings across copies and regions. Reuse their
-  // normalized text, but bound the cache so huge guides don't hold extra strings.
-  const showTexts = new Map();
-  const showIndex = new Map();
-  let scanned = 0;
-  for (let i = 0; i < channels.length; i += 1) {
-    if (i % 64 === 0) yield;
-    const channel = channels[i];
-    const list = programmesFor(channel);
-    if (!Array.isArray(list) || !list.length || isBanner(channel.name)) continue;
-    for (let j = 0; j < list.length; j += 1) {
-      if (++scanned % 64 === 0) yield;
-      const p = list[j];
-      if (!p || p.end <= fromMs || p.start >= toMs) continue;
-      if (fillerOrLoop(channel, p) || isGuideTitleExcluded(p.title)) continue;
-      const textKey = [p.title, p.subtitle, p.description, p.category].join("\u0000");
-      const text = showTexts.has(textKey) ? showTexts.get(textKey) : showText(p);
-      if (showTexts.size < 4096 && textKey.length < 1024) showTexts.set(textKey, text);
-      if (!text) continue;
-      const at = shows.length;
-      shows.push({ channel, p, text });
-      const seen = new Set();
-      `${text.nt}${text.nd}`.split(" ").forEach((tok) => {
-        if (!tok || seen.has(tok)) return;
-        seen.add(tok);
-        if (!showIndex.has(tok)) showIndex.set(tok, []);
-        showIndex.get(tok).push(at);
-      });
+  const reusableGuide =
+    guideRevision != null &&
+    guideIndexCache?.channels === channels &&
+    guideIndexCache.revision === guideRevision &&
+    guideIndexCache.fromMs <= fromMs &&
+    guideIndexCache.toMs >= toMs;
+  let shows, showIndex;
+  if (reusableGuide) {
+    ({ shows, showIndex } = guideIndexCache);
+  } else {
+    if (guideRevision != null) guideIndexCache = null;
+    shows = [];
+    // Providers repeat identical listings across copies and regions. Reuse their
+    // normalized text, but bound the cache so huge guides don't hold extra strings.
+    const showTexts = new Map();
+    showIndex = new Map();
+    let scanned = 0;
+    for (let i = 0; i < channels.length; i += 1) {
+      if (i % 16 === 0) yield;
+      const channel = channels[i];
+      const list = programmesFor(channel);
+      if (!Array.isArray(list) || !list.length || isBanner(channel.name)) continue;
+      for (let j = 0; j < list.length; j += 1) {
+        if (++scanned % 16 === 0) yield;
+        const p = list[j];
+        if (!p || p.end <= fromMs || p.start >= toMs) continue;
+        if (fillerOrLoop(channel, p) || isGuideTitleExcluded(p.title)) continue;
+        const textKey = [p.title, p.subtitle, p.description, p.category].join("\u0000");
+        const text = showTexts.has(textKey) ? showTexts.get(textKey) : showText(p);
+        if (showTexts.size < 4096 && textKey.length < 1024) showTexts.set(textKey, text);
+        if (!text) continue;
+        const at = shows.length;
+        shows.push({ channel, p, text });
+        const seen = new Set();
+        `${text.nt}${text.nd}`.split(" ").forEach((tok) => {
+          if (!tok || seen.has(tok)) return;
+          seen.add(tok);
+          if (!showIndex.has(tok)) showIndex.set(tok, []);
+          showIndex.get(tok).push(at);
+        });
+      }
     }
+    if (guideRevision != null && shows.length <= 40000)
+      guideIndexCache = { channels, revision: guideRevision, fromMs, toMs, shows, showIndex };
   }
   if (shows.length) {
     for (const ev of wanted) {
@@ -1199,13 +1253,17 @@ function* matchWork({
       if (ev.state === "OFF") continue;
       const t = terms.get(ev.id);
       const candidates = new Set();
-      t.anchorTokens().forEach((tok) =>
-        (showIndex.get(tok) || []).forEach((i) => candidates.add(i))
-      );
+      let visited = 0;
+      for (const tok of t.anchorTokens()) {
+        for (const i of showIndex.get(tok) || []) {
+          if (++visited % 16 === 0) yield;
+          candidates.add(i);
+        }
+      }
       const usualFrom = ev.startMs - 100 * MINUTE;
       let checked = 0;
       for (const i of candidates) {
-        if (++checked % 64 === 0) yield;
+        if (++checked % 16 === 0) yield;
         const { channel, p, text } = shows[i];
         if (text.disc) continue;
         const usualTime =
@@ -1241,17 +1299,21 @@ function* matchWork({
     if (ev.state === "POST" && ev.startMs < now - 5 * HOUR) continue;
     const t = terms.get(ev.id);
     const fightCard = leagueOf(ev.leagueId)?.sport === "FIGHTING";
-    forNamed(names, t.anchorTokens(), (channel, nn) => {
-      if (hasWord(nn, "disc golf")) return;
+    let checked = 0;
+    for (const entry of namedMatches(names, t.anchorTokens())) {
+      if (!entry || ++checked % 16 === 0) yield;
+      if (!entry) continue;
+      const { channel, nn } = entry;
+      if (hasWord(nn, "disc golf")) continue;
       if (
         fightCard &&
         (FIGHT_STUDIO_WORDS.some((w) => hasWord(nn, w)) ||
           NOT_LIVE_WORDS.some((w) => hasWord(nn, w)))
       )
-        return;
+        continue;
       const card = fightCard ? UFC_NUMBER.exec(norm(ev.title)) : null;
       const named = card ? UFC_NUMBER.exec(nn) : null;
-      if (card && named && card[1] !== named[1]) return;
+      if (card && named && card[1] !== named[1]) continue;
       if ((card && named) || t.inName(nn)) {
         add(ev.id, channel, 95, "Channel name", null);
       } else if (noStart.has(ev.id)) {
@@ -1263,7 +1325,7 @@ function* matchWork({
         else if (!namesOther(ev.id, nn) && distinctLeague(ev.id, nn))
           add(ev.id, channel, 78, "Channel name", null);
       }
-    });
+    }
   }
 
   // ---- 3. The network ESPN lists, with a sports show on at the time.
@@ -1271,12 +1333,12 @@ function* matchWork({
     (ev) => ev.state !== "OFF" && ev.broadcasts?.length && ev.startMs > now - 5 * HOUR
   );
   const candidates = new Map();
-  networkEvents.forEach((ev) =>
-    ev.broadcasts.forEach((b) => {
+  for (const ev of networkEvents) {
+    for (const b of ev.broadcasts) {
       const n = networkKey(b);
-      if (n && !candidates.has(n)) candidates.set(n, networkChannels(n, names));
-    })
-  );
+      if (n && !candidates.has(n)) candidates.set(n, yield* networkChannels(n, names));
+    }
+  }
   const slots = new Map();
   networkEvents.forEach((ev) => {
     const slot = ev.startMs;
@@ -1293,69 +1355,77 @@ function* matchWork({
       )
     );
     if (!keys.size) continue;
-    slot.forEach((ev) => {
-      if (noStart.has(ev.id)) return;
+    for (const ev of slot) {
+      yield;
+      if (noStart.has(ev.id)) continue;
       const league = leagueOf(ev.leagueId);
-      if (!league) return;
+      if (!league) continue;
       const sporty = league.guideWords.concat(SPORT_WORDS).map((w) => norm(w).trim());
       const t = terms.get(ev.id);
-      ev.broadcasts.forEach((b) => {
+      for (const b of ev.broadcasts) {
         const n = networkKey(b);
         const national = NATIONAL.has(n);
         const reason = `${b} listed by ESPN`;
-        const scored = (candidates.get(n) || [])
-          .map((channel) => {
-            const p = programmeAt(programmesFor(channel), at);
-            let score = 0;
-            if (!p) score = keys.size < 400 && national ? 45 : 0;
-            else if (!isGuideTitleExcluded(p.title) && !fillerOrLoop(channel, p) && showText(p)) {
-              const show = norm(`${p.title} ${p.subtitle || ""}`);
-              const title = show;
-              if (hasWord(show, "disc golf")) score = 0;
-              else if (t.otherGame(show)) score = 0;
-              else if (
-                sporty.some((w) => hasWord(title, w)) &&
-                !NOT_LIVE_WORDS.some((w) => hasWord(title, w))
-              ) {
-                score = national ? NATIONAL_GUIDE_SCORE : REGIONAL_GUIDE_SCORE;
-              }
+        const scored = [];
+        const compare = (x, y) =>
+          rank(y.channel) - rank(x.channel) ||
+          y.quality.height - x.quality.height ||
+          y.quality.frameRate - x.quality.frameRate;
+        const limit = national ? 8 : 12;
+        let checked = 0;
+        for (const channel of candidates.get(n) || []) {
+          if (++checked % 8 === 0) yield;
+          const p = programmeAt(programmesFor(channel), at);
+          let score = 0;
+          if (!p) score = keys.size < 400 && national ? 45 : 0;
+          else if (!isGuideTitleExcluded(p.title) && !fillerOrLoop(channel, p) && showText(p)) {
+            const show = norm(`${p.title} ${p.subtitle || ""}`);
+            const title = show;
+            if (hasWord(show, "disc golf")) score = 0;
+            else if (t.otherGame(show)) score = 0;
+            else if (
+              sporty.some((w) => hasWord(title, w)) &&
+              !NOT_LIVE_WORDS.some((w) => hasWord(title, w))
+            ) {
+              score = national ? NATIONAL_GUIDE_SCORE : REGIONAL_GUIDE_SCORE;
             }
-            return score > 0
-              ? {
-                  channel,
-                  score,
-                  how: reason,
-                  program: p,
-                  quality: channelQuality(channel.name) || NO_QUALITY
-                }
-              : null;
-          })
-          .filter(Boolean)
-          .sort(
-            (x, y) =>
-              rank(y.channel) - rank(x.channel) ||
-              y.quality.height - x.quality.height ||
-              y.quality.frameRate - x.quality.frameRate
-          );
+          }
+          if (score <= 0) continue;
+          const match = {
+            channel,
+            score,
+            how: reason,
+            program: p,
+            quality: channelQuality(channel.name) || NO_QUALITY
+          };
+          if (scored.length === limit && compare(match, scored[limit - 1]) >= 0) continue;
+          scored.push(match);
+          scored.sort(compare);
+          if (scored.length > limit) scored.pop();
+        }
         // Copies and alternate providers stay as backups if one freezes.
-        scored
-          .slice(0, national ? 8 : 12)
-          .forEach((m) => add(ev.id, m.channel, m.score, m.how, m.program));
-      });
-    });
+        scored.forEach((m) => add(ev.id, m.channel, m.score, m.how, m.program));
+      }
+    }
   }
 
-  found.forEach((m, eventId) => {
-    const list = [];
-    m.forEach((f) => {
-      if (blocked.has(`${eventId}|${f.channel.id}`) || !byId.has(f.channel.id)) return;
+  for (const [eventId, m] of found) {
+    yield;
+    let list = [];
+    let checked = 0;
+    for (const f of m.values()) {
+      if (++checked % 8 === 0) yield;
+      if (blocked.has(`${eventId}|${f.channel.id}`) || !byId.has(f.channel.id)) continue;
       list.push({ ...f, quality: channelQuality(f.channel.name) || NO_QUALITY });
-    });
+      if (list.length === MAX_MATCHES * 2) {
+        list = orderMatches(list, rank, settings.bestChannelFirst !== false).slice(0, MAX_MATCHES);
+      }
+    }
     if (list.length)
       out.set(
         eventId,
         orderMatches(list, rank, settings.bestChannelFirst !== false).slice(0, MAX_MATCHES)
       );
-  });
+  }
   return out;
 }
