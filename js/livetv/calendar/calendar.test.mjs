@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { calendarGames } from "./calendarGames.js";
+import { showArtwork } from "./calendarMarkup.js";
 import { cleanShowName, matchCalendarChannels, programmeFit } from "./calendarGuide.js";
 import {
   agendaRails,
@@ -166,4 +167,17 @@ test("cards near you, pictures at the size they're shown", () => {
   assert.equal(sizedArtwork(wide, 300), wide.replace("medium", "small"));
   assert.equal(sizedArtwork(wide, 1280), wide);
   assert.equal(sizedArtwork(null, 500), "");
+});
+
+test("an episode without a picture falls back to its show's", () => {
+  const item = {
+    episodeThumbnail: "https://x.example/e.jpg",
+    backdrop: "https://x.example/b.jpg",
+    poster: "https://x.example/p.jpg"
+  };
+  const last = (options) => showArtwork(item, options).map((url) => url.slice(-5, -4));
+  assert.deepEqual(last(), ["e", "b", "p"]);
+  assert.deepEqual(last({ spoiler: true }), ["b", "p"]);
+  assert.deepEqual(last({ wide: true }), ["b", "e", "p"]);
+  assert.deepEqual(showArtwork({ kind: "game" }), []);
 });

@@ -4,6 +4,10 @@
 // numbers data-index itself.
 
 import { I18n } from "../../i18n/index.js";
+import {
+  buildImageFallbackErrorHandler,
+  encodeHeroBackdropFallbacks
+} from "../../ui/screens/home/homeImageHelpers.js";
 import { escapeAttribute, escapeHtml } from "../../ui/screens/home/homeUtils.js";
 import { calendarDayNumber, localDateKey } from "../../core/util/episodeReleaseDate.js";
 import { calendarItemKey } from "../../core/calendar/calendarDays.js";
@@ -87,18 +91,25 @@ export function cardLine(item, hit) {
   return parts.filter(Boolean).join(" · ");
 }
 
-export function showArtwork(item, { spoiler = false, wide = false } = {}) {
-  const width = wide ? 1280 : 500;
-  if (item.kind === "game") return "";
+// The pictures to try, best first: an episode that hasn't aired often has none
+// of its own yet.
+export function showArtwork(item, { spoiler = false, wide = false, width = 500 } = {}) {
+  if (item.kind === "game") return [];
   const still = spoiler ? "" : item.episodeThumbnail;
   const picks = wide ? [item.backdrop, still, item.poster] : [still, item.backdrop, item.poster];
-  return sizedArtwork(picks.filter(Boolean)[0], width);
+  return picks
+    .filter(Boolean)
+    .map((url) => sizedArtwork(url, wide ? 1280 : width))
+    .filter((url, index, all) => all.indexOf(url) === index);
 }
 
-function image(url, className, extra = "") {
-  return url
-    ? `<img class="${className}" src="${escapeAttribute(url)}" alt="" decoding="async"${extra} />`
+function image(urls, className) {
+  const [url, ...spares] = [].concat(urls || []);
+  if (!url) return "";
+  const next = spares.length
+    ? ` data-fallback-srcs="${escapeAttribute(encodeHeroBackdropFallbacks(spares))}" onerror="${buildImageFallbackErrorHandler()}"`
     : "";
+  return `<img class="${className}" src="${escapeAttribute(url)}" alt="" decoding="async"${next} />`;
 }
 
 function gameArt(item) {
@@ -158,7 +169,7 @@ export function monthCell(cell, items, limit, ctx, selected) {
   return `<button type="button" data-zone="cell" data-date="${key}" class="mcal-cell focusable${cell.inMonth ? "" : " is-outside"}${cell.isToday ? " is-today" : ""}${past ? " is-past" : ""}${selected ? " is-selected" : ""}" aria-label="${escapeAttribute(dateText(cell.date, ctx.locale, { weekday: "long", month: "long", day: "numeric" }))}"><span class="mcal-cell-in"><span class="mcal-cell-head"><span class="mcal-cell-day">${cell.date.getDate()}</span>${more > 0 ? `<span class="mcal-cell-more">+${more}</span>` : ""}</span>${shown
     .map(
       (item) =>
-        `<span class="mcal-cell-row"><span class="mcal-cell-thumb">${item.kind === "game" ? gameArt(item) : image(sizedArtwork(item.backdrop || item.poster, 300), "mcal-img")}</span><span class="mcal-cell-text mui-ellipsis">${escapeHtml(item.name)}</span></span>`
+        `<span class="mcal-cell-row"><span class="mcal-cell-thumb">${item.kind === "game" ? gameArt(item) : image(showArtwork(item, { spoiler: true, width: 300 }), "mcal-img")}</span><span class="mcal-cell-text mui-ellipsis">${escapeHtml(item.name)}</span></span>`
     )
     .join("")}</span></button>`;
 }
