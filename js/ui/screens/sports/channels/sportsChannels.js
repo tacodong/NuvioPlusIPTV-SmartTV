@@ -419,7 +419,7 @@ registerSports("channelInfo", {
     if (playlist())
       buttons.push({
         key: "sort",
-        label: "Sort channels",
+        label: "Channel Order",
         press: () => h.openDialog(CHANNEL_ORDER, { groupNames })
       });
     const choice = v.choice;

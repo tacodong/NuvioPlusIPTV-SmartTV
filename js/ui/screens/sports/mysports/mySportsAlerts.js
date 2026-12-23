@@ -15,6 +15,7 @@ import { escapeHtml } from "../../home/homeUtils.js";
 import { formatTime } from "../sportsParts.js";
 import { leagueOf, orderedSides } from "../../../../livetv/sports/sportsCatalog.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
+import { SportsLive } from "../../../../livetv/sports/sportsLive.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
 import { SportsMyFeed, mergeEvents } from "../../../../livetv/sports/sportsTeams.js";
 import {
@@ -288,7 +289,9 @@ function alertCard(alert) {
 function nextAlert() {
   const node = document.getElementById("sports-score-alert");
   if (alertShowing) return;
-  const alert = alertQueue.shift();
+  const playing = SportsLive.watching || liveHost()?.playing()?.eventId;
+  let alert = alertQueue.shift();
+  while (alert && alert.event.id === playing) alert = alertQueue.shift();
   if (!alert) {
     if (node) node.classList.remove("is-visible");
     return;
@@ -341,7 +344,8 @@ async function tickScores() {
   snapshot = new Map(after.map((ev) => [ev.id, ev]));
   if (!settings.hideScores && found.length) {
     found.forEach((alert) => {
-      if (alertQueue.length < 8) alertQueue.push(alert);
+      const playing = SportsLive.watching || liveHost()?.playing()?.eventId;
+      if (alert.event.id !== playing && alertQueue.length < 8) alertQueue.push(alert);
     });
     nextAlert();
   }

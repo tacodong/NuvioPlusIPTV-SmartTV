@@ -14,23 +14,15 @@
 
 import { registerSports } from "../sportsExtensions.js";
 import { escapeHtml } from "../../home/homeUtils.js";
-import {
-  ensureGameData,
-  gameData,
-  hasMatchInfo,
-  hasOdds
-} from "../../../../livetv/sports/sportsGameData.js";
+import { ensureGameData, gameData, hasOdds } from "../../../../livetv/sports/sportsGameData.js";
 import { bandColor, teamColor, teamLogo } from "../sportsParts.js";
 import {
   chanceHtml,
-  eventsHtml,
   formHtml,
   infoHtml,
-  lineupsHtml,
   overviewHtml,
   panelContext,
   playerPhoto,
-  statsHtml,
   topPlayersHtml
 } from "./gamePanels.js";
 
@@ -224,7 +216,21 @@ function makeTab(def) {
     label: (ev, host) => def.label(ev, gameData(ev)?.extras, host),
     available(ev, host) {
       const data = dataFor(ev, host);
-      if (def.id === "overview") return true;
+      if (def.id === "info") return true;
+      if (def.id === "overview") {
+        if (host.settings().hideScores) return Boolean(ev.about);
+        const x = data?.extras;
+        return Boolean(
+          ev.about ||
+          data?.standings?.length ||
+          data?.plays?.length ||
+          Object.keys(data?.periods || {}).some((id) => data.periods[id]?.length) ||
+          x?.moments?.length ||
+          x?.incidents?.length ||
+          x?.lineups?.length ||
+          x?.stats?.length
+        );
+      }
       const x = data?.extras;
       if (!x) return false;
       return def.available(ev, x, host.settings().hideScores ? true : false, data);
@@ -301,74 +307,40 @@ function makeTab(def) {
   };
 }
 
-const notPre = (ev) => ev.state !== "PRE";
-const formLabel = (ev, x) => (x && x.meetings.length ? "Head to Head" : "Form");
-const hasForm = (x) => x.form.length > 0 || x.meetings.length > 0;
-
 const TABS = [
   {
     id: "overview",
     order: 0,
     label: () => "Overview",
-    render: (ev, data, ctx) => overviewHtml(ev, data, ctx, false)
+    render: (ev, data, ctx, picks, host, state) => overviewHtml(ev, data, ctx, false, state)
   },
   {
-    id: "formBefore",
-    order: 5,
-    label: formLabel,
-    available: (ev, x, hide) => !hide && ev.state === "PRE" && hasForm(x),
+    id: "form",
+    order: 20,
+    label: () => "Form",
+    available: (ev, x, hide) => !hide && (x.form.length || x.meetings.length),
     render: (ev, data) => formHtml(data.extras)
   },
   {
-    id: "stats",
-    order: 10,
-    label: () => "Stats",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.stats.length > 0,
-    render: (ev, data, ctx) => statsHtml(data.extras, ctx)
-  },
-  {
-    // Cards, substitutions, injuries, tactical changes (and every sport's reported events).
-    id: "events",
-    order: 20,
-    label: () => "Events",
-    available: (ev, x, hide) =>
-      !hide && notPre(ev) && (x.moments.length > 0 || x.incidents.length > 0),
-    render: (ev, data) => eventsHtml(ev, data.extras, data.plays || [])
-  },
-  {
-    id: "lineups",
-    order: 30,
-    label: () => "Line-ups",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.lineups.length > 0,
-    render: (ev, data) => lineupsHtml(data.extras)
+    id: "info",
+    order: 55,
+    label: () => "Info",
+    available: () => true,
+    render: (ev, data, ctx) => infoHtml(ev, data?.extras || {}, ctx, false)
   },
   {
     id: "leaders",
-    order: 40,
-    label: () => "Top Players",
-    available: (ev, x, hide) => !hide && notPre(ev) && x.performers.length > 0,
+    order: 60,
+    label: () => "Players",
+    available: (ev, x, hide) => !hide && x.performers.length > 0,
     render: (ev, data, ctx, picks) => topPlayersHtml(ev, data.extras, ctx, picks)
   },
   {
     id: "chance",
-    order: 60,
-    label: () => "Win Chance",
-    available: (ev, x, hide) => !hide && notPre(ev) && (x.winHistory.length >= 2 || hasOdds(x)),
-    render: (ev, data, ctx) => chanceHtml(ev, data.extras, ctx)
-  },
-  {
-    id: "info",
     order: 70,
-    label: () => "Match Info",
-    available: (ev, x, hide) => hasMatchInfo(x) || (hasOdds(x) && !hide),
-    render: (ev, data, ctx) => infoHtml(ev, data.extras, ctx, !ctx.hide)
-  },
-  {
-    id: "form",
-    order: 80,
-    label: formLabel,
-    available: (ev, x, hide) => !hide && notPre(ev) && hasForm(x),
-    render: (ev, data) => formHtml(data.extras)
+    label: () => "Win Chance",
+    available: (ev, x, hide) => !hide && (x.winHistory.length >= 2 || hasOdds(x)),
+    render: (ev, data, ctx) => chanceHtml(ev, data.extras, ctx)
   }
 ];
 
