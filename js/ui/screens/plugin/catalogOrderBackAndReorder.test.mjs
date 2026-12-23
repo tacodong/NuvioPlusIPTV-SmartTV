@@ -369,7 +369,7 @@ test("startReorder enters active reorder mode, locks non-moving rows in rowColum
     assert.equal(CatalogOrderScreen.reorderSession, null);
     assert.deepEqual(
       CatalogOrderScreen.getRows(),
-      [0, 1, 2],
+      [-1, 0, 1, 2], // Live TV (fork): -1 is "Add a Live TV or Sports row"
       "all rows unlock after confirming reorder"
     );
   } finally {

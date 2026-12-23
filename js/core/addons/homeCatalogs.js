@@ -1,3 +1,5 @@
+import { isHomeLiveRowKey } from "../../livetv/home/homeLiveRowsKeys.js"; // Live TV (fork)
+
 // Android AmbientCatalog: the ambient picker leaves out every catalog with a required extra.
 export function catalogRequiresExtras(catalog) {
   return Array.isArray(catalog?.extra) && catalog.extra.some((entry) => Boolean(entry?.isRequired));
@@ -183,23 +185,28 @@ export function isMediaServerCatalogKey(key) {
   return value.startsWith("media-server-") || value.startsWith("nuvio-server://");
 }
 
+// Live TV (fork): Live TV and Sports rows are local to a device in the same way.
+function isLocalOnlyKey(key) {
+  return isMediaServerCatalogKey(key) || isHomeLiveRowKey(key);
+}
+
 // Pulled prefs replace the local ones, so the local media-server rows are put
 // back: their keys at their local position, their disabled marks and titles.
 export function withLocalMediaServerPrefs(remote = {}, local = {}) {
   const localOrder = Array.isArray(local?.order) ? local.order : [];
   const serverEntries = localOrder
     .map((key, index) => [key, index])
-    .filter(([key]) => isMediaServerCatalogKey(key));
+    .filter(([key]) => isLocalOnlyKey(key));
   const localDisabled = (Array.isArray(local?.disabled) ? local.disabled : []).filter(
-    isMediaServerCatalogKey
+    isLocalOnlyKey
   );
   const localTitles = Object.fromEntries(
-    Object.entries(local?.customTitles || {}).filter(([key]) => isMediaServerCatalogKey(key))
+    Object.entries(local?.customTitles || {}).filter(([key]) => isLocalOnlyKey(key))
   );
   if (!serverEntries.length && !localDisabled.length && !Object.keys(localTitles).length) {
     return remote;
   }
-  const order = (remote?.order || []).filter((key) => !isMediaServerCatalogKey(key));
+  const order = (remote?.order || []).filter((key) => !isLocalOnlyKey(key));
   for (const [key, index] of serverEntries) {
     order.splice(Math.min(index, order.length), 0, key);
   }
@@ -231,7 +238,8 @@ export function buildOrderedHomeCatalogItems(
   collections = [],
   savedOrderKeys = [],
   disabledKeys = [],
-  customTitles = {}
+  customTitles = {},
+  liveRows = [] // Live TV (fork)
 ) {
   const defaultEntries = [];
   const seenKeys = new Set();
@@ -286,6 +294,20 @@ export function buildOrderedHomeCatalogItems(
       isCollection: true,
       collectionId: collection.id,
       isPinnedToTop: Boolean(collection?.pinToTop),
+      isDisabled: false
+    });
+  });
+
+  // Live TV (fork): the rows made in "Add a row".
+  (liveRows || []).forEach((entry) => {
+    if (seenKeys.has(entry.key)) {
+      return;
+    }
+    seenKeys.add(entry.key);
+    defaultEntries.push({
+      ...entry,
+      disableKey: entry.key,
+      isPinnedToTop: false,
       isDisabled: false
     });
   });

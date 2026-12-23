@@ -1,3 +1,5 @@
+import { homeLiveSpacerMarkup } from "../../../livetv/home/homeLiveRowsCards.js"; // Live TV (fork)
+import { GRID_CARDS } from "../../../livetv/home/homeLiveRowsModel.js"; // Live TV (fork)
 import { unchangedHomeRowMarkup } from "./homeDomUpdate.js";
 
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
@@ -90,6 +92,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
 
   rows.forEach((rowData, rowIndex) => {
     const isCollectionRow = rowData?.rowKind === "collection";
+    const isLiveRow = rowData?.rowKind === "livetv"; // Live TV (fork)
     const items = Array.isArray(rowData?.result?.data?.items) ? rowData.result.data.items : [];
     const isLoading = rowData?.result?.status === "loading";
     const rowKey = String(rowData?.homeCatalogKey || buildModernRowKey(rowData));
@@ -100,7 +103,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
     }
 
     const seeAllId = `${rowData.addonId || "addon"}_${rowData.catalogId || "catalog"}_${rowData.type || "movie"}`;
-    if (!isLoading && !isCollectionRow) {
+    if (!isLoading && !isCollectionRow && !isLiveRow) {
       const catalogResultData = rowData?.result?.data || {};
       catalogSeeAllMap.set(seeAllId, {
         addonBaseUrl: rowData.addonBaseUrl || "",
@@ -120,7 +123,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
 
     const rowTitle = isCollectionRow
       ? String(rowData.collectionTitle || rowData.collection?.title || "Collection")
-      : formatCatalogRowTitle(rowData.catalogName, rowData.type, showCatalogTypeSuffix && !isMediaServerResumeRow(rowData));
+      : formatCatalogRowTitle(rowData.catalogName, rowData.type, showCatalogTypeSuffix && !isMediaServerResumeRow(rowData) && !isLiveRow);
     const rowSubtitle = layoutMode === "classic" && showCatalogAddonName && rowData.addonName ? `from ${rowData.addonName}` : "";
     const maxItems = Math.max(
       1,
@@ -129,12 +132,19 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
     );
     const hasSeeAll =
       !isCollectionRow &&
+      !isLiveRow &&
       !isLoading &&
       (layoutMode === "grid"
         ? Boolean(rowData?.result?.data?.hasMore) || items.length > maxItems
         : Boolean(rowData?.result?.data?.hasMore) || (!loadMoreLabel && items.length >= 15));
     const gridLimit = Math.max(1, hasSeeAll ? maxItems - 1 : maxItems);
-    const visibleItems = isCollectionRow ? rowItems : layoutMode === "grid" ? rowItems.slice(0, gridLimit) : rowItems.slice(0, maxItems);
+    const visibleItems = isLiveRow
+      ? rowItems.slice(0, layoutMode === "grid" ? GRID_CARDS : rowItems.length)
+      : isCollectionRow
+        ? rowItems
+        : layoutMode === "grid"
+          ? rowItems.slice(0, gridLimit)
+          : rowItems.slice(0, maxItems);
     const deferRowImages = deferImages && shouldDeferHomeRowImages(rowIndex, rowKey, focusedRowKey);
     const cardsMarkup = visibleItems
       .map((item, itemIndex) =>
@@ -156,7 +166,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
       .join("");
     const trackMarkup = `
       <div class="${layoutMode === "grid" ? "home-grid-track" : "home-track"}" data-track-row-key="${escapeAttribute(rowKey)}">
-        ${cardsMarkup}
+        ${isLiveRow ? homeLiveSpacerMarkup(rowData, layoutMode !== "grid") : ""}${cardsMarkup}
         ${hasSeeAll ? createSeeAllCardMarkup(seeAllId, rowData, visibleItems.length, rowIndex, loadMoreLabel) : ""}
       </div>
     `;
@@ -168,7 +178,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
         <section class="home-grid-section"
                  data-row-key="${escapedRowKey}"
                  data-row-index="${rowIndex}"
-                 data-row-kind="${isCollectionRow ? "collection" : "catalog"}"
+                 data-row-kind="${isLiveRow ? "livetv" : isCollectionRow ? "collection" : "catalog"}"
                  data-section-title="${escapeAttribute(rowTitle)}">
           <div class="home-grid-section-divider">${escapeHtml(rowTitle)}</div>
           ${trackMarkup}

@@ -19,6 +19,13 @@ import {
   isReordering,
   moveReorderBy
 } from "../../components/reorderSession.js";
+// Live TV (fork): Live TV and Sports rows are added, edited and moved here.
+import { liveCatalogOrderItems } from "../../../livetv/home/homeLiveRowsOrderItems.js";
+import { openAddLiveRow, openEditLiveRow } from "../../../livetv/home/homeLiveRowsDialog.js";
+import { homeLiveRowKey } from "../../../livetv/home/homeLiveRowsKeys.js";
+
+// Above the first catalog, so catalog rows keep their numbers.
+const ADD_ROW = -1;
 
 function t(key, fallback) {
   return I18n.t(key, {}, { fallback });
@@ -71,7 +78,8 @@ export const CatalogOrderScreen = {
         collections,
         prefs.order,
         prefs.disabled,
-        prefs.customTitles
+        prefs.customTitles,
+        liveCatalogOrderItems() // Live TV (fork)
       )
     };
   },
@@ -107,7 +115,7 @@ export const CatalogOrderScreen = {
     if (!container || !target) {
       return;
     }
-    if (this.focusRow === 0) {
+    if (this.focusRow <= 0) {
       container.scrollTop = 0;
       return;
     }
@@ -243,6 +251,9 @@ export const CatalogOrderScreen = {
         if (!reorderLocked) {
           cols.push(1);
         }
+        if (item.isLive && !movingKey) {
+          cols.push(2); // Live TV (fork)
+        }
         if (cols.length) {
           this.setRowColumns(index, cols);
         }
@@ -259,7 +270,7 @@ export const CatalogOrderScreen = {
         return `
         <article class="catalog-order-card${item.isPinnedToTop ? " is-pinned" : ""}${isMoving ? " is-moving" : ""}">
           <div class="catalog-order-card-copy">
-            <h2>${escapeHtml(isMediaServerResumeRow(item) ? item.catalogName : `${item.catalogName} - ${toDisplayTypeLabel(item.type)}`)}</h2>
+            <h2>${escapeHtml(isMediaServerResumeRow(item) || item.isLive ? item.catalogName : `${item.catalogName} - ${toDisplayTypeLabel(item.type)}`)}</h2>
             <p class="catalog-order-card-subtitle">${escapeHtml(
               item.isPinnedToTop
                 ? `${item.addonName} • ${t("catalog_order_pinned_to_top", "Pinned to top")}`
@@ -275,6 +286,7 @@ export const CatalogOrderScreen = {
                     data-action="toggle"
                     data-disable-key="${escapeHtml(item.disableKey)}"
                     tabindex="-1">${escapeHtml(item.isDisabled ? t("catalog_order_enable", "Enable") : t("catalog_order_disable", "Disable"))}</button>
+            ${item.isLive ? this.renderLiveEditButton(item, index, reorderLocked || isMoving) : ""}
           </div>
         </article>
       `;
@@ -286,6 +298,7 @@ export const CatalogOrderScreen = {
         <main class="catalog-order-main">
           <h1 class="catalog-order-title">${escapeHtml(t("catalog_order_title", "Reorder Home Catalogs"))}</h1>
           <p class="catalog-order-subtitle">${escapeHtml(t("catalog_order_subtitle", "This controls catalog row order on Home (Classic + Modern + Grid)."))}</p>
+          ${this.renderAddRowButton(Boolean(movingKey))}
           <section class="catalog-order-list">
             ${this.model.items.length ? itemsHtml : `<p class="catalog-order-empty">${escapeHtml(t("catalog_order_empty", "No home catalogs available yet."))}</p>`}
           </section>
@@ -310,6 +323,35 @@ export const CatalogOrderScreen = {
     this.applyFocus();
   },
 
+  // Live TV (fork)
+  renderAddRowButton(moving) {
+    if (moving) return "";
+    this.setRowColumns(ADD_ROW, [0]);
+    return `<button type="button" class="catalog-order-action catalog-order-focusable catalog-order-add"
+                    data-row="${ADD_ROW}" data-col="0" data-action="addLive" tabindex="-1">${escapeHtml(t("home_rows_add_button", "Add a Live TV or Sports row"))}</button>`;
+  },
+
+  // Live TV (fork)
+  renderLiveEditButton(item, index, locked) {
+    return `<button type="button"
+                    class="catalog-order-action ${locked ? "is-disabled" : "catalog-order-focusable"}"
+                    ${locked ? 'aria-disabled="true"' : `data-row="${index}" data-col="2"`}
+                    data-action="editLive" data-live-id="${escapeHtml(item.liveId)}"
+                    tabindex="-1">${escapeHtml(t("home_rows_edit", "Edit"))}</button>`;
+  },
+
+  // Live TV (fork)
+  async afterLiveDialog(key) {
+    if (Router.getCurrent() !== "catalogOrder") return;
+    await this.render();
+    const row = key ? this.model.items.findIndex((item) => item.key === key) : -1;
+    if (row >= 0) {
+      this.focusRow = row;
+      this.focusCol = 0;
+      this.applyFocus();
+    }
+  },
+
   async activateFocused() {
     const current = this.container?.querySelector(".catalog-order-focusable.focused");
     if (!current) {
@@ -323,6 +365,10 @@ export const CatalogOrderScreen = {
       await this.finishReorder();
     } else if (action === "toggle") {
       await this.toggleItem(String(current.dataset.disableKey || ""));
+    } else if (action === "addLive") {
+      openAddLiveRow((row) => void this.afterLiveDialog(row && homeLiveRowKey(row.id)));
+    } else if (action === "editLive") {
+      openEditLiveRow(String(current.dataset.liveId || ""), () => void this.afterLiveDialog());
     }
   },
 
@@ -389,6 +435,8 @@ export const CatalogOrderScreen = {
   },
 
   consumeBackRequest() {
+    // Live TV (fork): Back closed the row dialog.
+    if (document.body?.classList?.contains("nuvio-modal-open")) return true;
     if (isReordering(this.reorderSession)) {
       void this.cancelReorderState();
       return true;

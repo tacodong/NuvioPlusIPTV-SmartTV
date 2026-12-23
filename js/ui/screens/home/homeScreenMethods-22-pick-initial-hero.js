@@ -118,8 +118,9 @@ export function createHomeScreenMethods22() {
       const collectionRows = (Array.isArray(collections) ? collections : [])
         .map((collection) => buildCollectionHomeRow(collection))
         .filter((row) => Array.isArray(row?.result?.data?.items) && row.result.data.items.length);
-      const catalogRows = (Array.isArray(rows) ? rows : []).filter((row) => row?.rowKind !== "collection");
-      const rowMap = new Map([...catalogRows, ...collectionRows].map((row) => [row.homeCatalogKey, row]));
+      const catalogRows = (Array.isArray(rows) ? rows : []).filter((row) => row?.rowKind !== "collection" && row?.rowKind !== "livetv");
+      const liveRows = this.homeLiveRows?.() || []; // Live TV (fork)
+      const rowMap = new Map([...catalogRows, ...collectionRows, ...liveRows].map((row) => [row.homeCatalogKey, row]));
       const allKeys = Array.from(rowMap.keys());
       const orderedKeys = HomeCatalogStore.ensureOrderKeys(allKeys);
       const homeCatalogPrefs = HomeCatalogStore.get();

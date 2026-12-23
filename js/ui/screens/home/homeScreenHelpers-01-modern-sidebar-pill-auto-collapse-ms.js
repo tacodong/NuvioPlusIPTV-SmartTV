@@ -23,7 +23,7 @@ export function isDirectionalKeyCode(code) {
 // images that already hold a decoded bitmap, so narrowing it to [data-src]
 // would hide every poster the moment it painted.
 export const HOME_LAZY_IMAGE_LIFECYCLE_SELECTOR =
-  ".home-main .content-poster, .home-main .home-poster-landscape-logo, .home-main .home-continue-bg";
+  ".home-main .content-poster, .home-main .home-poster-landscape-logo, .home-main .home-continue-bg, .home-main .home-live-img";
 
 export const HOME_LAZY_IMAGE_ROW_SELECTOR = ".home-row, .home-modern-row, .home-grid-section, .home-row-continue";
 
