@@ -2,6 +2,8 @@
 // Guides can be tens of MB, so text arrives in chunks and only programmes
 // for wanted channels inside a time window are kept, in compact form.
 
+import { createTextPool } from "./compactText.js";
+
 const ENTITY = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 
 export function decodeXmlText(text) {
@@ -83,6 +85,7 @@ export function createXmltvReader({
   const programmes = new Map();
   const nameToKey = new Map(); // xmltv channel id -> key we file under
   let programmeCount = 0;
+  const keep = createTextPool();
 
   function keyFor(channelId) {
     const id = String(channelId || "").toLowerCase();
@@ -101,7 +104,7 @@ export function createXmltvReader({
     while (match) {
       const key = wantedNames.get(normalizeGuideKey(decodeXmlText(match[1])));
       if (key) {
-        nameToKey.set(id, key);
+        nameToKey.set(keep(id), key);
         return;
       }
       match = pattern.exec(block);
@@ -118,23 +121,25 @@ export function createXmltvReader({
     if (start == null || end == null || end <= from || start >= to) return;
     const title = firstElementText(block, "title");
     if (!title) return;
-    const entry = { start, end, title };
+    const entry = { start, end, title: keep(title) };
     const iconTag = /<icon\b[^>]*>/i.exec(block);
     const icon = iconTag && attribute(iconTag[0], "src");
-    if (/^https?:\/\//i.test(icon || "")) entry.icon = decodeXmlText(icon);
+    if (/^https?:\/\//i.test(icon || "")) entry.icon = keep(decodeXmlText(icon));
     const subtitle = firstElementText(block, "sub-title");
-    if (subtitle) entry.subtitle = subtitle;
+    if (subtitle) entry.subtitle = keep(subtitle);
     const description = firstElementText(block, "desc");
     if (description) {
-      entry.description =
+      // Three dots, not "…": one such character doubles the text's size in memory.
+      entry.description = keep(
         description.length > maxDescription
-          ? `${description.slice(0, maxDescription - 1)}…`
-          : description;
+          ? `${description.slice(0, maxDescription - 3)}...`
+          : description
+      );
     }
     let list = programmes.get(key);
     if (!list) {
       list = [];
-      programmes.set(key, list);
+      programmes.set(keep(key), list);
     }
     list.push(entry);
     programmeCount += 1;

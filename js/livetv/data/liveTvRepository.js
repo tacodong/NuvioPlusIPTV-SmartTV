@@ -17,6 +17,7 @@ import { LiveTvGuide } from "./liveTvGuide.js";
 import { isSportsOnly, LiveTvSources } from "./liveTvSources.js";
 import { isLocked } from "./liveTvLock.js";
 import { LiveTvChannelPrefs } from "./liveTvChannelPrefs.js";
+import { shareChannelText } from "./compactText.js";
 import { playlistSignature, LiveTvChannelCache } from "./liveTvChannelCache.js";
 
 export const ALL_CHANNELS_GROUP = "__all__";
@@ -59,7 +60,7 @@ function replacementFor(sourceId, promise) {
 
 function fromRecord(record) {
   return {
-    channels: record.channels,
+    channels: shareChannelText(record.channels),
     groups: record.groups,
     account: record.account || null,
     epgUrl: record.epgUrl || ""
