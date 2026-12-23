@@ -121,21 +121,25 @@ export function createXmltvReader({
     if (start == null || end == null || end <= from || start >= to) return;
     const title = firstElementText(block, "title");
     if (!title) return;
-    const entry = { start, end, title: keep(title) };
     const iconTag = /<icon\b[^>]*>/i.exec(block);
     const icon = iconTag && attribute(iconTag[0], "src");
-    if (/^https?:\/\//i.test(icon || "")) entry.icon = keep(decodeXmlText(icon));
     const subtitle = firstElementText(block, "sub-title");
-    if (subtitle) entry.subtitle = keep(subtitle);
     const description = firstElementText(block, "desc");
-    if (description) {
+    // Made in one go: fields added later are stored apart, which costs a third
+    // more memory over a big guide.
+    const entry = {
+      start,
+      end,
+      title: keep(title),
+      subtitle: keep(subtitle),
       // Three dots, not "…": one such character doubles the text's size in memory.
-      entry.description = keep(
+      description: keep(
         description.length > maxDescription
           ? `${description.slice(0, maxDescription - 3)}...`
           : description
-      );
-    }
+      )
+    };
+    if (/^https?:\/\//i.test(icon || "")) entry.icon = keep(decodeXmlText(icon));
     let list = programmes.get(key);
     if (!list) {
       list = [];
