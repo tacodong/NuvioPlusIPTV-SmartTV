@@ -52,6 +52,23 @@ function cloudKind(raw) {
   return "";
 }
 
+function hostList(value) {
+  return Array.isArray(value) ? value.map(trim).filter(Boolean) : [];
+}
+
+// Playlist settings from Nuvio + IPTV 1.2.0, under Android's names. Each is
+// there only when it's set, so a playlist without them reads as it always did.
+// Sports only: the Sports hub uses the playlist and Live TV leaves it out.
+function extraFields(from, xtream) {
+  const extras = {};
+  if (from.sportsOnly === true) extras.sportsOnly = true;
+  if (!xtream) return extras;
+  const hosts = hostList(from.xtreamBackupHosts);
+  if (hosts.length) extras.xtreamBackupHosts = hosts;
+  if (trim(from.lineupM3uUrl)) extras.lineupM3uUrl = trim(from.lineupM3uUrl);
+  return extras;
+}
+
 // A saved playlist as this app's source, or null for kinds it can't play.
 export function toTvSource(raw) {
   if (!raw || !trim(raw.id) || raw.enabled === false || raw.importLive === false) return null;
@@ -63,10 +80,13 @@ export function toTvSource(raw) {
       type: "xtream",
       server: trim(raw.xtreamServer),
       username: trim(raw.xtreamUsername),
-      password: String(raw.xtreamPassword ?? "")
+      password: String(raw.xtreamPassword ?? ""),
+      ...extraFields(raw, true)
     };
   }
-  if (kind === "m3u") return { ...common, type: "m3u", url: trim(raw.url) };
+  if (kind === "m3u") {
+    return { ...common, type: "m3u", url: trim(raw.url), ...extraFields(raw, false) };
+  }
   return null;
 }
 
@@ -96,7 +116,7 @@ export function toCloudPlaylist(source, existing = null) {
     guideShiftMinutes: 0,
     catchupShiftMinutes: 0
   };
-  return {
+  const entry = {
     ...base,
     id: source.id,
     name: trim(source.name) || (xtream ? "Xtream" : "Playlist"),
@@ -107,6 +127,11 @@ export function toCloudPlaylist(source, existing = null) {
     xtreamUsername: xtream ? trim(source.username) : "",
     xtreamPassword: xtream ? String(source.password ?? "") : ""
   };
+  delete entry.sportsOnly;
+  delete entry.xtreamBackupHosts;
+  // "" tells the other apps the lineup was cleared; leaving it out would not.
+  if (Object.prototype.hasOwnProperty.call(entry, "lineupM3uUrl")) entry.lineupM3uUrl = "";
+  return Object.assign(entry, extraFields(source, xtream));
 }
 
 // What a playlist is, for telling the same one apart across devices.
@@ -121,21 +146,31 @@ export function sourceIdentity(source) {
 // Fingerprint of everything this app syncs about a playlist.
 export function sourceFingerprint(source) {
   if (!source) return "";
+  const extras = extraFields(source, source.type === "xtream");
   return JSON.stringify([
     source.type,
     trim(source.name),
     trim(source.userAgent),
     source.type === "xtream" ? normalizeServer(source.server) : trim(source.url),
     source.type === "xtream" ? trim(source.username) : "",
-    source.type === "xtream" ? String(source.password ?? "") : ""
+    source.type === "xtream" ? String(source.password ?? "") : "",
+    // Added only when set: a playlist synced by an older version still matches.
+    ...(Object.keys(extras).length ? [extras] : [])
   ]);
 }
 
 function tvFields(source) {
   const { id, type, name, userAgent, server, username, password, url } = source;
+  // The extras are always named, so one turned off elsewhere is turned off here.
+  const extras = {
+    sportsOnly: undefined,
+    xtreamBackupHosts: undefined,
+    lineupM3uUrl: undefined,
+    ...extraFields(source, type === "xtream")
+  };
   return type === "xtream"
-    ? { id, type, name, userAgent, server, username, password }
-    : { id, type, name, userAgent, url };
+    ? { id, type, name, userAgent, server, username, password, ...extras }
+    : { id, type, name, userAgent, url, ...extras };
 }
 
 /**
