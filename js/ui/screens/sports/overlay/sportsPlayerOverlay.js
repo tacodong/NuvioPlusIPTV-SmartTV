@@ -204,6 +204,7 @@ class PlayerSportsOverlay {
       this.cardHere = card || null;
       this.gameHere = card && card.away && card.home && this.sportsOn() ? card : null;
     }
+    SportsLive.watching = this.gameHere?.id || null;
     const parts = [];
     const covered = this.panelOpen || Boolean(this.strip);
     // Pinned scores: top left while nothing else covers the corner.
@@ -640,6 +641,7 @@ class PlayerSportsOverlay {
       this.notice("No game info for this channel.");
       return;
     }
+    this.restorePanelControls = Boolean(this.screen.controlsVisible);
     this.closeOthers();
     this.panel.open(tab);
     this.panelOpen = true;
@@ -767,6 +769,8 @@ class PlayerSportsOverlay {
     }
     if (this.panelOpen) {
       this.panelOpen = false;
+      if (this.restorePanelControls) this.screen.setControlsVisible?.(true);
+      this.restorePanelControls = false;
       this.render();
       return true;
     }

@@ -263,3 +263,20 @@
   color: #8b90a0;
   font-weight: 400;
 }
+
+/* Shared floating dialogs from MuiDialogs / MuiGearPanel. */
+.sports-dialog.sports-modern-dialog,
+.sports-dialog.sports-gear-dialog,
+.sports-dialog.sports-channel-dialog {
+  background: #242424;
+  border: 0;
+  border-radius: 32px;
+}
+.sports-dialog .mui-focusable.sports-dialog-row {
+  border: 0;
+  border-radius: 22px;
+}
+.sports-dialog .mui-focusable.sports-dialog-row.focused {
+  background: #505050;
+  box-shadow: 0 0 0 4px var(--secondary-color, #fff);
+}

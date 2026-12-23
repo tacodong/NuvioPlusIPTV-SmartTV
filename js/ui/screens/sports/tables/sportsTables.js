@@ -427,10 +427,10 @@ registerSports("pages", {
 
 registerSports("gameTabs", {
   id: "table",
-  // After Top Players (40), before Win Chance (60), as on Android.
   order: 50,
   label: () => "Table",
-  available(ev) {
+  available(ev, host) {
+    if (host.settings().hideScores) return false;
     const league = leagueOf(ev.leagueId);
     return Boolean(hasStandingsFeed(league) && !tableSnapshot(league).empty);
   },

@@ -142,6 +142,11 @@ function rows(host) {
       "A small card in the corner when one of your teams scores, and the final score when the game ends, wherever you are in the app"
     ),
     { kind: "heading", title: "CHANNELS" },
+    toggle(
+      "includeHiddenGroups",
+      "Include hidden groups",
+      "Find channels for games in groups you’ve hidden from Live TV. Hidden channels are still excluded."
+    ),
     {
       kind: "action",
       title: "Find Channels Again",
@@ -205,12 +210,12 @@ export const SETTINGS_DIALOG = {
       let on = false;
       if (row.kind === "toggle") {
         on = Boolean(sportsSetting(settings, row.name));
-        end = `<span class="sports-dialog-check">${on ? "✓" : ""}</span>`;
+        end = `<span class="sports-follow-switch${on ? " is-on" : ""}" aria-label="${on ? "On" : "Off"}"></span>`;
       } else if (row.kind === "choice") {
         end = `<span class="mysports-setting-value">‹  ${escapeHtml(row.label(sportsSetting(settings, row.name)))}  ›</span>`;
       } else end = `<span class="mysports-setting-value">›</span>`;
       return `
-        <div class="sports-dialog-row mysports-setting focusable${on ? " is-on" : ""}${focused}" data-zone="dialog" data-pos="${pos}">
+        <div class="sports-dialog-row mysports-setting mui-focusable focusable${on ? " is-on" : ""}${focused}" data-zone="dialog" data-pos="${pos}">
           <span class="mysports-setting-text">
             <span class="mysports-setting-title">${escapeHtml(row.title)}</span>
             <span class="mysports-setting-sub">${escapeHtml(row.sub || "")}</span>
@@ -242,7 +247,7 @@ export const SETTINGS_DIALOG = {
     change(host, state, list[focusables(list)[state.index]], 1);
   },
   focus(host, state, root) {
-    root?.classList?.add("mysports-dialog", "is-wide");
+    root?.classList?.add("mysports-dialog", "sports-gear-dialog", "is-wide");
     const target = root?.querySelector(`[data-zone="dialog"][data-pos="${state.index || 0}"]`);
     if (!target) return;
     host.mark(target);

@@ -192,15 +192,18 @@ export function panelHeader(ev, hideScores) {
       : "";
   if (sides.length !== 2)
     return `<div class="sports-ov-panel-head"><span class="sports-ov-panel-team">${escapeHtml(ev.title)}</span><span class="sports-ov-flex"></span>${live}</div>`;
+  const paints = sides.map(({ team }) =>
+    bandColor(teamColor(team))
+      .map((x) => Math.round(x * 0.5))
+      .join(",")
+  );
   return `
-    <div class="sports-ov-panel-head">
+    <div class="sports-ov-panel-head" style="background:linear-gradient(90deg, rgb(${paints[0]}), #242424 50%, rgb(${paints[1]}))">
       ${teamLogo(sides[0].team, 60, "sports-ov-panel-logo")}
       <span class="sports-ov-panel-team">${escapeHtml(sides[0].team.name)}</span>
-      <span class="sports-ov-panel-score">${escapeHtml(score)}</span>
+      <span class="sports-ov-panel-center">${live}<b class="sports-ov-panel-score">${escapeHtml(score)}</b></span>
       <span class="sports-ov-panel-team">${escapeHtml(sides[1].team.name)}</span>
       ${teamLogo(sides[1].team, 60, "sports-ov-panel-logo")}
-      <span class="sports-ov-flex"></span>
-      ${live}
     </div>`;
 }
 
