@@ -1539,7 +1539,7 @@ export const SportsScreen = {
     if (!tabs.length) return "";
     const pills = tabs.map((tab, index) => {
       const focused = this.zone === "tabs" && index === this.tabIndex ? " focused" : "";
-      return `<button type="button" class="sports-game-control sports-tab focusable${tab.id === this.tabId ? " is-selected" : ""}${focused}" data-zone="tabs" data-pos="${index}">${tab.id === "overview" ? icon("all") : gameGlyph(tab.id)}<span>${escapeHtml(tab.label)}</span></button>`;
+      return `<button type="button" class="sports-game-control sports-tab focusable${tab.id === this.tabId ? " is-selected" : ""}${focused}" data-zone="tabs" data-pos="${index}">${gameGlyph(tab.id)}<span>${escapeHtml(tab.label)}</span></button>`;
     });
     return `<div class="sports-row sports-tabs" data-row="tabs"><div class="sports-row-inner">${pills.join("")}</div></div>`;
   },
@@ -1654,7 +1654,7 @@ export const SportsScreen = {
 
   channelCount(groups) {
     return groups.length
-      ? `${groups.length} CHANNELS · ${this.settings.bestChannelFirst === false || orderCustomized(this.settings) ? "YOUR ORDER" : "BEST FIRST"}`
+      ? `${groups.length} ${groups.length === 1 ? "CHANNEL" : "CHANNELS"} · ${this.settings.bestChannelFirst === false || orderCustomized(this.settings) ? "YOUR ORDER" : "BEST FIRST"}`
       : "CHANNELS";
   },
 
