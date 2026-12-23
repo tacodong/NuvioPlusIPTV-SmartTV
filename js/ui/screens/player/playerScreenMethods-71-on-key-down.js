@@ -10,9 +10,12 @@ export function createPlayerScreenMethods71() {
       if (this.episodeOptionsDialogVisible) {
         return;
       }
-      if (this.sportsOverlay?.onKeyDown(event)) return; // Live TV (fork)
       const keyCode = Number(event?.keyCode || 0);
       const isBackKey = isBackEvent(event);
+      // Live TV (fork)
+      if (this.livePlayerOverlay?.sportsMayHandle(event) !== false && this.sportsOverlay?.onKeyDown(event)) return;
+      // Live TV (fork)
+      if (this.livePlayerOverlay?.onKeyDown(event, isBackKey)) return;
       if (this.subtitleSyncPanelVisible) {
         event?.preventDefault?.();
         event?.stopPropagation?.();

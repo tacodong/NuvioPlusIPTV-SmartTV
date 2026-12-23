@@ -226,7 +226,12 @@ export function createPlayerScreenMethods70() {
     },
     consumeBackRequest() {
       // Back is routed here by the focus engine, never to onKeyDown.
-      if (this.sportsOverlay?.onBack()) return true; // Live TV (fork)
+      // Live TV (fork)
+      if (this.sportsOverlay?.onBack()) return true;
+      // Live TV (fork)
+      const liveBack = this.livePlayerOverlay?.onBack();
+      // Live TV (fork)
+      if (liveBack) return liveBack;
       if (this.streamInfoVisible) {
         this.closeStreamInfo();
         return true;

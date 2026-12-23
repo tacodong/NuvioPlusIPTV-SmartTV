@@ -12,6 +12,10 @@ export function createPlayerScreenMethods73() {
       }
     },
     cleanup() {
+      // Live TV (fork)
+      this.livePlayerOverlay?.detach();
+      // Live TV (fork)
+      this.livePlayerOverlay = null;
       this.sportsOverlay?.detach(); // Live TV (fork)
       this.sportsOverlay = null; // Live TV (fork)
       this.detachSleepTimer?.(); // Live TV (fork)

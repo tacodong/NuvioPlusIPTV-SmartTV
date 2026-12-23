@@ -388,6 +388,8 @@ export function createPlayerScreenMethods19() {
     },
     canShowPauseOverlay() {
       return (
+        // Live TV (fork)
+        !this.livePlayerOverlay &&
         PlayerSettingsStore.getSnapshot().pauseOverlayEnabled !== false &&
         !this.isExternalFrameMode() &&
         this.paused &&

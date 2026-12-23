@@ -189,6 +189,8 @@ export function createPlayerScreenMethods17() {
       ) {
         return;
       }
+      // Live TV (fork)
+      if (this.livePlayerOverlay?.onPlaybackFailure()) return;
       PlayerController?.cancelProxyRedirectObservation?.();
       if (PlayerController) {
         PlayerController.cancelProxyRedirectObservation = null;
