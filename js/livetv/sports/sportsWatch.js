@@ -114,7 +114,7 @@ export function watchFilters(games, settings = {}) {
     return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   });
   return [
-    { key: FILTER_ALL, icon: "▦", label: "All Events" },
+    { key: FILTER_ALL, icon: "", label: "All Events" },
     { key: FILTER_LIVE, icon: "●", label: "Live Now" }
   ].concat(
     sports.map((sport) => ({

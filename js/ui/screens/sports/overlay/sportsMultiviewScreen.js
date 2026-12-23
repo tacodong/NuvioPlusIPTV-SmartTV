@@ -568,7 +568,7 @@ export const SportsMultiviewScreen = {
       this.filterList = fl;
       filters = `<div class="sports-mv-filters"><div class="sports-mv-filters-in" style="-webkit-transform:translateX(-${Math.max(0, p.filterIndex - 1) * 142}px)">${fl
         .map((f, i) =>
-          chip(`${f.icon}  ${f.label}`, {
+          chip(`${f.icon ? `${f.icon}  ` : ""}${f.label}`, {
             selected: f.key === p.filter,
             focused: p.zone === "filters" && p.filterIndex === i
           })

@@ -2,6 +2,7 @@ import { PlayerController } from "../../../../core/player/playerController.js";
 import { LocalStore } from "../../../../core/storage/localStore.js";
 import { catchUpAction } from "../../../../livetv/data/catchUpAction.js";
 import { LiveTvGuide } from "../../../../livetv/data/liveTvGuide.js";
+import { isLocked } from "../../../../livetv/data/liveTvLock.js";
 import { ALL_CHANNELS_GROUP, LiveTvRepository } from "../../../../livetv/data/liveTvRepository.js";
 import { LiveTvSources } from "../../../../livetv/data/liveTvSources.js";
 import {
@@ -197,7 +198,9 @@ class LivePlayerOverlay {
   onPlaybackFailure() {
     if (this.switching) return true;
     if (!this.backups.length) return false;
-    const next = nextFeedAfterFailure(this.feed, this.backups, this.recovery);
+    // A locked copy never takes over by itself: that would ask for the PIN out of nowhere.
+    const open = this.backups.filter(({ source, channel }) => !isLocked(source.id, channel));
+    const next = open.length ? nextFeedAfterFailure(this.feed, open, this.recovery) : null;
     return next ? this.tune(next.feed, { ...next.state, anchor: this.backupAnchor }) : false;
   }
 
@@ -211,7 +214,7 @@ class LivePlayerOverlay {
     if (!params) return false;
     this.switching = true;
     const sameSource = feed.source.id === this.feed.source.id;
-    void Router.navigate(
+    const change = Router.navigate(
       "player",
       {
         ...params,
@@ -224,6 +227,12 @@ class LivePlayerOverlay {
       },
       { replaceHistory: true }
     );
+    // The new channel is locked and its PIN wasn't entered: this one goes on.
+    void Promise.resolve(change).then((opened) => {
+      if (opened !== false) return;
+      this.switching = false;
+      this.show();
+    });
     return true;
   }
 

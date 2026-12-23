@@ -1,3 +1,4 @@
+import { countryFlagArtwork } from "../../../components/countryFlags.js";
 import { pageIcon } from "./sportsPageIcons.js";
 // Modern Follow page (MuiFollowPage.kt / MuiLeagueList.kt).
 import { escapeHtml, escapeAttribute } from "../../home/homeUtils.js";
@@ -45,34 +46,7 @@ function flag(l) {
   const { flag: code, label } = origin;
   if (!label) return '<span class="sports-follow-flag is-empty" aria-hidden="true"></span>';
   const drawn = code === "gb-eng" ? "eng" : code === "gb-sct" ? "sco" : "";
-  const bands = {
-    fr: ["#0055a4", "#fff", "#ef4135"],
-    it: ["#009246", "#fff", "#ce2b37"],
-    de: ["#000", "#dc0000", "#ffce00"],
-    es: ["#aa151b", "#f1bf00", "#aa151b"],
-    nl: ["#ae1c28", "#fff", "#21468b"],
-    ar: ["#75aadb", "#fff", "#75aadb"],
-    be: ["#000", "#fae042", "#ed2939"],
-    mx: ["#006847", "#fff", "#ce1126"],
-    at: ["#ed2939", "#fff", "#ed2939"],
-    ru: ["#fff", "#0039a6", "#d52b1e"]
-  };
-  const colors = bands[code];
-  const vertical = ["fr", "it", "be", "mx"].indexOf(code) >= 0;
-  const boxes = colors
-    ?.map(
-      (color, i) =>
-        `<rect x="${vertical ? i * 14 : 0}" y="${vertical ? 0 : i * 14}" width="${vertical ? 14 : 42}" height="${vertical ? 42 : 14}" fill="${color}"/>`
-    )
-    .join("");
-  const custom = {
-    us: '<rect width="42" height="42" fill="#fff"/><path d="M0 3h42M0 15h42M0 27h42M0 39h42" stroke="#b22234" stroke-width="6"/><rect width="22" height="22" fill="#3c3b6e"/>',
-    eu: '<rect width="42" height="42" fill="#003399"/><circle cx="21" cy="21" r="11" fill="none" stroke="#ffcc00" stroke-width="3" stroke-dasharray="2 4"/>',
-    br: '<rect width="42" height="42" fill="#009c3b"/><path d="M3 21 21 8l18 13-18 13Z" fill="#ffdf00"/><circle cx="21" cy="21" r="8" fill="#002776"/>',
-    ca: '<rect width="42" height="42" fill="#fff"/><path d="M0 0h9v42H0zM33 0h9v42h-9zM21 9l3 8 4-2-1 6 4 2-9 5v6h-2v-6l-9-5 4-2-1-6 4 2z" fill="#d80621"/>',
-    jp: '<rect width="42" height="42" fill="#fff"/><circle cx="21" cy="21" r="10" fill="#bc002d"/>'
-  }[code];
-  const art = boxes || custom;
+  const art = drawn ? "" : countryFlagArtwork(code);
   return `<span class="sports-follow-flag flag-${drawn}${!drawn && !art && code ? " is-code" : ""}" title="${escapeAttribute(label)}">${drawn ? "" : art ? `<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">${art}</svg>` : code ? escapeHtml(code.toUpperCase()) : pageIcon("globe")}</span>`;
 }
 

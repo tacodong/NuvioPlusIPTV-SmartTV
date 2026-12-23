@@ -167,6 +167,11 @@ export function createRouterMethods02() {
       if (routeName === "plugins" && Platform.isTizen() && !TizenCapabilities.canUsePlugins()) {
         return;
       }
+      // Live TV (fork): a locked channel asks for its PIN first, whichever screen opened it.
+      if (routeName === "player" && params?.lockedChannelId) {
+        params = await this.unlockLiveTvParams?.(params);
+        if (!params) return false;
+      }
       const navigationStart = ROUTER_PERF_DEBUG ? routerPerfNow() : 0;
 
       this.cancelPendingHistoryBackFallback?.();

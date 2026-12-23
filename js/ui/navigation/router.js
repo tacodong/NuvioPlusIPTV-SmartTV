@@ -8,6 +8,8 @@ import { ProfileSelectionScreen } from "../../core/profile/profileSelectionScree
 import { ExperienceModeSelectionScreen } from "../screens/onboarding/experienceModeSelectionScreen.js";
 import { EssentialAddonSetupScreen } from "../screens/onboarding/essentialAddonSetupScreen.js";
 import { LiveTvScreen } from "../screens/livetv/liveTvScreen.js";
+// Live TV (fork)
+import { unlockParams } from "../screens/livetv/liveTvLockGate.js";
 // Live TV (fork): Sports
 import { SportsScreen } from "../screens/sports/sportsScreen.js";
 import { Platform } from "../../platform/index.js";
@@ -197,6 +199,8 @@ Object.assign(Router, {
     liveTv: LiveTvScreen,
     sports: SportsScreen // Live TV (fork)
   },
+  // Live TV (fork)
+  unlockLiveTvParams: unlockParams,
   ...createRouterMethods01(),
   ...createRouterMethods02(),
   ...createRouterMethods03()

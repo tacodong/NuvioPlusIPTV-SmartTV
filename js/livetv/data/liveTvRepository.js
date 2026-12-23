@@ -449,7 +449,15 @@ export const LiveTvRepository = {
     }));
     return {
       ...(isLocked(source.id, channel)
-        ? { lockedSourceId: source.id, lockedChannelId: channel.id }
+        ? {
+            lockedSourceId: source.id,
+            lockedChannelId: channel.id,
+            lockedChannel: {
+              id: channel.id,
+              ...(channel.originalId ? { originalId: channel.originalId } : {}),
+              group: channel.group || ""
+            }
+          }
         : {}),
       streamUrl: streamCandidates[0].url,
       itemId: `livetv:${source.id}:${channel.id}`,
