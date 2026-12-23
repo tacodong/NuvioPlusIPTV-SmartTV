@@ -229,7 +229,8 @@ export function createHomeScreenMethods18() {
           const cards = Array.from(track.querySelectorAll(".home-content-card.focusable"));
           // A parked section has no geometry to read; its rows follow from the
           // column count measured on the sections in layout.
-          const gridRows = this.homeGridColumnCount ? chunkHomeGridCards(cards, this.homeGridColumnCount) : groupNodesByOffsetTop(cards);
+          const columnCount = track.homeLiveColumns || this.homeGridColumnCount; // Live TV (fork): wider cards
+          const gridRows = columnCount ? chunkHomeGridCards(cards, columnCount) : groupNodesByOffsetTop(cards);
           gridRows.forEach((rowNodes) => {
             if (rowNodes.length) {
               rows.push(rowNodes);

@@ -25,7 +25,8 @@ function scaleUiPx(value) {
 export function createHomeScreenMethods24() {
   const HOME_BOUNDED_HYDRATION_PACE_QUIET_MS = 230;
   const HOME_ACTIVE_STEPPING_QUIET_MS = 1450;
-  const PENDING_ARTWORK_SELECTOR = ".content-poster[data-src], .home-poster-landscape-logo[data-src], .home-continue-bg[data-src]";
+  const PENDING_ARTWORK_SELECTOR =
+    ".content-poster[data-src], .home-poster-landscape-logo[data-src], .home-continue-bg[data-src], .home-live-img[data-src]";
   const hasNearbyPendingArtwork = (anchorNode) => {
     if (!anchorNode) {
       return false;

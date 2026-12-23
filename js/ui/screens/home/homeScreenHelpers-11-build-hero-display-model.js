@@ -3,6 +3,7 @@ import { renderHeroMdbListRatings } from "./homeMdbListRatings.js";
 
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
 
+import { isLiveHero, liveHeroPresentation } from "../../../livetv/home/homeLiveRowsHero.js"; // Live TV (fork)
 import { showHomeRatings } from "../../../core/util/imdbRatingVisibility.js";
 
 import { I18n } from "../../../i18n/index.js";
@@ -114,6 +115,10 @@ export function buildHeroDisplayModel(hero, layoutMode, layoutPrefs = null) {
 }
 
 export function buildModernHeroPresentation(hero, layoutPrefs = null) {
+  // Live TV (fork)
+  if (isLiveHero(hero)) {
+    return liveHeroPresentation(hero);
+  }
   if (isCollectionFolderItem(hero)) {
     const normalizedCollection = normalizeCollectionFolderItem(hero);
     if (!normalizedCollection) {

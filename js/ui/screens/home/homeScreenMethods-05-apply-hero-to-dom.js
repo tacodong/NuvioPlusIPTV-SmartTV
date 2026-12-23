@@ -448,6 +448,9 @@ export function createHomeScreenMethods05() {
       }
       if (node.dataset.rowIndex != null && node.dataset.itemIndex != null) {
         const row = this.rows?.[Number(node.dataset.rowIndex)] || null;
+        if (row?.rowKind === "livetv") {
+          return this.homeLiveHero(row, node); // Live TV (fork)
+        }
         const item = row?.result?.data?.items?.[Number(node.dataset.itemIndex)] || null;
         return normalizeHomeRowItem(row, item);
       }

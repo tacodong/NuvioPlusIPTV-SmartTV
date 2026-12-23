@@ -7,6 +7,7 @@ export function createHomeScreenMethods30() {
 
   return {
     cleanup({ discardPreservedDom = false } = {}) {
+      this.stopHomeLiveRows?.(); // Live TV (fork)
       this.homeRowWindow?.destroy();
       this.homeRowWindow = null;
       this.homeRowWindowRoot = null;
@@ -250,6 +251,7 @@ export function createHomeScreenMethods30() {
       }
     },
     resetForSignOut() {
+      this.stopHomeLiveRows?.({ forget: true }); // Live TV (fork)
       const hadActiveState = Boolean(
         this.boundHomeEventContainer ||
         this.homeRowWindow ||

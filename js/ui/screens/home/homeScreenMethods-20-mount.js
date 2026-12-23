@@ -170,6 +170,7 @@ export function createHomeScreenMethods20() {
         this.scheduleHomeLazyImageHydration();
         this.scheduleReturnFocusRestore();
         this.ensureStartupSyncSubscription();
+        this.startHomeLiveRows?.(); // Live TV (fork)
         this.refreshHomeAfterRouteReturn({
           preserveReturnState: true,
           reason: "route-resume"
@@ -199,6 +200,7 @@ export function createHomeScreenMethods20() {
         this.homeLoadToken = (this.homeLoadToken || 0) + 1;
         this.render();
         this.ensureStartupSyncSubscription();
+        this.startHomeLiveRows?.(); // Live TV (fork)
         this.refreshHomeAfterRouteReturn({
           preserveReturnState: Boolean(navigationContext?.isBackNavigation || returnFocusState?.layoutMode),
           reason: "route-return"
@@ -247,6 +249,7 @@ export function createHomeScreenMethods20() {
       // responsive while the existing progressive loader fills the rows.
       const loadToken = this.homeLoadToken;
       this.scheduleInitialHomeLoadTimeout();
+      this.startHomeLiveRows?.(); // Live TV (fork)
       void this.loadData({ background: false })
         .then(() => {
           if (loadToken !== this.homeLoadToken || Router.getCurrent() !== "home") {
@@ -280,7 +283,9 @@ export function createHomeScreenMethods20() {
       const requestId = Number(this.watchedTitleProjectionRequestId || 0) + 1;
       this.watchedTitleProjectionRequestId = requestId;
       const baseWatchedItems = this.watchedItems;
-      const catalogItems = (this.rows || []).flatMap((row) => (Array.isArray(row?.result?.data?.items) ? row.result.data.items : []));
+      const catalogItems = (this.withoutHomeLiveRows?.(this.rows) || this.rows || []).flatMap((row) =>
+        Array.isArray(row?.result?.data?.items) ? row.result.data.items : []
+      );
       if (!catalogItems.length || !Array.isArray(this.watchedItems)) {
         return;
       }

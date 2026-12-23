@@ -187,7 +187,7 @@ function compactRow(row = {}) {
 /** Bound what is written to disk; Home still owns the full in-memory rows. */
 export function compactHomeCatalogRows(rows = []) {
   return (Array.isArray(rows) ? rows : [])
-    .filter((row) => row?.rowKind !== "collection")
+    .filter((row) => row?.rowKind !== "collection" && row?.rowKind !== "livetv") // Live TV (fork)
     .slice(0, MAX_ROWS)
     .map(compactRow)
     .filter(Boolean);

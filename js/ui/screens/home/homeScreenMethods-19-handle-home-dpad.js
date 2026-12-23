@@ -119,6 +119,7 @@ export function createHomeScreenMethods19() {
         return true;
       }
 
+      if (direction === "left" || direction === "right") this.followHomeLiveRow?.(current); // Live TV (fork)
       const row = Number(current.dataset.navRow || 0);
       const col = Number(current.dataset.navCol || 0);
       const rowNodes = nav.rows[row] || [];
@@ -210,6 +211,11 @@ export function createHomeScreenMethods19() {
           }
           if (action === "openCatalogSeeAll") {
             this.openCatalogSeeAllFromNode(target);
+            return;
+          }
+          // Live TV (fork)
+          if (this.isHomeLiveAction?.(action)) {
+            void this.openHomeLiveCard(target);
             return;
           }
           if (action === "resumeProgress") {

@@ -1,3 +1,4 @@
+import { homeLiveCardMarkup } from "../../../livetv/home/homeLiveRowsCards.js"; // Live TV (fork)
 import { customPosterForItem } from "../../../core/poster/customPoster.js";
 import { Router } from "../../navigation/routerState.js";
 
@@ -34,6 +35,10 @@ export function createPosterCardMarkup(
   watchedTitleIds = null,
   posterSettings
 ) {
+  // Live TV (fork)
+  if (rowData?.rowKind === "livetv") {
+    return homeLiveCardMarkup(item, rowIndex, itemIndex, String(rowData.homeCatalogKey || ""));
+  }
   // Smart-TV runtimes hand every poster to the lazy hydration pass rather than
   // letting the markup load it straight away. An eager src decodes the artwork
   // at its natural size the moment the row mounts, so a home screen with fifty

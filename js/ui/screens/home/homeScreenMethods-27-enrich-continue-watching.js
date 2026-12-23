@@ -483,6 +483,7 @@ export function createHomeScreenMethods27() {
       return lookupPromise;
     },
     pickHeroItem(rows) {
+      rows = this.withoutHomeLiveRows?.(rows) || rows; // Live TV (fork)
       for (const row of rows) {
         const first = row.result?.data?.items?.[0];
         if (first) {
@@ -492,6 +493,7 @@ export function createHomeScreenMethods27() {
       return null;
     },
     collectHeroCandidates(rows) {
+      rows = this.withoutHomeLiveRows?.(rows) || rows; // Live TV (fork)
       const flat = [];
       const selectedKeys = new Set(this.layoutPrefs?.heroCatalogKeys || []);
       const eligibleRows = selectedKeys.size ? (rows || []).filter((row) => selectedKeys.has(String(row?.homeCatalogKey || ""))) : rows;

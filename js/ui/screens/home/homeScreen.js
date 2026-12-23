@@ -29,6 +29,7 @@ import { createHomeScreenMethods28 } from "./homeScreenMethods-28-on-key-down.js
 import { createHomeScreenMethods29 } from "./homeScreenMethods-29-setup-modern-track-scroll-pagination.js";
 import { createHomeScreenMethods30 } from "./homeScreenMethods-30-cleanup.js";
 import { createHomeScreenMethods31 } from "./homeScreenMethods-31-modern-row-fade.js";
+import { createHomeLiveRowsMethods } from "../../../livetv/home/homeLiveRowsScreen.js"; // Live TV (fork)
 
 export * from "./homeScreenContext.js";
 export const HomeScreen = {
@@ -62,5 +63,6 @@ export const HomeScreen = {
   ...createHomeScreenMethods28(),
   ...createHomeScreenMethods29(),
   ...createHomeScreenMethods30(),
-  ...createHomeScreenMethods31()
+  ...createHomeScreenMethods31(),
+  ...createHomeLiveRowsMethods() // Live TV (fork)
 };
