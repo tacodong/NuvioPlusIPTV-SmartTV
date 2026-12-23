@@ -650,9 +650,8 @@ export const LiveTvScreen = {
           : group
             ? LiveTvRepository.channelsInGroup(group.id === FAVORITES ? null : group.id)
             : [];
-    const options = LiveTvChannelPrefs.get(this.source?.id, "layout", "channels");
     const channels =
-      group?.id === FAVORITES || options.hasHidden
+      group?.id === FAVORITES || LiveTvChannelPrefs.hasHidden(this.source?.id)
         ? raw.filter(
             (channel) =>
               !LiveTvRepository.isHidden(channel) &&
@@ -1788,8 +1787,6 @@ export const LiveTvScreen = {
 
   setPreference(kind, id, change) {
     const sourceId = this.source.id;
-    if (change.hidden)
-      LiveTvChannelPrefs.update(sourceId, "layout", "channels", { hasHidden: true });
     LiveTvChannelPrefs.update(sourceId, kind, id, change);
     this.refreshAfterPreferences();
   },

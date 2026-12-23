@@ -51,6 +51,14 @@ export const LiveTvChannelPrefs = {
     listeners.add(listener);
     return () => listeners.delete(listener);
   },
+  // Whether this playlist hides anything, from any screen. Lets the guide skip
+  // filtering a long list when it doesn't.
+  hasHidden(sourceId) {
+    const source = read()[sourceId] || {};
+    return [source.channels, source.groups].some((entries) =>
+      Object.keys(entries || {}).some((id) => entries[id]?.hidden === true)
+    );
+  },
   isHidden(sourceId, channel) {
     return (
       this.get(sourceId, "channels", channel.originalId || channel.id).hidden === true ||
