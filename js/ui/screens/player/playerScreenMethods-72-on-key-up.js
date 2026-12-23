@@ -20,6 +20,7 @@ export function createPlayerScreenMethods72() {
 
   return {
     onKeyUp(event) {
+      if (this.livePlayerOverlay?.onKeyUp(event)) return;
       const keyCode = Number(event?.keyCode || 0);
       if (this.chaptersPanelVisible || this.episodeOptionsDialogVisible) {
         return;
