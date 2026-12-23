@@ -1,3 +1,4 @@
+import { pageIcon } from "./sportsPageIcons.js";
 // Modern Follow page (MuiFollowPage.kt / MuiLeagueList.kt).
 import { escapeHtml, escapeAttribute } from "../../home/homeUtils.js";
 import { clamp, teamLogo } from "../sportsParts.js";
@@ -35,11 +36,34 @@ function flag(l) {
   const { flag: code, label } = leagueOrigin(l);
   if (!label) return "";
   const drawn = code === "gb-eng" ? "eng" : code === "gb-sct" ? "sco" : "";
-  const symbol =
-    code && /^[a-z]{2}$/.test(code)
-      ? String.fromCodePoint(...code.split("").map((c) => 127462 + c.charCodeAt(0) - 97))
-      : "🌐";
-  return `<span class="sports-follow-flag flag-${drawn}" title="${escapeAttribute(label)}">${drawn ? "" : symbol}</span>`;
+  const bands = {
+    fr: ["#0055a4", "#fff", "#ef4135"],
+    it: ["#009246", "#fff", "#ce2b37"],
+    de: ["#000", "#dc0000", "#ffce00"],
+    es: ["#aa151b", "#f1bf00", "#aa151b"],
+    nl: ["#ae1c28", "#fff", "#21468b"],
+    ar: ["#75aadb", "#fff", "#75aadb"],
+    be: ["#000", "#fae042", "#ed2939"],
+    mx: ["#006847", "#fff", "#ce1126"],
+    at: ["#ed2939", "#fff", "#ed2939"],
+    ru: ["#fff", "#0039a6", "#d52b1e"]
+  };
+  const colors = bands[code];
+  const vertical = ["fr", "it", "be", "mx"].indexOf(code) >= 0;
+  const boxes = colors
+    ?.map(
+      (color, i) =>
+        `<rect x="${vertical ? i * 14 : 0}" y="${vertical ? 0 : i * 14}" width="${vertical ? 14 : 42}" height="${vertical ? 42 : 14}" fill="${color}"/>`
+    )
+    .join("");
+  const custom = {
+    us: '<rect width="42" height="42" fill="#fff"/><path d="M0 3h42M0 15h42M0 27h42M0 39h42" stroke="#b22234" stroke-width="6"/><rect width="22" height="22" fill="#3c3b6e"/>',
+    eu: '<rect width="42" height="42" fill="#003399"/><circle cx="21" cy="21" r="11" fill="none" stroke="#ffcc00" stroke-width="3" stroke-dasharray="2 4"/>',
+    br: '<rect width="42" height="42" fill="#009c3b"/><path d="M3 21 21 8l18 13-18 13Z" fill="#ffdf00"/><circle cx="21" cy="21" r="8" fill="#002776"/>',
+    jp: '<rect width="42" height="42" fill="#fff"/><circle cx="21" cy="21" r="10" fill="#bc002d"/>'
+  }[code];
+  const art = boxes || custom;
+  return `<span class="sports-follow-flag flag-${drawn}${!drawn && !art && code ? " is-code" : ""}" title="${escapeAttribute(label)}">${drawn ? "" : art ? `<svg width="42" height="42" viewBox="0 0 42 42" aria-hidden="true">${art}</svg>` : code ? escapeHtml(code.toUpperCase()) : pageIcon("globe")}</span>`;
 }
 
 function following(f) {
@@ -118,7 +142,7 @@ function railHtml(ed, m) {
         "rail",
         i,
         "sports-follow-rail-row",
-        `<span>${s === FOL ? "★　Following" : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
+        `<span>${s === FOL ? `${pageIcon("star")} Following` : escapeHtml(SPORTS[s]?.label || s)}</span><small>${total}</small>`,
         i === ed.rail
       );
     })
@@ -152,7 +176,7 @@ function rightHtml(ed, m) {
         "row",
         start + j,
         `sports-follow-team mui-card${selected ? " is-followed" : ""}`,
-        `${t.logo && m.sport === FOL ? t.logo : m.sport === FOL ? "" : teamLogo(t, 47)}<span>${escapeHtml(t.label || t.name)}</span>${selected ? "<i>✓</i>" : ""}`
+        `${t.logo && m.sport === FOL ? t.logo : m.sport === FOL ? "" : teamLogo(t, 47)}<span>${escapeHtml(t.label || t.name)}</span>${selected ? `<i>${pageIcon("check")}</i>` : ""}`
       );
     })
     .join("");
@@ -174,12 +198,12 @@ function rightHtml(ed, m) {
           "league",
           first + i,
           "mui-pill",
-          `${flag(l)}${escapeHtml(l.name)}${mine(m.f, l.id) ? " ✓" : ""}`,
+          `${flag(l)}${escapeHtml(l.name)}${mine(m.f, l.id) ? pageIcon("check") : ""}`,
           l.id === m.league.id
         )
       )
       .join("")}</div>
-    <div class="sports-follow-toolbar"><div><b>${flag(m.league)}${escapeHtml(m.league.name)}</b></div>${action("tools", 0, "mui-pill", isEvery ? "✓ Following Every Game" : "+ Follow Every Game", isEvery)}</div>`
+    <div class="sports-follow-toolbar"><div><b>${flag(m.league)}${escapeHtml(m.league.name)}</b></div>${action("tools", 0, "mui-pill", isEvery ? `${pageIcon("check")} Following Every Game` : `${pageIcon("add")} Follow Every Game`, isEvery)}</div>`
         : "";
   return `${top}<div class="sports-follow-grid">${grid || `<small>${m.sport === FOL ? "Nothing yet. Pick some teams or leagues to follow." : ed.loaded !== ed.league ? "Getting the teams…" : "No teams to show."}</small>`}</div>`;
 }
@@ -187,7 +211,7 @@ function rightHtml(ed, m) {
 export function renderEditor(host, state) {
   const ed = state.editor,
     m = model(host, ed);
-  return `<div class="sports-follow mui-screen"><div class="sports-follow-head"><div><b>${m.list ? "Edit League List" : "Pick Your Teams"}</b><small>${m.list ? "OK turns a league on or off. Hold OK to move it." : "Pick the teams and leagues you want to follow."}</small></div>${action("head", 0, "mui-pill", "☆ Pick Your Teams", !m.list)}${action("head", 1, "mui-pill", "✓ Edit League List", m.list)}${action("head", 2, "mui-round", "×")}</div><div class="sports-follow-content"><div class="sports-follow-rail">${railHtml(ed, m)}</div><div class="sports-follow-right">${rightHtml(ed, m)}</div></div></div>`;
+  return `<div class="sports-follow mui-screen"><div class="sports-follow-head"><div><b>${m.list ? "Edit League List" : "Pick Your Teams"}</b><small>${m.list ? "OK turns a league on or off. Hold OK to move it." : "Pick the teams and leagues you want to follow."}</small></div>${action("head", 0, "mui-pill", `${pageIcon("star")} Pick Your Teams`, !m.list)}${action("head", 1, "mui-pill", `${pageIcon("check")} Edit League List`, m.list)}${action("head", 2, "mui-round", pageIcon("close"))}</div><div class="sports-follow-content"><div class="sports-follow-rail">${railHtml(ed, m)}</div><div class="sports-follow-right">${rightHtml(ed, m)}</div></div></div>`;
 }
 
 export function editorFocus(host, state, root) {
@@ -479,8 +503,8 @@ const ARRANGE_DIALOG = {
       <div class="mysports-arrange-row${row === i && state.index < done ? " is-on" : ""}">
         <span class="mysports-arrange-n">${i + 1}</span>
         <span class="mysports-arrange-name">${escapeHtml(arrangeName(k, f))}</span>
-        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2}"><span class="sports-pill-label">▲</span></button>
-        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 + 1 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2 + 1}"><span class="sports-pill-label">▼</span></button>
+        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2}"><span class="sports-pill-label">${pageIcon("up")}</span></button>
+        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 + 1 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2 + 1}"><span class="sports-pill-label">${pageIcon("down")}</span></button>
       </div>`
     );
     return `

@@ -1,3 +1,4 @@
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 // Sports (Nuvio + IPTV): the game page's tabs (Android gameExtrasTabs in
 // SportsGameExtras.kt, the Overview box in SportsScreen.kt). Overview, then
 // every panel ESPN has something for, in the Android order:
@@ -166,7 +167,7 @@ const PLAYER_DIALOG = {
             ? `<div class="sgt-title">THIS GAME</div><div class="sgt-dlg-game">${escapeHtml(pick.thisGame)}</div>`
             : ""
         }
-        <button type="button" class="sports-pill sports-action focusable sgt-dlg-back" data-zone="dialog" data-pos="0"><span class="sports-pill-label">‹  Back</span></button>
+        <button type="button" class="sports-pill sports-action focusable sgt-dlg-back" data-zone="dialog" data-pos="0"><span class="sports-pill-label">${pageIcon("left")} Back</span></button>
       </div>`;
   },
   // Sized to what it shows (the dialog box is tall by default).

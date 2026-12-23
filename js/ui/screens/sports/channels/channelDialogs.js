@@ -396,12 +396,14 @@ function orderRows(host, state) {
       cells: [
         { label: qualityLabel(q), wide: true, press: () => {} },
         {
-          label: "▲",
+          label: "Move up",
+          icon: "up",
           disabled: i === 0,
           press: () => update({ backupQualityOrder: moved(qualities, i, -1).join(",") })
         },
         {
-          label: "▼",
+          label: "Move down",
+          icon: "down",
           disabled: i === qualities.length - 1,
           press: () => update({ backupQualityOrder: moved(qualities, i, 1).join(",") })
         }
@@ -418,12 +420,14 @@ function orderRows(host, state) {
       cells: [
         { label: nameOf(g), wide: true, press: () => {} },
         {
-          label: "▲",
+          label: "Move up",
+          icon: "up",
           disabled: i === 0,
           press: () => update({ preferredGroups: moved(groups, i, -1) })
         },
         {
-          label: "▼",
+          label: "Move down",
+          icon: "down",
           disabled: i === groups.length - 1,
           press: () => update({ preferredGroups: moved(groups, i, 1) })
         },

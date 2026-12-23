@@ -1,3 +1,4 @@
+import { pageIcon } from "../mysports/sportsPageIcons.js";
 import { escapeAttribute, escapeHtml } from "../../home/homeUtils.js";
 import { leagueOf, shownLeagues } from "../../../../livetv/sports/sportsCatalog.js";
 import {
@@ -153,9 +154,9 @@ function standingLine(row, columns, { marked, friends, form, live, i }) {
   const color = row.color ? bandStyle(row) : "";
   const zoneColor = row.zone?.color ? `;border-left:4px solid ${row.zone.color}` : "";
   return `<div class="sports-tables-line sports-tables-row${active || friend ? " is-marked" : ""}${i == null ? "" : " focusable"}"${focus} style="${escapeAttribute(color + zoneColor)}">
-    <span class="sports-tables-pos">${row.pos}${row.change ? `<small class="${row.change > 0 ? "is-up" : "is-down"}">${row.change > 0 ? "▲" : "▼"}${Math.abs(row.change)}</small>` : ""}</span>
+    <span class="sports-tables-pos">${row.pos}${row.change ? `<small class="${row.change > 0 ? "is-up" : "is-down"}">${pageIcon(row.change > 0 ? "up" : "down")}${Math.abs(row.change)}</small>` : ""}</span>
     ${teamLogo(row, 40, "sports-tables-logo")}
-    <span class="sports-tables-name">${escapeHtml(name)}${friend ? ' <span class="sports-tables-star">★</span>' : ""}${row.clincher ? ` <small class="${row.clincher.toLowerCase() === "e" ? "is-down" : "is-up"}">${escapeHtml(row.clincher)}</small>` : ""}</span>
+    <span class="sports-tables-name">${escapeHtml(name)}${friend ? ` <span class="sports-tables-star">${pageIcon("star")}</span>` : ""}${row.clincher ? ` <small class="${row.clincher.toLowerCase() === "e" ? "is-down" : "is-up"}">${escapeHtml(row.clincher)}</small>` : ""}</span>
     ${columns.map(([key]) => `<span class="sports-tables-stat${widthClass(key)}${/^(points|winPercent)$/.test(key) ? " is-strong" : ""}">${escapeHtml(row.values[key] || "–")}</span>`).join("")}
     ${live ? `<span class="sports-tables-form sports-tables-live">${escapeHtml([row.liveScore, row.liveClock].filter(Boolean).join(" · "))}</span>` : form ? `<span class="sports-tables-form">${(form.get(row.id) || []).map((r) => `<i class="result-${r}" title="${r}"></i>`).join("")}</span>` : ""}</div>`;
 }
@@ -341,7 +342,7 @@ const teamCard = {
       )
       .sort((a, b) => a.startMs - b.startMs)[0];
     state.next = next;
-    return `<div class="sports-dialog-title sports-tables-team-card">${teamLogo(row, 52, "sports-tables-logo")}${escapeHtml(row.name)}${marked ? " ★" : ""}</div><div class="sports-dialog-sub">${escapeHtml([`#${row.pos} in ${group.name}`, row.record, row.home ? `Home ${row.home}` : "", row.road ? `Road ${row.road}` : "", row.zone?.label].filter(Boolean).join(" · "))}</div>
+    return `<div class="sports-dialog-title sports-tables-team-card">${teamLogo(row, 52, "sports-tables-logo")}${escapeHtml(row.name)}${marked ? pageIcon("star") : ""}</div><div class="sports-dialog-sub">${escapeHtml([`#${row.pos} in ${group.name}`, row.record, row.home ? `Home ${row.home}` : "", row.road ? `Road ${row.road}` : "", row.zone?.label].filter(Boolean).join(" · "))}</div>
       ${next ? `<div class="sports-dialog-row focusable" data-zone="dialog" data-pos="0"><span>${escapeHtml(`Next: ${next.title} · ${fullDate(next.startMs)}`)}</span></div>` : '<div class="sports-dialog-row focusable" data-zone="dialog" data-pos="0">Close</div>'}`;
   },
   onKey(host, code, state) {
