@@ -947,3 +947,146 @@
   color: #b3b3b3;
   font-size: 24px;
 }
+
+/* GuideNameCell, GuideTitleTag and PreviewInfo (MuiGuide / MuiLiveTv). */
+.livetv-tab-guide .livetv-row-channel .livetv-row-logo {
+  width: 106px;
+  height: 70px;
+}
+.livetv-tab-guide .livetv-channel-copy {
+  -webkit-flex: 1;
+  flex: 1;
+}
+.livetv-tab-guide .livetv-channel-copy .livetv-row-number {
+  display: block;
+  width: auto;
+  text-align: left;
+  margin-top: 3px;
+}
+.livetv-channel-slots {
+  display: -webkit-flex;
+  display: flex;
+  margin-right: 7px;
+  color: #b3b3b3;
+  font-size: 17px;
+}
+.livetv-channel-slots > span {
+  display: block;
+  width: 20px;
+  text-align: center;
+}
+.livetv-channel-slots > span:last-child {
+  width: 39px;
+}
+.livetv-row-logo.is-empty,
+.livetv-preview-logo.is-empty {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  color: #ddd;
+  font-weight: 700;
+  font-size: 25px;
+}
+.livetv-row .mui-tag,
+.livetv-hero .mui-tag,
+.livetv-preview-show .mui-tag {
+  font-size: 18px;
+  font-weight: 900;
+}
+.livetv-row .mui-tag.is-live,
+.livetv-hero .mui-tag.is-live,
+.livetv-preview-show .mui-tag.is-live {
+  background: rgba(255, 90, 95, 0.18);
+  color: #ff5a5f;
+}
+.livetv-tag-new {
+  background: rgba(var(--secondary-color-rgb-legacy), 0.18);
+}
+.livetv-now-line {
+  top: 74px;
+  bottom: auto;
+  width: 3px;
+  opacity: 1;
+  background: #ff5a5f;
+}
+.livetv-tab-guide .livetv-grid::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 35px;
+  background: linear-gradient(transparent, #0d0d0d);
+}
+.livetv-preview-logo {
+  display: block;
+  width: 126px;
+  height: 84px;
+  border-radius: 15px;
+  overflow: hidden;
+  background: #353535;
+}
+.livetv-preview-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.livetv-preview-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.livetv-archive-mark {
+  margin-left: 8px;
+  color: var(--secondary-color, #fff);
+}
+.livetv-popup-layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 25;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-justify-content: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+.livetv-popup {
+  width: 820px;
+  padding: 32px;
+}
+.livetv-popup h2 {
+  margin: 0 0 18px;
+  font-size: 36px;
+}
+.livetv-popup p {
+  white-space: pre-line;
+  max-height: 230px;
+  overflow: auto;
+  font-size: 24px;
+  color: #ccc;
+}
+.livetv-popup button {
+  display: block;
+  border: 0;
+  border-radius: 20px;
+  width: 100%;
+  background: #2d2d2d;
+  color: #fff;
+  text-align: left;
+  font-size: 25px;
+  padding: 16px 20px;
+  margin-top: 9px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

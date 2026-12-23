@@ -10,6 +10,7 @@ import {
   xtreamLogin,
   xtreamShortEpg
 } from "./xtreamClient.js";
+import { buildCatchupUrl, catchupAlternatives, isCatchupAvailable } from "./catchupUrlBuilder.js";
 import { LiveTvGuide } from "./liveTvGuide.js";
 import { isSportsOnly, LiveTvSources } from "./liveTvSources.js";
 import { LiveTvChannelPrefs } from "./liveTvChannelPrefs.js";
@@ -260,7 +261,8 @@ export const LiveTvRepository = {
             signature,
             savedAt: fresh ? saved.savedAt : Date.now(),
             channels,
-            formats: data.account?.formats || []
+            formats: data.account?.formats || [],
+            timezone: data.account?.timezone || ""
           });
           LiveTvGuide.attachSports(source, { epgUrl: data.epgUrl, channels });
         } catch (_) {
@@ -402,6 +404,43 @@ export const LiveTvRepository = {
       returnRoute,
       returnRouteParams,
       streamCandidates
+    };
+  },
+
+  archivePlaybackParams(source, channel, programme, { now = Date.now() } = {}) {
+    if (!isCatchupAvailable(channel, programme, now)) return null;
+    const live = this.playbackParams(source, channel);
+    if (!live) return null;
+    const serverTimezone =
+      loaded?.sourceId === source.id ? loaded.account?.timezone : sports.get(source.id)?.timezone;
+    const primary = buildCatchupUrl(
+      live.streamUrl,
+      channel.catchup,
+      programme.start,
+      programme.end,
+      { now, preferHls: true, serverTimezone }
+    );
+    if (!/^https?:\/\//i.test(primary || "")) return null;
+    const variants = catchupAlternatives(primary, {
+      serverTimezone,
+      airedMinutes: Math.floor((now - programme.start) / 60000)
+    });
+    const streamCandidates = [primary, ...variants].map((url, index) => ({
+      ...live.streamCandidates[0],
+      url,
+      id: `${live.itemId}:archive:${programme.start}:${index}`,
+      name: programme.title,
+      title: programme.title,
+      addonName: "Catch-up"
+    }));
+    return {
+      ...live,
+      streamUrl: primary,
+      streamCandidates,
+      itemId: `${live.itemId}:archive:${programme.start}`,
+      videoId: streamCandidates[0].id,
+      playerTitle: programme.title,
+      playerSubtitle: channel.name
     };
   },
 

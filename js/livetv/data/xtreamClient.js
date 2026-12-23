@@ -201,6 +201,18 @@ export async function xtreamShortEpg(source, streamId, limit = 4) {
       timeoutMs: 15000
     }
   );
+  return parseListings(data);
+}
+
+export async function xtreamArchiveEpg(source, streamId) {
+  const data = await fetchJson(
+    apiUrl(source, "get_simple_data_table", `&stream_id=${encodeURIComponent(streamId)}`),
+    { headers: headersFor(source), timeoutMs: 20000 }
+  );
+  return parseListings(data);
+}
+
+function parseListings(data) {
   const listings = Array.isArray(data?.epg_listings) ? data.epg_listings : [];
   return listings
     .map((entry) => ({

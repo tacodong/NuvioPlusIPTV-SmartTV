@@ -61,7 +61,8 @@ export function parseM3u(text, { includeVod = false } = {}) {
           number: attributes["tvg-chno"] || attributes["channel-number"] || "",
           catchup: attributes.catchup || "",
           catchupDays: attributes["catchup-days"] || attributes["tvg-rec"] || "",
-          catchupSource: attributes["catchup-source"] || ""
+          catchupSource: attributes["catchup-source"] || "",
+          catchupCorrection: Number(attributes["catchup-correction"]) || 0
         };
         pendingGroup = "";
       } else if (upper.slice(0, 8) === "#EXTGRP:") {
@@ -93,6 +94,7 @@ export function parseM3u(text, { includeVod = false } = {}) {
         days: Number(entry.catchupDays) || 0,
         source: entry.catchupSource || ""
       };
+      if (entry.catchupCorrection) channel.catchup.correctionHours = entry.catchupCorrection;
     }
     channels.push(channel);
   }

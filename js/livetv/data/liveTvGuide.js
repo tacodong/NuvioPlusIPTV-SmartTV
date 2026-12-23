@@ -5,10 +5,10 @@
 // for the rows on screen and kept for 10 minutes.
 
 import { createXmltvReader, normalizeGuideKey } from "./xmltvParser.js";
-import { LiveTvRequestError, xtreamShortEpg } from "./xtreamClient.js";
+import { LiveTvRequestError, xtreamArchiveEpg, xtreamShortEpg } from "./xtreamClient.js";
 
 const PAST_MS = 2 * 60 * 60 * 1000;
-const AHEAD_MS = 14 * 60 * 60 * 1000;
+const AHEAD_MS = 24 * 60 * 60 * 1000;
 const XMLTV_TIMEOUT_MS = 180000;
 const XMLTV_REFRESH_MS = 6 * 60 * 60 * 1000;
 const XTREAM_TTL_MS = 10 * 60 * 1000;
@@ -295,6 +295,36 @@ export const LiveTvGuide = {
       xtreamQueue.push({ key, channel, target });
     });
     pumpXtream();
+  },
+
+  async archiveFor(channel) {
+    const target = channel && stateFor(channel);
+    if (target?.kind === "xtream" && channel.streamId != null) {
+      try {
+        return await xtreamArchiveEpg(target.source, channel.streamId);
+      } catch (_) {
+        /* Try cached listings. */
+      }
+    }
+    if (target?.kind === "xmltv" && channel.catchup) {
+      const { ids, names } = wantedFor([channel]);
+      for (const candidate of guideCandidates(target.epgUrl)) {
+        const reader = createXmltvReader({
+          wantedIds: ids,
+          wantedNames: names,
+          from: Date.now() - Math.max(1, channel.catchup.days || 0) * 86400000,
+          to: Date.now()
+        });
+        try {
+          if (await streamGuide(candidate, reader, () => isCurrent(target))) {
+            return reader.finish().programmes.get(guideKeyFor(channel)) || [];
+          }
+        } catch (_) {
+          /* Try the next supported URL, then the existing listings. */
+        }
+      }
+    }
+    return this.programmesFor(channel) || [];
   },
 
   subscribe(listener) {
