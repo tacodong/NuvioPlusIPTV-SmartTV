@@ -9,7 +9,7 @@
 
 import { registerSports } from "../sportsExtensions.js";
 import { escapeHtml } from "../../home/homeUtils.js";
-import { clamp, patchMatchCard, spotlightTable } from "../sportsParts.js";
+import { clamp, icon, patchMatchCard, spotlightTable } from "../sportsParts.js";
 import { SPORTS, sportsOrder } from "../../../../livetv/sports/sportsCatalog.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
 import { SportsFollows } from "../../../../livetv/sports/sportsFollows.js";
@@ -134,7 +134,7 @@ function renderTop(host, state) {
     return `
       <div class="mysports-empty">
         <span class="mysports-empty-text">${escapeHtml(loading && !followsEmpty(follows) ? "Getting your teams' games…" : text)}</span>
-        <button type="button" class="sports-pill sports-action focusable${focusedHero ? " focused" : ""}" data-zone="${ZONE}" data-pos="hero"><span class="sports-pill-label">✎  Follow Teams &amp; Leagues</span></button>
+        <button type="button" class="sports-pill sports-action focusable${focusedHero ? " focused" : ""}" data-zone="${ZONE}" data-pos="hero">${icon("edit")}<span class="sports-pill-label">Follow Teams &amp; Leagues</span></button>
       </div>`;
   }
   const matches = host.matches();
@@ -185,7 +185,7 @@ function render(host, state) {
     <div class="mysports">
       <div class="mysports-top">${renderTop(host, state)}</div>
       ${renderRows(host, state)}
-      <div class="mysports-hint">OK: game info  ·  Hold OK: watch it  ·  ◀ ▶ through a row</div>
+      <div class="mysports-hint">OK: game info  ·  Hold OK: watch it</div>
     </div>`;
 }
 
@@ -222,7 +222,7 @@ function placeRows(host, state, root) {
       block = document.createElement("section");
       block.className = "mysports-row";
       block.dataset.row = row.key;
-      block.innerHTML = `${rowHeader(row)}<div class="mysports-row-viewport"><div class="mysports-row-cards"></div></div>`;
+      block.innerHTML = `${rowHeader(row)}<span class="mysports-earlier">${icon("previous")}</span><div class="mysports-row-viewport"><div class="mysports-row-cards"></div></div>`;
     }
     if (before !== block) container.insertBefore(block, before || null);
     const hide = Boolean(host.settings().hideScores);
@@ -236,7 +236,7 @@ function placeRows(host, state, root) {
           pill.className = "mysports-last-result";
           title.appendChild(pill);
         }
-        pill.textContent = `‹ ${last.away.team.abbr} ${last.away.score ?? "–"} – ${last.home.score ?? "–"} ${last.home.team.abbr}`;
+        pill.innerHTML = `${icon("previous")}${escapeHtml(`${last.away.team.abbr} ${last.away.score ?? "–"} – ${last.home.score ?? "–"} ${last.home.team.abbr}`)}`;
       } else if (pill) pill.remove();
     }
     const slot = block.querySelector(".mysports-row-cards");

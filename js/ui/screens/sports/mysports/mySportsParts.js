@@ -11,6 +11,7 @@ import {
   bandColor,
   bandStyle,
   formatTime,
+  icon,
   leagueMark,
   matchCard,
   teamColor,
@@ -221,7 +222,7 @@ export function heroCard({
   const mine = sides.find((s) => followsTeam(follows, ev.leagueId, s.team.id));
   const day = dayWord(ev.startMs, now).toUpperCase();
   let label;
-  if (ev.state === "LIVE") label = "● LIVE NOW";
+  if (ev.state === "LIVE") label = "LIVE NOW";
   else if (ev.state === "POST") label = `FINAL · ${day}`;
   else if (mine) label = `NEXT FOR ${mine.team.name.toUpperCase()} · ${day}`;
   else label = `COMING UP · ${day}`;
@@ -275,7 +276,7 @@ export function heroCard({
     const list = [];
     for (let i = 0; i < count; i += 1)
       list.push(`<span class="mysports-hero-dot${i === index ? " is-on" : ""}"></span>`);
-    dots = `<span class="mysports-hero-dots">${focused ? `<span class="mysports-hero-arrows">◀ ▶</span>` : ""}${list.join("")}</span>`;
+    dots = `<span class="mysports-hero-dots">${focused ? `<span class="mysports-hero-arrows">${icon("previous")}${icon("next")}</span>` : ""}${list.join("")}</span>`;
   }
   return `
     <div class="mysports-hero focusable${focused ? " focused" : ""}" data-zone="${zone}" data-pos="hero">
@@ -284,7 +285,7 @@ export function heroCard({
       <span class="mysports-hero-content">
         <span class="mysports-hero-head">
           <span class="mysports-hero-label${ev.state === "LIVE" ? " is-live" : ""}">${escapeHtml(label)}</span>
-          ${reminded ? `<span class="mysports-hero-bell">🔔</span>` : ""}
+          ${reminded ? `<span class="mysports-hero-bell">${icon("bell")}</span>` : ""}
           <span class="mysports-hero-mark">${leagueMark(ev, "mysports-hero-league")}</span>
         </span>
         ${middle}
@@ -311,7 +312,7 @@ export function rowHeader(row) {
     );
   } else if (row.kind === "LEAGUE" && row.league) {
     mark = leagueMark({ leagueId: row.league.id }, "mysports-row-logo");
-  } else mark = `<span class="mysports-row-star">★</span>`;
+  } else mark = `<span class="mysports-row-star">${icon("star")}</span>`;
   const ahead = row.events.filter((ev) => ev.state !== "POST").length;
   const right =
     row.kind === "UPCOMING"
