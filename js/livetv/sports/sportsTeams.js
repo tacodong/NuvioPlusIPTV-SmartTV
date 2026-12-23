@@ -389,3 +389,33 @@ export function mergeEvents(primary, extra) {
   });
   return Array.from(byId.values());
 }
+
+export async function suggestedTeams(follows, { load = teamsOf, isCancelled = () => false } = {}) {
+  const leagues = Array.from(
+    new Set(follows.teams.map((t) => t.leagueId).concat(follows.pins, follows.leagues))
+  )
+    .map(leagueOf)
+    .filter((league) => league?.kind === "TEAMS")
+    .slice(0, 3);
+  const following = new Set(follows.teams.map((t) => `${teamFamily(t.leagueId)}|${t.teamId}`));
+  const seen = new Set();
+  const out = [];
+  for (const league of leagues) {
+    if (isCancelled()) return [];
+    const list = await Promise.resolve()
+      .then(() => load(league))
+      .catch(() => []);
+    if (isCancelled()) return [];
+    list
+      .filter((t) => !following.has(`${teamFamily(t.leagueId)}|${t.id}`))
+      .slice(0, 4)
+      .forEach((t) => {
+        if (!seen.has(t.id)) {
+          seen.add(t.id);
+          out.push(t);
+        }
+      });
+    if (out.length >= 8) break;
+  }
+  return out.slice(0, 8);
+}

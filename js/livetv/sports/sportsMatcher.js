@@ -221,7 +221,14 @@ const GENERIC_NETWORK_WORDS = [
 ];
 
 // How each network appears in channel names.
+const BROADCAST_BRANDS = ["nbc", "abc", "cbs", "fox", "cw", "pbs"];
+const NBC_CA = ["nbc sports ca", "nbc sports california", "nbcs ca", "nbcsca"];
+const NBC_BA = ["nbc sports ba", "nbc sports bay area", "nbcs ba", "nbcsba"];
 const NETWORKS = {
+  "nbc sports ca": NBC_CA,
+  "nbc sports california": NBC_CA,
+  "nbc sports ba": NBC_BA,
+  "nbc sports bay area": NBC_BA,
   fox: ["fox"],
   cbs: ["cbs"],
   nbc: ["nbc"],
@@ -834,7 +841,14 @@ function nameNorm(name) {
 
 // Not a real broadcast: a 24/7 channel, a block of 6 hours or more, or a
 // listing that's just the channel's own name.
+export function isSportsPlaceholder(title) {
+  return /^(?:(?:live )?(?:event|game)(?: \d+)? (?:unscheduled|not scheduled|coming soon|tba|tbd)|programming|program|programme|no information|no info|no program information|no programme information|to be announced|tba|tbd|n\/?a|off air|no data|no epg|not available|information not available|regular programming|scheduled programming|paid programming|coming soon|no program guide available)\.?$/i.test(
+    String(title || "").trim()
+  );
+}
+
 export function fillerOrLoop(channel, programme) {
+  if (isSportsPlaceholder(programme.title)) return true;
   if (is247(channel)) return true;
   if (programme.end - programme.start >= 6 * HOUR) return true;
   const t = nameNorm(cleanTitle(programme.title)).trim();
@@ -864,12 +878,14 @@ function showText(programme) {
 const nameCache = { channels: null, names: null, index: null };
 
 // Channel names worked out once per channel list, with an index by word.
-function channelNames(channels) {
+function* buildChannelNames(channels) {
   if (nameCache.channels === channels) return nameCache;
   const names = [];
   const index = new Map();
-  channels.forEach((channel) => {
-    if (isBanner(channel.name)) return;
+  for (let i = 0; i < channels.length; i += 1) {
+    if (i % 64 === 0) yield;
+    const channel = channels[i];
+    if (isBanner(channel.name)) continue;
     const nn = norm(
       String(channel.name || "")
         .replace(/\+/g, " plus ")
@@ -884,11 +900,17 @@ function channelNames(channels) {
       if (!index.has(tok)) index.set(tok, []);
       index.get(tok).push(at);
     });
-  });
+  }
   nameCache.channels = channels;
   nameCache.names = names;
   nameCache.index = index;
   return nameCache;
+}
+
+function finish(work) {
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
 }
 
 function forNamed(cache, tokens, block) {
@@ -907,7 +929,12 @@ function networkChannels(n, names) {
   const words = mapped
     ? []
     : n.split(" ").filter((w) => w.length >= 3 && GENERIC_NETWORK_WORDS.indexOf(w) === -1);
-  const pats = mapped || (words.length ? words : [n].filter((w) => w.length >= 3));
+  const brandOnly = words.length && words.every((w) => BROADCAST_BRANDS.indexOf(w) !== -1);
+  const pats =
+    mapped ||
+    (words.length && !(brandOnly && hasWord(` ${n} `, "sports"))
+      ? words
+      : [n].filter((w) => w.length >= 3));
   if (!pats.length) return [];
   const not = NETWORK_NOT[n] || [];
   const anchors = new Set(pats.map((p) => p.trim().split(" ")[0]).filter(Boolean));
@@ -922,8 +949,16 @@ function networkChannels(n, names) {
 // Channels that might show a game: named for it, or for one of its networks.
 // (Their guide is what tells; Xtream guides are fetched a channel at a time.)
 export function candidateChannels(event, channels) {
+  return finish(candidateWork(event, channels));
+}
+
+export function candidateChannelsSliced(event, channels, options) {
+  return runSportsSlices(candidateWork(event, channels), options);
+}
+
+function* candidateWork(event, channels) {
   if (!event || !Array.isArray(channels) || !channels.length) return [];
-  const names = channelNames(channels);
+  const names = yield* buildChannelNames(channels);
   const t = termsFor(event);
   const out = [];
   const seen = new Set();
@@ -963,10 +998,41 @@ function programmeAt(list, at) {
  *  settings:      Sports settings (region, preferred groups, blocked channels).
  * Returns a Map of event id -> matches, best first ({ channel, score, how, program, quality }).
  */
-export function matchChannels({
+export function matchChannels(input) {
+  return finish(matchWork(input));
+}
+
+export function matchChannelsSliced(input, options) {
+  return runSportsSlices(matchWork(input), options);
+}
+
+// Yield to the remote and renderer between small batches, not between microtasks.
+export async function runSportsSlices(
+  work,
+  {
+    isCurrent = () => true,
+    budgetMs = 5,
+    clock = () => (typeof performance === "undefined" ? Date.now() : performance.now()),
+    yieldTask = () => new Promise((resolve) => setTimeout(resolve, 0))
+  } = {}
+) {
+  let start = clock();
+  while (isCurrent()) {
+    const step = work.next();
+    if (step.done) return step.value;
+    if (clock() - start >= budgetMs) {
+      await yieldTask();
+      start = clock();
+    }
+  }
+  return null;
+}
+
+function* matchWork({
   events,
   channels,
   programmesFor = () => null,
+  isGuideTitleExcluded = () => false,
   settings = {},
   now = Date.now(),
   language
@@ -974,7 +1040,11 @@ export function matchChannels({
   const out = new Map();
   if (!Array.isArray(events) || !Array.isArray(channels) || !channels.length) return out;
   const rank = preferenceRank(settings, language);
-  const byId = new Map(channels.map((channel) => [channel.id, channel]));
+  const byId = new Map();
+  for (let i = 0; i < channels.length; i += 1) {
+    if (i % 128 === 0) yield;
+    byId.set(channels[i].id, channels[i]);
+  }
   const blocked = new Set(settings.blocked || []);
   const found = new Map();
   const add = (eventId, channel, score, how, program) => {
@@ -1004,7 +1074,7 @@ export function matchChannels({
   if (!wanted.length) return out;
   wanted.forEach((ev) =>
     (ev.guideHits || []).forEach(({ channelId, programme }) => {
-      if (!blocked.has(channelId))
+      if (!blocked.has(channelId) && !isGuideTitleExcluded(programme.title))
         add(ev.id, byId.get(channelId), 110, `Guide: ${programme.title}`, programme);
     })
   );
@@ -1094,14 +1164,19 @@ export function matchChannels({
   const toMs = Math.max(...wanted.map((ev) => ev.startMs)) + 70 * MINUTE;
   const shows = [];
   const showIndex = new Map();
-  channels.forEach((channel) => {
+  let scanned = 0;
+  for (let i = 0; i < channels.length; i += 1) {
+    if (i % 64 === 0) yield;
+    const channel = channels[i];
     const list = programmesFor(channel);
-    if (!Array.isArray(list) || !list.length || isBanner(channel.name)) return;
-    list.forEach((p) => {
-      if (!p || p.end <= fromMs || p.start >= toMs) return;
-      if (fillerOrLoop(channel, p)) return;
+    if (!Array.isArray(list) || !list.length || isBanner(channel.name)) continue;
+    for (let j = 0; j < list.length; j += 1) {
+      if (++scanned % 64 === 0) yield;
+      const p = list[j];
+      if (!p || p.end <= fromMs || p.start >= toMs) continue;
+      if (fillerOrLoop(channel, p) || isGuideTitleExcluded(p.title)) continue;
       const text = showText(p);
-      if (!text) return;
+      if (!text) continue;
       const at = shows.length;
       shows.push({ channel, p, text });
       const seen = new Set();
@@ -1111,50 +1186,54 @@ export function matchChannels({
         if (!showIndex.has(tok)) showIndex.set(tok, []);
         showIndex.get(tok).push(at);
       });
-    });
-  });
+    }
+  }
   if (shows.length) {
-    wanted.forEach((ev) => {
-      if (ev.state === "OFF") return;
+    for (const ev of wanted) {
+      yield;
+      if (ev.state === "OFF") continue;
       const t = terms.get(ev.id);
       const candidates = new Set();
       t.anchorTokens().forEach((tok) =>
         (showIndex.get(tok) || []).forEach((i) => candidates.add(i))
       );
       const usualFrom = ev.startMs - 100 * MINUTE;
-      candidates.forEach((i) => {
+      let checked = 0;
+      for (const i of candidates) {
+        if (++checked % 64 === 0) yield;
         const { channel, p, text } = shows[i];
-        if (text.disc) return;
+        if (text.disc) continue;
         const usualTime =
           p.start >= usualFrom &&
           p.start <= ev.startMs + 60 * MINUTE &&
           p.end >= ev.startMs + 15 * MINUTE;
-        if (!usualTime) return;
+        if (!usualTime) continue;
         let score = t.scoreText(text.nt, text.nd);
         if (noStart.has(ev.id)) {
           const hits = specificHits(ev.id, text.nt) + specificHits(ev.id, text.nd);
-          if (!t.namesLeague(text.nt, text.nd) && hits < 2) return;
+          if (!t.namesLeague(text.nt, text.nd) && hits < 2) continue;
           if (score <= 0) {
             if (hits >= 1) score = 88;
-            else if (namesOther(ev.id, text.nt) || namesOther(ev.id, text.nd)) return;
+            else if (namesOther(ev.id, text.nt) || namesOther(ev.id, text.nd)) continue;
             else if (rareHit(ev.id, text.nt)) score = 75;
             else if (distinctLeague(ev.id, text.nt) || distinctLeague(ev.id, text.nd)) score = 70;
-            else return;
+            else continue;
           }
         }
-        if (score <= 0) return;
+        if (score <= 0) continue;
         // Pre-game shows often start an hour early on the same channel.
         if (p.start < ev.startMs - 80 * MINUTE || p.start > ev.startMs + 25 * MINUTE) score -= 10;
         add(ev.id, channel, score, `Guide: ${p.title}`, p);
-      });
-    });
+      }
+    }
   }
 
   // ---- 2. The channel's own name.
-  const names = channelNames(channels);
-  wanted.forEach((ev) => {
-    if (ev.state === "OFF") return;
-    if (ev.state === "POST" && ev.startMs < now - 5 * HOUR) return;
+  const names = yield* buildChannelNames(channels);
+  for (const ev of wanted) {
+    yield;
+    if (ev.state === "OFF") continue;
+    if (ev.state === "POST" && ev.startMs < now - 5 * HOUR) continue;
     const t = terms.get(ev.id);
     const fightCard = leagueOf(ev.leagueId)?.sport === "FIGHTING";
     forNamed(names, t.anchorTokens(), (channel, nn) => {
@@ -1180,7 +1259,7 @@ export function matchChannels({
           add(ev.id, channel, 78, "Channel name", null);
       }
     });
-  });
+  }
 
   // ---- 3. The network ESPN lists, with a sports show on at the time.
   const networkEvents = wanted.filter(
@@ -1195,19 +1274,20 @@ export function matchChannels({
   );
   const slots = new Map();
   networkEvents.forEach((ev) => {
-    const slot = Math.floor(ev.startMs / (30 * MINUTE));
+    const slot = ev.startMs;
     if (!slots.has(slot)) slots.set(slot, []);
     slots.get(slot).push(ev);
   });
-  slots.forEach((slot) => {
-    const at = Math.min(...slot.map((ev) => ev.startMs)) + 20 * MINUTE;
+  for (const [kickoff, slot] of slots) {
+    yield;
+    const at = kickoff + 20 * MINUTE;
     const keys = new Set();
     slot.forEach((ev) =>
       ev.broadcasts.forEach((b) =>
         (candidates.get(networkKey(b)) || []).forEach((ch) => keys.add(ch.id))
       )
     );
-    if (!keys.size) return;
+    if (!keys.size) continue;
     slot.forEach((ev) => {
       if (noStart.has(ev.id)) return;
       const league = leagueOf(ev.leagueId);
@@ -1223,9 +1303,9 @@ export function matchChannels({
             const p = programmeAt(programmesFor(channel), at);
             let score = 0;
             if (!p) score = keys.size < 400 && national ? 45 : 0;
-            else {
+            else if (!isGuideTitleExcluded(p.title) && !fillerOrLoop(channel, p) && showText(p)) {
               const show = norm(`${p.title} ${p.subtitle || ""}`);
-              const title = norm(p.title);
+              const title = show;
               if (hasWord(show, "disc golf")) score = 0;
               else if (t.otherGame(show)) score = 0;
               else if (
@@ -1258,7 +1338,7 @@ export function matchChannels({
           .forEach((m) => add(ev.id, m.channel, m.score, m.how, m.program));
       });
     });
-  });
+  }
 
   found.forEach((m, eventId) => {
     const list = [];

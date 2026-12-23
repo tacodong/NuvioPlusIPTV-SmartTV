@@ -19,7 +19,11 @@ const SEASON_MONTHS = 12;
 const LEAGUE_BACK_DAYS = 45;
 
 function isOver(ev, now) {
-  return ev.state === "POST" || (ev.state === "OFF" && ev.startMs < now);
+  return (
+    ev.state === "POST" ||
+    (ev.state === "OFF" && ev.startMs < now) ||
+    (ev.state === "PRE" && ev.hasTime && ev.startMs < now - 3 * HOUR)
+  );
 }
 
 /** Games in date order: the last few results, then what's on and what's next. */
@@ -186,4 +190,71 @@ export function splitSubtitle(ev) {
     ) || null;
   const rest = parts.filter((p) => p !== round);
   return { round, place: rest.length ? rest[rest.length - 1] : null };
+}
+
+export function rowStartAt(row, now) {
+  const i = row.events.findIndex((ev) => !isOver(ev, now));
+  return i >= 0 ? i : Math.max(0, row.events.length - 1);
+}
+
+export function lastResultBefore(row, start) {
+  for (let i = Math.min(start, row.events.length) - 1; i >= 0; i -= 1) {
+    const ev = row.events[i];
+    if (ev.state === "POST" && ev.away && ev.home) return ev;
+  }
+  return null;
+}
+
+// Keep only the row layout; rebind to the current events, never cache scores.
+export function createSportsRowSnapshot() {
+  let previous = null;
+  return (input) => {
+    const { events, follows, now, sport, profile } = input;
+    const gates = [
+      -8 * DAY,
+      0,
+      HOUR,
+      3 * HOUR,
+      7 * DAY,
+      LEAGUE_BACK_DAYS * DAY,
+      SEASON_MONTHS * 31 * DAY
+    ];
+    const signature = JSON.stringify([
+      profile,
+      sport,
+      follows,
+      events.map((ev) => [
+        ev.id,
+        ev.leagueId,
+        ev.state,
+        ev.source,
+        ev.word,
+        ev.away?.team?.id,
+        ev.home?.team?.id,
+        ev.hasTime,
+        ev.startMs,
+        gates.map((limit) => now - ev.startMs > limit)
+      ])
+    ]);
+    if (previous?.signature !== signature) {
+      const page = buildMySports(input);
+      previous = {
+        signature,
+        heroes: page.heroes.map((ev) => ev.id),
+        rows: page.rows.map((row) => ({
+          ...row,
+          events: row.events.map((ev) => ev.id)
+        }))
+      };
+      return page;
+    }
+    const fresh = new Map(events.map((ev) => [ev.id, ev]));
+    return {
+      heroes: previous.heroes.map((id) => fresh.get(id)),
+      rows: previous.rows.map((row) => ({
+        ...row,
+        events: row.events.map((id) => fresh.get(id))
+      }))
+    };
+  };
 }

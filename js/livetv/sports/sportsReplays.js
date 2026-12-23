@@ -38,7 +38,8 @@ function video(provider, id, title, kind, seconds, urls) {
     seconds: Number(seconds) > 0 ? Math.floor(seconds) : null,
     url: urls[0],
     urls,
-    ytId: youtubeId(urls[0])
+    ytId: youtubeId(urls[0]),
+    short: /youtube\.com\/shorts\//i.test(urls[0])
   };
 }
 
@@ -179,12 +180,24 @@ async function mlbReplays(ev) {
   return [];
 }
 
+// A summary can redirect to or contain a different event. Check its identity
+// rather than treating the requested URL as proof of what was returned.
+export function replaySummaryMatches(ev, root) {
+  if (!ev?.espnId) return false;
+  const id = String(ev.espnId);
+  const header = root?.header;
+  if (header?.id != null) return String(header.id) === id;
+  return list(header?.competitions).some((competition) => String(competition?.id) === id);
+}
+
 export async function fetchReplays(ev) {
   const league = leagueOf(ev.leagueId);
   const path = league?.espnPath || league?.id || (ev.espnId ? ev.leagueId : "");
   const espn =
     ev.espnId && /^[\w.-]+\/[\w.-]+$/.test(path)
-      ? json(`${ESPN}${path}/summary?event=${encodeURIComponent(ev.espnId)}`).then(parseEspnReplays)
+      ? json(`${ESPN}${path}/summary?event=${encodeURIComponent(ev.espnId)}`).then((root) =>
+          replaySummaryMatches(ev, root) ? parseEspnReplays(root) : []
+        )
       : null;
   const mlb = ev.leagueId === "baseball/mlb" ? mlbReplays(ev) : null;
   let failed = false;
