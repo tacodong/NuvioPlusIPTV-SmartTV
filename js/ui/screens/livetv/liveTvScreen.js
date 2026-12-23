@@ -108,7 +108,19 @@ const FORMS = {
       },
       { key: "username", label: "Username", placeholder: "", type: "text" },
       { key: "password", label: "Password", placeholder: "", type: "password" },
-      { key: "name", label: "Name (optional)", placeholder: "My IPTV", type: "text" }
+      { key: "name", label: "Name (optional)", placeholder: "My IPTV", type: "text" },
+      {
+        key: "xtreamBackupHosts",
+        label: "Backup servers",
+        placeholder: "Server URLs separated by commas",
+        type: "text"
+      },
+      {
+        key: "lineupM3uUrl",
+        label: "Channel lineup from an M3U link",
+        placeholder: "http://example.com/lineup.m3u",
+        type: "url"
+      }
     ]
   },
   m3u: {
@@ -1173,9 +1185,10 @@ export const LiveTvScreen = {
           const removing = this.confirmRemoveId === source.id;
           return `<div class="livetv-playlist-row">
               <div class="livetv-list-button focusable" data-zone="list" data-row="${index}" data-col="0">
-                <span class="livetv-playlist-name">${escapeHtml(sourceLabel(source))}</span>
+                <span class="livetv-playlist-name">${escapeHtml(sourceLabel(source))}${source.sportsOnly ? " · Sports Hub Only" : ""}</span>
                 <span class="livetv-muted">${escapeHtml(kind)}${source.id === activeId ? " · in use" : ""}</span>
               </div>
+              <div class="livetv-list-button focusable livetv-edit-source" data-zone="list" data-row="${index}" data-col="2">Edit</div>
               <div class="livetv-list-button livetv-remove-button focusable${removing ? " is-warning" : ""}" data-zone="list" data-row="${index}" data-col="1">${removing ? "Press OK again to remove" : "Remove"}</div>
             </div>`;
         }
@@ -1208,6 +1221,11 @@ export const LiveTvScreen = {
     if (!form) return [];
     return [
       ...form.fields.map((field) => ({ kind: "field", field })),
+      {
+        kind: "button",
+        action: "sportsOnly",
+        label: `Sports Hub Only: ${this.formSportsOnly ? "On" : "Off"}`
+      },
       { kind: "button", action: "save", label: "Save" },
       { kind: "button", action: "cancel", label: "Cancel" }
     ];
@@ -2585,11 +2603,15 @@ export const LiveTvScreen = {
     this.openBrowse();
   },
 
-  openForm(type) {
+  openForm(type, original = null) {
     this.mode = "form";
     this.formType = type;
     this.formIndex = 0;
-    this.formValues = {};
+    this.formOriginal = original;
+    this.formSportsOnly = original?.sportsOnly === true;
+    this.formValues = original
+      ? { ...original, xtreamBackupHosts: original.xtreamBackupHosts?.join(", ") || "" }
+      : {};
     this.formStatus = null;
     this.zone = "form";
     this.render();
@@ -2624,6 +2646,10 @@ export const LiveTvScreen = {
       void this.loadChannels({ force: true });
       return;
     }
+    if (this.listColumn === 2) {
+      this.openForm(row.source.type, row.source);
+      return;
+    }
     if (this.listColumn === 1) {
       if (this.confirmRemoveId !== row.source.id) {
         this.confirmRemoveId = row.source.id;
@@ -2648,7 +2674,9 @@ export const LiveTvScreen = {
       this.render();
       return;
     }
-    this.useSource(row.source);
+    if (row.source.sportsOnly && LiveTvSources.getActive()?.id !== row.source.id)
+      this.openForm(row.source.type, row.source);
+    else this.useSource(row.source);
   },
 
   activeInput() {
@@ -2687,6 +2715,11 @@ export const LiveTvScreen = {
       }
       return;
     }
+    if (row.action === "sportsOnly") {
+      this.formSportsOnly = !this.formSportsOnly;
+      this.render();
+      return;
+    }
     if (row.action === "cancel") {
       this.mode = "playlists";
       this.zone = "list";
@@ -2712,12 +2745,22 @@ export const LiveTvScreen = {
         this.render();
         return;
       }
+      if (values.lineupM3uUrl && !/^https?:\/\//i.test(values.lineupM3uUrl)) {
+        this.formStatus = { kind: "error", text: "Enter a full HTTP or HTTPS M3U lineup link." };
+        this.render();
+        return;
+      }
       source = {
         type: "xtream",
         name: values.name || "",
         server: normalizeServer(values.server),
         username: values.username,
-        password: values.password
+        password: values.password,
+        xtreamBackupHosts: (values.xtreamBackupHosts || "")
+          .split(/[,\n]+/)
+          .map(normalizeServer)
+          .filter(Boolean),
+        lineupM3uUrl: values.lineupM3uUrl || ""
       };
     } else {
       if (!/^https?:\/\//i.test(values.url || "")) {
@@ -2742,6 +2785,7 @@ export const LiveTvScreen = {
         : { type: "m3u", name: values.name || "", url: values.url };
       if (!xtream && values.epgUrl) source.epgUrl = values.epgUrl;
     }
+    source.sportsOnly = this.formSportsOnly === true;
     this.saving = true;
     this.formStatus = { kind: "info", text: "Checking with your provider…" };
     this.render();
@@ -2759,9 +2803,15 @@ export const LiveTvScreen = {
     }
     this.saving = false;
     if (this.destroyed) return;
-    const saved = LiveTvSources.add(source);
-    this.source = null;
-    this.useSource(saved);
+    const saved = this.formOriginal
+      ? LiveTvSources.update(this.formOriginal.id, source)
+      : LiveTvSources.add(source);
+    if (!saved) return;
+    if (saved.sportsOnly && LiveTvSources.getActive()?.id !== saved.id) {
+      const active = LiveTvSources.getActive();
+      if (this.source?.id === saved.id && active) this.useSource(active);
+      else this.openPlaylists();
+    } else this.useSource(saved);
   },
 
   // ---- playlist keys ---------------------------------------------------
@@ -2771,7 +2821,11 @@ export const LiveTvScreen = {
     const row = rows[this.listIndex];
     if (code === KEY.UP || code === KEY.DOWN) {
       this.listIndex = clamp(this.listIndex + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
-      if (!["source", "sync"].includes(rows[this.listIndex]?.kind)) this.listColumn = 0;
+      if (
+        !["source", "sync"].includes(rows[this.listIndex]?.kind) ||
+        (rows[this.listIndex]?.kind === "sync" && this.listColumn === 2)
+      )
+        this.listColumn = 0;
       if (this.confirmRemoveId) {
         this.confirmRemoveId = "";
         this.render();
@@ -2780,23 +2834,17 @@ export const LiveTvScreen = {
       }
       return true;
     }
-    if (
-      code === KEY.RIGHT &&
-      (row?.kind === "source" || row?.kind === "sync") &&
-      this.listColumn === 0
-    ) {
-      this.listColumn = 1;
+    if (code === KEY.RIGHT && (row?.kind === "source" || row?.kind === "sync")) {
+      this.listColumn = row.kind === "source" ? (this.listColumn === 0 ? 2 : 1) : 1;
       this.applyFocus();
       return true;
     }
     if (code === KEY.LEFT) {
-      if (this.listColumn === 1) {
-        this.listColumn = 0;
+      if (this.listColumn) {
+        this.listColumn = this.listColumn === 1 && row?.kind === "source" ? 2 : 0;
         this.confirmRemoveId = "";
         this.render();
-      } else {
-        this.focusSidebar();
-      }
+      } else this.focusSidebar();
       return true;
     }
     if (code === KEY.ENTER) {

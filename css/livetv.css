@@ -1107,3 +1107,12 @@
   color: #fff;
   font-size: 25px;
 }
+.livetv-edit-source {
+  -webkit-flex: none;
+  flex: none;
+  width: 145px;
+}
+.livetv-form {
+  max-height: 850px;
+  overflow: auto;
+}
