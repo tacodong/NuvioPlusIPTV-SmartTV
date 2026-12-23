@@ -260,11 +260,21 @@
   width: 1100px;
 }
 
+/* Scrolls when there are many playlists. The padding leaves room for the focus ring. */
+.livetv-playlists {
+  position: relative;
+  width: 1108px;
+  max-height: 900px;
+  margin: -4px;
+  padding: 4px;
+  overflow: hidden;
+}
+
 .livetv-playlist-row {
   display: -webkit-box;
   display: -webkit-flex;
   display: flex;
-  margin-bottom: 12px;
+  margin-bottom: 16px;
 }
 
 .livetv-list-button,
@@ -281,7 +291,7 @@
   -webkit-flex: 1;
   flex: 1;
   min-width: 0;
-  padding: 22px 28px;
+  padding: 20px 28px;
 }
 
 .livetv-playlist-name {
@@ -289,11 +299,26 @@
   margin-bottom: 4px;
 }
 
+/* Edit, Remove and the Setup Sync switch */
+.livetv-edit-source,
 .livetv-remove-button {
+  display: -webkit-box;
+  display: -webkit-flex;
+  display: flex;
+  -webkit-box-align: center;
+  -webkit-align-items: center;
+  align-items: center;
+  -webkit-box-pack: center;
+  -webkit-justify-content: center;
+  justify-content: center;
   -webkit-box-flex: 0;
   -webkit-flex: 0 0 auto;
   flex: 0 0 auto;
-  margin-left: 12px;
+  min-width: 170px;
+  margin-left: 16px;
+}
+
+.livetv-remove-button {
   color: var(--text-secondary, #b3b3b3);
 }
 
@@ -640,20 +665,26 @@
   overflow: hidden;
   box-sizing: border-box;
 }
-.livetv-tab-guide .livetv-groups {
+/* No card of its own: rounded corners here would cut into the tiles. */
+.livetv-shell.livetv-tab-guide .livetv-groups.mui-card {
   border-radius: 0;
   background: none;
   box-shadow: none;
 }
+.livetv-tab-guide .livetv-groups {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 35px), transparent);
+}
 .livetv-groups-open.livetv-tab-guide .livetv-groups {
-  width: 444px;
+  width: 467px;
   padding-right: 14px;
   -webkit-transition: width 220ms;
   transition: width 220ms;
 }
-.livetv-tab-guide .livetv-groups:not(:empty) .livetv-group-search,
+.livetv-tab-guide .livetv-group-search,
 .livetv-tab-guide .livetv-group-tile {
-  width: 426px;
+  width: 447px;
+  margin-left: 3px;
+  margin-right: 3px;
 }
 .livetv-group-search,
 .livetv-group-tile {
@@ -663,7 +694,7 @@
   align-items: center;
   padding: 0 20px;
   height: 79px;
-  margin: 6px 2px 12px;
+  margin: 6px 0 12px;
   border-radius: 20px;
   background: var(--mui-card, #242424);
   font-size: 24px;
@@ -831,6 +862,14 @@
   overflow: hidden;
   background: var(--mui-card, #242424);
   font-size: 24px;
+}
+/* A few minutes long: the usual padding would push it under the next card. */
+.livetv-cell.is-narrow {
+  padding: 0;
+  border-radius: 9px;
+}
+.livetv-cell.is-narrow > .livetv-cell-title {
+  visibility: hidden;
 }
 .livetv-cell small {
   font-size: 18px;
@@ -1119,11 +1158,6 @@
   color: #fff;
   font-size: 25px;
 }
-.livetv-edit-source {
-  -webkit-flex: none;
-  flex: none;
-  width: 145px;
-}
 .livetv-form {
   max-height: 850px;
   overflow: auto;
@@ -1253,9 +1287,13 @@
 }
 .livetv-group-icon {
   width: 34px;
-  margin-right: 15px;
+  margin-right: 21px;
   -webkit-flex-shrink: 0;
   flex-shrink: 0;
+}
+.livetv-group-icon > svg {
+  display: block;
+  margin: 0 auto;
 }
 .livetv-group-lock {
   margin-left: 8px;

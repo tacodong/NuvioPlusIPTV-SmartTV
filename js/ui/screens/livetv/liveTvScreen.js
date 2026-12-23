@@ -71,6 +71,8 @@ const NO_LISTINGS = [];
 
 const HALF_HOUR = 30 * MINUTE;
 const CELL_INSET = 4;
+// Under this width a card has no room for text, only for its shape.
+const NARROW_CELL = 60;
 const TAB_LABELS = { guide: "Guide", channels: "Channels", last: "Last used" };
 const TAB_ICONS = {
   guide:
@@ -1176,7 +1178,7 @@ export const LiveTvScreen = {
       const left = xOf(start);
       const width = Math.round(xOf(end) - left - CELL_INSET * 2);
       if (end - start > MINUTE && width > 11)
-        cells += `<div class="livetv-cell livetv-cell-empty" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px" aria-hidden="true">${width > 127 ? "No information" : ""}</div>`;
+        cells += `<div class="livetv-cell livetv-cell-empty${width < NARROW_CELL ? " is-narrow" : ""}" style="left:${Math.round(left + CELL_INSET)}px;width:${width}px" aria-hidden="true">${width > 127 ? "No information" : ""}</div>`;
     };
     (list || []).forEach((programme, programmeIndex) => {
       if (programme.end <= from || programme.start >= to) return;
@@ -1186,6 +1188,7 @@ export const LiveTvScreen = {
       const width = Math.round(xOf(programme.end) - left - CELL_INSET * 2);
       if (width < 4) return;
       let classes = "livetv-cell focusable";
+      if (width < NARROW_CELL) classes += " is-narrow";
       if (programme.end <= now) classes += " is-past";
       const onNow = programme.start <= now && programme.end > now;
       if (onNow) classes += " is-on-now";
@@ -1591,10 +1594,21 @@ export const LiveTvScreen = {
     if (!target.hasAttribute("tabindex") && target.tagName !== "BUTTON") target.tabIndex = 0;
     focusWithoutScroll(target);
     if (this.zone === "gear" && !this.popup && this.gearRow >= 0) this.keepGearRowInView(target);
+    if (this.zone === "list" && !this.popup) this.keepPlaylistRowInView(target);
     if (!this.popup) this.lastMainZone = this.zone;
     if (!this.layoutPrefs?.modernSidebar) {
       setLegacySidebarExpanded(this.container, false);
     }
+  },
+
+  keepPlaylistRowInView(target) {
+    const list = this.container.querySelector(".livetv-playlists");
+    const row = target.closest(".livetv-playlist-row");
+    if (!list || !row) return;
+    const view = list.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    if (box.top < view.top + 4) list.scrollTop -= view.top + 4 - box.top;
+    else if (box.bottom > view.bottom - 4) list.scrollTop += box.bottom - view.bottom + 4;
   },
 
   focusSidebar() {
