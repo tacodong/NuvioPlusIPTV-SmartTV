@@ -194,3 +194,31 @@ export class SportsScoreRefusals {
     else if (code >= 200 && code < 300) this.denied.delete(leagueId);
   }
 }
+
+// Count one failure per league per successful network round, not once per day.
+// With no successful request, there is no evidence that the failures are league-specific.
+export class SportsScoreBackoff {
+  constructor() {
+    this.waits = new Map();
+  }
+
+  pending(id) {
+    return this.waits.has(id);
+  }
+
+  isDue(id, now) {
+    return now >= (this.waits.get(id)?.retryAt || 0);
+  }
+
+  recordBatch(successes, failures, now, reachedProvider = false) {
+    if (!successes.size && !reachedProvider) return;
+    successes.forEach((id) => {
+      if (!failures.has(id)) this.waits.delete(id);
+    });
+    failures.forEach((id) => {
+      const count = Math.min(6, (this.waits.get(id)?.count || 0) + 1);
+      const wait = Math.min(FULL_EVERY_MS, MINUTE * Math.pow(2, count - 1));
+      this.waits.set(id, { count, retryAt: now + wait });
+    });
+  }
+}

@@ -125,10 +125,6 @@ export function watchFilters(games, settings = {}) {
   );
 }
 
-/**
- * An explicit broadcast is a choice: losing it never tunes a different one.
- * Without a channel, the game's best match.
- */
 const recentKey = (profile) => `nuvioIptv.sportsLastWorked.v1.${profile}`;
 const profileId = () => ProfileManager.getActiveProfileId() || "1";
 
@@ -147,6 +143,10 @@ export function rememberWorkingChannel(eventId, channelId, profile = profileId()
   LocalStore.set(key, rows.concat([[eventId, channelId]]).slice(-64));
 }
 
+/**
+ * An explicit broadcast is a choice: losing it never tunes a different one.
+ * Without a channel, the game's best match.
+ */
 export function resolveMatch(matches, channelId, eventId) {
   const list = matches || [];
   if (!channelId && eventId) {

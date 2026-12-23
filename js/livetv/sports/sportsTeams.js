@@ -395,7 +395,7 @@ export async function suggestedTeams(follows, { load = teamsOf, isCancelled = ()
     new Set(follows.teams.map((t) => t.leagueId).concat(follows.pins, follows.leagues))
   )
     .map(leagueOf)
-    .filter((league) => league?.kind === "TEAMS")
+    .filter((league) => league && league.kind !== "EVENT" && !league.guideOnly)
     .slice(0, 3);
   const following = new Set(follows.teams.map((t) => `${teamFamily(t.leagueId)}|${t.teamId}`));
   const seen = new Set();
