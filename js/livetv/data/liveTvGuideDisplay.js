@@ -15,6 +15,11 @@ export const SIZES = ["compact", "standard", "large"];
 export const SIZE_LABELS = { compact: "Compact", standard: "Standard", large: "Large" };
 
 const DEFAULTS = {
+  showFlags: true,
+  detailedRows: false,
+  guideListingMode: 0,
+  guideLanguage: "",
+  guideIncludeUnknown: true,
   openTab: "guide",
   lastTab: "guide",
   showInfo: true,
@@ -41,6 +46,13 @@ function clean(value) {
       if (typeof stored[key] === "boolean") settings[key] = stored[key];
     }
   );
+  if (typeof stored.showFlags === "boolean") settings.showFlags = stored.showFlags;
+  if (typeof stored.detailedRows === "boolean") settings.detailedRows = stored.detailedRows;
+  if (typeof stored.guideIncludeUnknown === "boolean")
+    settings.guideIncludeUnknown = stored.guideIncludeUnknown;
+  if ([0, 1, 2].includes(stored.guideListingMode))
+    settings.guideListingMode = stored.guideListingMode;
+  if (typeof stored.guideLanguage === "string") settings.guideLanguage = stored.guideLanguage;
   if (["guide", "channels", "last"].includes(stored.openTab)) settings.openTab = stored.openTab;
   if (["guide", "channels"].includes(stored.lastTab)) settings.lastTab = stored.lastTab;
   if (typeof stored.use24HourClock === "boolean") settings.use24HourClock = stored.use24HourClock;

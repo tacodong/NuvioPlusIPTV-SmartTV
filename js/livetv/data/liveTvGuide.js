@@ -190,7 +190,7 @@ function isCurrent(target) {
 function newState(source, data, kind) {
   return {
     sourceId: source.id,
-    source,
+    source: data.account?.server ? { ...source, server: data.account.server } : source,
     kind,
     epgUrl: data.epgUrl || "",
     status: kind === "xmltv" ? "idle" : kind === "xtream" ? "ready" : "none",

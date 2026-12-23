@@ -1090,3 +1090,118 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.livetv-tab-guide .livetv-channel-copy .livetv-row-number.is-detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 21px;
+}
+.livetv-popup input {
+  display: block;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 16px;
+  box-sizing: border-box;
+  border: 2px solid #666;
+  background: #171717;
+  color: #fff;
+  font-size: 25px;
+}
+.livetv-edit-source {
+  -webkit-flex: none;
+  flex: none;
+  width: 145px;
+}
+.livetv-form {
+  max-height: 850px;
+  overflow: auto;
+}
+.livetv-shell {
+  position: relative;
+}
+.livetv-shell button,
+.livetv-shell input {
+  font-family: inherit;
+}
+.livetv-popup-layer {
+  z-index: 90;
+}
+.livetv-archive-days,
+.livetv-preview-show {
+  display: -webkit-flex;
+  display: flex;
+}
+.livetv-popup .livetv-archive-days .mui-pill {
+  width: auto;
+  padding: 13px 19px;
+  height: auto;
+  margin-right: 10px;
+}
+.livetv-archive-show time {
+  display: inline-block;
+  width: 125px;
+  color: #ccc;
+}
+.livetv-archive-show small {
+  display: block;
+  margin-left: 125px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 19px;
+  color: #bbb;
+}
+.livetv-popup h3 {
+  font-size: 22px;
+  margin: 14px 0 0;
+  color: #ccc;
+}
+.livetv-preview-clock {
+  width: 120px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.livetv-preview-program {
+  -webkit-flex: 1;
+  flex: 1;
+  min-width: 0;
+}
+.livetv-preview-program .livetv-hero-progress {
+  width: 100%;
+}
+.livetv-country-flag {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  margin-right: 9px;
+  overflow: hidden;
+  border-radius: 50%;
+  vertical-align: middle;
+  text-align: center;
+  font-size: 14px;
+  line-height: 28px;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+.livetv-country-flag svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.livetv-pin-layer {
+  z-index: 10000;
+}
+.livetv-pin-layer .livetv-popup {
+  width: 540px;
+}
+.livetv-pin-pad {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-flex-wrap: wrap;
+  flex-wrap: wrap;
+}
+.livetv-pin-pad button {
+  width: 31%;
+  margin: 1%;
+  text-align: center;
+  font-family: inherit;
+}

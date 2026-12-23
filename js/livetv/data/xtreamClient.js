@@ -13,6 +13,20 @@ export function normalizeServer(input) {
   return server.replace(/\/+$/, "");
 }
 
+export function xtreamServers(source, preferred) {
+  return Array.from(
+    new Set(
+      [
+        preferred,
+        source.server,
+        ...(Array.isArray(source.xtreamBackupHosts) ? source.xtreamBackupHosts : [])
+      ]
+        .map(normalizeServer)
+        .filter(Boolean)
+    )
+  );
+}
+
 // An Xtream "get.php?username=…&password=…" playlist link carries the login:
 // use the API instead, which gives categories and the guide.
 export function xtreamFromPlaylistUrl(url) {

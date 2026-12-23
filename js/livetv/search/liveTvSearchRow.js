@@ -3,6 +3,8 @@
 // "Live TV (fork)") so upstream NuvioTVSmart merges stay easy. With no
 // playlist saved nothing here changes Nuvio's search.
 
+import { isLocked } from "../data/liveTvLock.js";
+import { requestUnlock } from "../../ui/screens/livetv/liveTvPinPrompt.js";
 import { Router } from "../../ui/navigation/routerState.js";
 import { titleMarks } from "../data/titleMarks.js";
 import { LiveTvRepository } from "../data/liveTvRepository.js";
@@ -169,9 +171,10 @@ export function createLiveTvSearchMethods() {
 
     computeLiveTvHits(data, q) {
       const hits = searchLiveTvChannels({
-        channels: data?.channels || [],
+        channels: (data?.channels || []).filter((channel) => !LiveTvRepository.isHidden(channel)),
         query: q,
-        programmesFor: (channel) => LiveTvGuide.programmesFor(channel),
+        programmesFor: (channel) =>
+          isLocked(channel.sourceId, channel) ? [] : LiveTvGuide.programmesFor(channel),
         now: Date.now()
       });
       // Xtream guides come per channel: ask for the first cards' listings
@@ -303,7 +306,7 @@ export function createLiveTvSearchMethods() {
         </section>`;
     },
 
-    playLiveTvChannelFromNode(node) {
+    async playLiveTvChannelFromNode(node) {
       const id = String(node?.dataset?.channelId || "");
       const source = LiveTvSources.getActive();
       if (!id || !source) return;
@@ -312,6 +315,7 @@ export function createLiveTvSearchMethods() {
       const channel =
         hit?.channel ||
         (LiveTvRepository.getLoaded(source.id)?.channels || []).find((entry) => entry.id === id);
+      if (isLocked(source.id, channel) && !(await requestUnlock(source.id, channel))) return;
       const params = LiveTvRepository.playbackParams(source, channel, {
         returnRoute: "search",
         returnRouteParams: this.liveTvScope ? { liveTvScope: this.liveTvScope } : {}

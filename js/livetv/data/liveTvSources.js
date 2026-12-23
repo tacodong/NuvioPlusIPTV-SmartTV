@@ -89,7 +89,18 @@ export const LiveTvSources = {
     const sources = readAll();
     sources.push(saved);
     LocalStore.set(SOURCES_KEY, sources);
-    this.setActive(saved.id);
+    if (!isSportsOnly(saved)) this.setActive(saved.id);
+    changed();
+    return saved;
+  },
+
+  update(id, fields) {
+    const sources = readAll();
+    const index = sources.findIndex((source) => source.id === id);
+    if (index < 0) return null;
+    const saved = { ...sources[index], ...fields, id };
+    sources[index] = saved;
+    LocalStore.set(SOURCES_KEY, sources);
     changed();
     return saved;
   },

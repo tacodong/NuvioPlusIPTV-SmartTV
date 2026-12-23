@@ -1,9 +1,11 @@
 // Loads and keeps the channels of the active Live TV playlist.
 // Sports-only sources have a separate, compact cache.
 
+import { applyXtreamLineup } from "./xtreamLineup.js";
 import { parseM3u, looksLikeM3u, readM3uGuideUrl } from "./m3uParser.js";
 import {
   fetchText,
+  xtreamServers,
   LiveTvRequestError,
   xtreamLiveUrl,
   xtreamLoadLive,
@@ -13,6 +15,7 @@ import {
 import { buildCatchupUrl, catchupAlternatives, isCatchupAvailable } from "./catchupUrlBuilder.js";
 import { LiveTvGuide } from "./liveTvGuide.js";
 import { isSportsOnly, LiveTvSources } from "./liveTvSources.js";
+import { isLocked } from "./liveTvLock.js";
 import { LiveTvChannelPrefs } from "./liveTvChannelPrefs.js";
 import { playlistSignature, LiveTvChannelCache } from "./liveTvChannelCache.js";
 
@@ -133,9 +136,38 @@ function buildGroups(channels, groupOrder = []) {
 
 async function loadSource(source) {
   if (source.type === "xtream") {
-    const account = await xtreamLogin(source);
-    const { channels, groupOrder } = await xtreamLoadLive(source);
-    return { channels, groups: buildGroups(channels, groupOrder), account };
+    let lastError;
+    for (const server of xtreamServers(source)) {
+      const provider = { ...source, server };
+      try {
+        const account = await xtreamLogin(provider);
+        const { channels, groupOrder } = await xtreamLoadLive(provider);
+        if (source.lineupM3uUrl) {
+          try {
+            const text = await fetchText(source.lineupM3uUrl, { timeoutMs: 120000 });
+            const curated = looksLikeM3u(text)
+              ? applyXtreamLineup(parseM3u(text), channels, provider)
+              : [];
+            if (curated.length)
+              return {
+                channels: curated,
+                groups: buildGroups(curated),
+                account: { ...account, server }
+              };
+          } catch (_) {
+            /* Android keeps the provider lineup if curation cannot load. */
+          }
+        }
+        return {
+          channels,
+          groups: buildGroups(channels, groupOrder),
+          account: { ...account, server }
+        };
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError || new LiveTvRequestError("No Xtream server is configured.", { kind: "auth" });
   }
   const text = await fetchText(source.url, {
     headers: source.userAgent ? { "User-Agent": String(source.userAgent) } : {},
@@ -262,9 +294,14 @@ export const LiveTvRepository = {
             savedAt: fresh ? saved.savedAt : Date.now(),
             channels,
             formats: data.account?.formats || [],
-            timezone: data.account?.timezone || ""
+            timezone: data.account?.timezone || "",
+            server: data.account?.server || source.server
           });
-          LiveTvGuide.attachSports(source, { epgUrl: data.epgUrl, channels });
+          LiveTvGuide.attachSports(source, {
+            epgUrl: data.epgUrl,
+            channels,
+            account: data.account
+          });
         } catch (_) {
           if (!cached || cached.signature !== signature) sports.delete(source.id);
         }
@@ -328,7 +365,17 @@ export const LiveTvRepository = {
   // Checks a playlist before it is saved.
   async verify(source) {
     if (source.type === "xtream") {
-      return xtreamLogin(source);
+      let lastError;
+      for (const server of xtreamServers(source)) {
+        try {
+          return await xtreamLogin({ ...source, server });
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw (
+        lastError || new LiveTvRequestError("No Xtream server is configured.", { kind: "auth" })
+      );
     }
     const text = await fetchText(source.url, {
       headers: source.userAgent ? { "User-Agent": String(source.userAgent) } : {},
@@ -377,14 +424,23 @@ export const LiveTvRepository = {
           ? loaded.account?.formats
           : sports.get(source.id)?.formats) || [];
       const order = formats.includes("m3u8") && !formats.includes("ts") ? ["m3u8"] : ["ts", "m3u8"];
-      order.forEach((extension) => {
-        candidates.push({ extension, url: xtreamLiveUrl(source, channel.streamId, extension) });
-      });
+      const winner =
+        loaded?.sourceId === source.id ? loaded.account?.server : sports.get(source.id)?.server;
+      const servers = xtreamServers(source, winner);
+      servers.forEach((server) =>
+        order.forEach((extension) => {
+          candidates.push({
+            extension,
+            url: xtreamLiveUrl({ ...source, server }, channel.streamId, extension)
+          });
+        })
+      );
     } else {
       candidates.push({ extension: "", url: channel.url });
     }
-    const streamCandidates = candidates.map((candidate) => ({
-      id: `livetv:${source.id}:${channel.id}${candidate.extension ? `:${candidate.extension}` : ""}`,
+    if (!candidates.length) return null;
+    const streamCandidates = candidates.map((candidate, index) => ({
+      id: `livetv:${source.id}:${channel.id}${candidate.extension ? `:${candidate.extension}` : ""}${index >= 2 ? `:${index}` : ""}`,
       url: candidate.url,
       name: channel.name,
       title: channel.name,
@@ -392,6 +448,9 @@ export const LiveTvRepository = {
       behaviorHints: headers ? { proxyHeaders: { request: headers } } : {}
     }));
     return {
+      ...(isLocked(source.id, channel)
+        ? { lockedSourceId: source.id, lockedChannelId: channel.id }
+        : {}),
       streamUrl: streamCandidates[0].url,
       itemId: `livetv:${source.id}:${channel.id}`,
       itemType: "channel",
