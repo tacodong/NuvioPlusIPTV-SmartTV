@@ -106,7 +106,7 @@ export class GamePanel {
       : overview(ev, settings, watching);
     return `
       <div class="sports-ov-panel-veil"></div>
-      ${watching ? `<div class="sports-ov-panel-playing">${escapeHtml(`${watching} keeps playing`)}</div>` : ""}
+      ${watching ? `<div class="sports-ov-panel-playing">${escapeHtml(`${watching} · video keeps playing`)}</div>` : ""}
       <div class="sports-ov-panel">
         ${panelHeader(ev, settings.hideScores)}
         <div class="sports-ov-panel-tabs">${tabs
@@ -150,16 +150,20 @@ export class GamePanel {
     if (code === 40) {
       if (this.zone === 0) this.zone = this.scrolls(root) ? 1 : 2;
       else if (this.zone === 1) {
-        if (canDown) body.scrollTop += SCROLL_STEP;
-        else this.zone = 2;
+        if (canDown) {
+          body.scrollTop += SCROLL_STEP;
+          return true;
+        } else this.zone = 2;
       }
       return "render";
     }
     if (code === 38) {
       if (this.zone === 2) this.zone = this.scrolls(root) ? 1 : 0;
       else if (this.zone === 1) {
-        if (canUp) body.scrollTop -= SCROLL_STEP;
-        else this.zone = 0;
+        if (canUp) {
+          body.scrollTop -= SCROLL_STEP;
+          return true;
+        } else this.zone = 0;
       }
       return "render";
     }

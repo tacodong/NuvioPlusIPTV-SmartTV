@@ -41,22 +41,18 @@ function parts() {
 }
 
 function maxScroll(p) {
-  return Math.max(0, p.inner.offsetHeight - p.box.clientHeight);
-}
-
-function shift(offset) {
-  const y = `translateY(-${Math.round(offset)}px)`;
-  return `-webkit-transform:${y};transform:${y}`;
+  const sheet = p.root.closest(".sports-game-sheet");
+  return sheet
+    ? Math.max(0, sheet.scrollHeight - sheet.clientHeight - 36)
+    : Math.max(0, p.inner.offsetHeight - p.box.clientHeight);
 }
 
 function setOffset(state, value) {
   const p = parts();
-  const offset = p ? Math.max(0, Math.min(maxScroll(p), value)) : 0;
-  state.offset = offset;
-  if (p) {
-    p.inner.style.webkitTransform = `translateY(-${Math.round(offset)}px)`;
-    p.inner.style.transform = `translateY(-${Math.round(offset)}px)`;
-  }
+  if (!p) return;
+  const sheet = p.root.closest(".sports-game-sheet");
+  state.offset = Math.max(0, Math.min(maxScroll(p), value));
+  if (sheet) sheet.scrollTop = state.offset + 36;
 }
 
 function overflows() {
@@ -88,12 +84,15 @@ function keepInView(state, el, first) {
     setOffset(state, 0);
     return;
   }
-  const h = p.box.clientHeight;
-  const top = el.offsetTop;
-  const bottom = top + el.offsetHeight;
-  const offset = state.offset || 0;
-  if (top - 8 < offset) setOffset(state, top - 8);
-  else if (bottom + 8 > offset + h) setOffset(state, bottom + 8 - h);
+  const sheet = p.root.closest(".sports-game-sheet");
+  if (!sheet) return;
+  const box = sheet.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const scale = box.height / sheet.clientHeight || 1;
+  if (rect.bottom + 15 > box.bottom)
+    setOffset(state, sheet.scrollTop - 36 + (rect.bottom - box.bottom) / scale + 15);
+  else if (rect.top < box.top + 15)
+    setOffset(state, sheet.scrollTop - 36 + (rect.top - box.top) / scale - 15);
 }
 
 function moveItem(host, state, code) {
@@ -207,6 +206,7 @@ function reset(ev, state) {
   state.evId = ev.id;
   state.offset = 0;
   state.pos = 0;
+  state.lineups = false;
 }
 
 function makeTab(def) {
@@ -243,22 +243,24 @@ function makeTab(def) {
       const picks = [];
       state.picks = picks;
       const inside = def.render(ev, data, ctx, picks, host, state);
-      const style = shift(state.offset || 0);
       if (def.id === "overview") {
         return `
           <div class="sgt-wrap">
-            <div class="sgt-scroll is-overview"><div class="sgt-scroll-inner" style="${style}">${inside}</div></div>
+            <div class="sgt-scroll is-overview"><div class="sgt-scroll-inner">${inside}</div></div>
           </div>`;
       }
       return `
         <div class="sgt-wrap">
           <div class="sgt-box sgt-panel-${def.id} focusable" data-zone="${zone}" data-pos="box">
-            <div class="sgt-scroll"><div class="sgt-scroll-inner" style="${style}">${inside}</div></div>
+            <div class="sgt-scroll"><div class="sgt-scroll-inner">${inside}</div></div>
           </div>
         </div>`;
     },
     focusable(ev, host, state) {
-      const can = (state.picks && state.picks.length > 0) || overflows();
+      const can =
+        (state.picks && state.picks.length > 0) ||
+        Boolean(parts()?.root.querySelector(".sports-lineups-toggle")) ||
+        overflows();
       if (can) state.pos = 0;
       return can;
     },
@@ -271,8 +273,11 @@ function makeTab(def) {
           return;
         }
       }
-      const target = root?.querySelector(def.id === "overview" ? ".sgt-card-details" : ".sgt-box");
+      const target =
+        root?.querySelector(".sports-lineups-toggle") ||
+        root?.querySelector(def.id === "overview" ? ".sgt-card-details" : ".sgt-box");
       if (target) host.mark(target);
+      if (state.offset) setOffset(state, state.offset);
     },
     onKey(ev, host, code, state) {
       if (state.picks && state.picks.length) {
@@ -285,6 +290,11 @@ function makeTab(def) {
       const p = parts();
       if (!p) return false;
       const offset = state.offset || 0;
+      if (code === KEY.ENTER && p.root.querySelector(".sports-lineups-toggle")) {
+        state.lineups = !state.lineups;
+        host.render();
+        return true;
+      }
       if (code === KEY.DOWN) {
         if (offset < maxScroll(p)) setOffset(state, offset + STEP);
         return true;
@@ -303,6 +313,9 @@ function makeTab(def) {
         state.pos = pos;
         host.mark(el);
         openPlayer(ev, host, state);
+      } else if (el?.classList.contains("sports-lineups-toggle")) {
+        state.lineups = !state.lineups;
+        host.render();
       } else if (el) host.mark(el);
     }
   };
@@ -332,7 +345,7 @@ const TABS = [
   {
     id: "leaders",
     order: 60,
-    label: () => "Players",
+    label: () => "Top Players",
     available: (ev, x, hide) => !hide && x.performers.length > 0,
     render: (ev, data, ctx, picks) => topPlayersHtml(ev, data.extras, ctx, picks)
   },

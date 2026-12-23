@@ -74,6 +74,7 @@ function inputOf(state) {
 export function listDialog(spec) {
   const def = {
     className: "sports-channel-dialog",
+    drawer: spec.drawer,
     rows(host, state) {
       try {
         const rows = (spec.rows(host, state) || []).slice();

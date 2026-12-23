@@ -83,6 +83,7 @@ function pickerFirstLine(picker, state, rows) {
 // args: the picker.
 export const CHANNEL_PICKER = listDialog({
   className: "is-picker",
+  drawer: "wide",
   head: (host, state) => pickerHead(state.args, state),
   rows: (host, state) => pickerRows(state.args, state),
   firstLine: (host, state, rows) => pickerFirstLine(state.args, state, rows)
@@ -514,3 +515,7 @@ export const CHANNEL_ORDER = listDialog({
     if (state.adding) host.openDialog(CHANNEL_ORDER, state.args);
   }
 });
+
+FIX_CHANNEL.drawer = "narrow";
+CHANNEL_ORDER.drawer = "wide";
+REGION_DIALOG.drawer = "narrow";

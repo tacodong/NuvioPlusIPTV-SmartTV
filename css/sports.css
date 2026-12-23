@@ -1191,10 +1191,6 @@
 
 /* ---- the game page ---- */
 
-.sports-shell .sports-main .sports-game-page {
-  margin-top: -16px;
-}
-
 .sports-strip {
   height: 112px;
   margin-top: 0;
@@ -2071,16 +2067,6 @@
   mask-image: linear-gradient(#000000, rgba(0, 0, 0, 0.7) 45%, transparent);
 }
 
-.sports-game-page {
-  position: relative;
-}
-
-.sports-game-page > .sports-strip,
-.sports-game-page > .sports-crumb,
-.sports-game-page > .sports-game-body {
-  position: relative;
-}
-
 /* YOUR CHANNELS with more buttons than fit beside it: a row of their own. */
 .sports-watch-head.is-buttons .sports-watch-buttons {
   -webkit-box-pack: start;
@@ -2100,8 +2086,7 @@
   height: 80px;
   margin: 0;
 }
-.sports-top .sports-pill,
-.sports-game-sheet .sports-pill {
+.sports-top .sports-pill {
   border-color: transparent;
   background: #242424;
 }
@@ -2115,7 +2100,6 @@
   padding: 0;
 }
 .sports-top .sports-pill.is-selected,
-.sports-game-sheet .sports-pill.is-selected,
 .sports-day.is-selected {
   background: var(--secondary-color, #fff);
   color: var(--on-secondary, #111);
@@ -2395,67 +2379,6 @@
 .sports-under-sheet {
   height: 100%;
   pointer-events: none;
-}
-.sports-game-page {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 2;
-}
-.sports-game-sheet {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 1168px;
-  padding: 28px 34px 16px;
-  border-radius: 42px 0 0 42px;
-  box-sizing: border-box;
-  background: #242424;
-}
-.sports-game-sheet .sports-game-body {
-  height: 100%;
-}
-.sports-game-sheet .sports-game-left {
-  width: 100%;
-  padding: 0;
-}
-.sports-game-sheet .sports-game-right {
-  margin-left: 0;
-  min-height: 0;
-}
-.sports-sheet-score {
-  -webkit-flex-shrink: 0;
-  flex-shrink: 0;
-}
-.sports-sheet-note {
-  color: #bcbcbc;
-  font-size: 22px;
-}
-.sports-sheet-note:empty {
-  display: none;
-}
-.sports-game-sheet .sports-tabs {
-  margin-top: 8px;
-  border-bottom: 1px solid #444;
-}
-.sports-game-sheet .sports-tabs .sports-pill {
-  height: 67px;
-  margin-right: 12px;
-  padding: 0 20px;
-  border-color: transparent;
-}
-.sports-game-sheet .sports-actions {
-  margin-top: 10px;
-}
-.sports-game-sheet .sports-action:not(.is-selected):not(.is-team) {
-  background: #2d2d2d;
-  border-color: transparent;
-}
-.sports-game-sheet .sports-tab-body {
-  padding: 5px;
 }
 .sports-main > .sports-dialog-shade,
 .sports-main > .sports-dialog-scrim {
