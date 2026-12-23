@@ -604,35 +604,23 @@ function arrangeName(key, f) {
 
 // Focus: a row's ▲ (even) or ▼ (odd) button; past the rows: Done.
 const ARRANGE_DIALOG = {
+  className: "mui-drawer sports-parity-drawer",
   render(host, state) {
     const f = SportsFollows.get();
     const keys = rowKeys(f);
     const done = keys.length * 2;
     state.index = clamp(state.index || 0, 0, done);
     const row = Math.floor(state.index / 2);
-    const top = Math.max(0, (row - 6) * 72);
-    const rows = keys.map(
-      (k, i) => `
-      <div class="mysports-arrange-row${row === i && state.index < done ? " is-on" : ""}">
-        <span class="mysports-arrange-n">${i + 1}</span>
-        <span class="mysports-arrange-name">${escapeHtml(arrangeName(k, f))}</span>
-        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2}"><span class="sports-pill-label">${pageIcon("up")}</span></button>
-        <button type="button" class="sports-pill sports-action mysports-arrange-btn focusable${state.index === i * 2 + 1 ? " focused" : ""}" data-zone="dialog" data-pos="${i * 2 + 1}"><span class="sports-pill-label">${pageIcon("down")}</span></button>
-      </div>`
-    );
-    return `
-      <div class="sports-dialog-title">Arrange My Sports</div>
-      <div class="sports-dialog-sub">The order of the rows on My Sports. Live &amp; Upcoming always comes first.</div>
-      <div class="sports-dialog-viewport">${
-        keys.length
-          ? `<div class="sports-dialog-list" style="-webkit-transform:translateY(${-top}px);transform:translateY(${-top}px)">${rows.join("")}</div>`
-          : `<div class="mysports-dialog-text">Follow some teams or leagues first.</div>`
-      }</div>
-      <div class="mysports-dialog-foot"><button type="button" class="sports-pill sports-action focusable${state.index === done ? " focused" : ""}" data-zone="dialog" data-pos="${done}"><span class="sports-pill-label">Done</span></button></div>`;
+    const start = Math.max(0, Math.min(row - 3, keys.length - 10));
+    const rows = keys.slice(start, start + 10).map((k, j) => {
+      const i = start + j;
+      return `<div class="sports-parity-arrange-row"><small>${i + 1}</small><span class="mui-ellipsis">${escapeHtml(arrangeName(k, f))}</span>${["up", "down"].map((direction, n) => `<button type="button" class="mui-round mui-focusable focusable" aria-label="Move ${direction}" data-zone="dialog" data-pos="${i * 2 + n}">${pageIcon(direction)}</button>`).join("")}</div>`;
+    });
+    state.done = done;
+    return `<div class="sports-parity-title mui-strong">Arrange My Sports</div><div class="sports-parity-sub">The order of the rows on My Sports. Live &amp; Upcoming always comes first.</div><div>${rows.length ? rows.join("") : '<p class="sports-parity-sub">Follow some teams or leagues first.</p>'}</div><button type="button" class="sports-parity-row mui-focusable focusable" data-zone="dialog" data-pos="${done}">Done</button>`;
   },
   onKey(host, code, state) {
-    const keys = rowKeys(SportsFollows.get());
-    const done = keys.length * 2;
+    const done = state.done;
     const i = state.index || 0;
     if (code === KEY.UP) state.index = i === done ? Math.max(0, done - 2) : Math.max(i % 2, i - 2);
     else if (code === KEY.DOWN) state.index = i + 2 >= done ? done : i + 2;
@@ -642,7 +630,9 @@ const ARRANGE_DIALOG = {
       ARRANGE_DIALOG.press(host, state);
       return true;
     } else return true;
-    host.render();
+    if (state.root?.querySelector(`[data-pos="${state.index}"]`))
+      this.focus(host, state, state.root);
+    else host.render();
     return true;
   },
   press(host, state) {
@@ -666,7 +656,7 @@ const ARRANGE_DIALOG = {
     ARRANGE_DIALOG.press(host, state);
   },
   focus(host, state, root) {
-    root?.classList?.add("mysports-dialog");
+    state.root = root;
     const target = root?.querySelector(`[data-zone="dialog"][data-pos="${state.index || 0}"]`);
     if (target) host.mark(target);
   },

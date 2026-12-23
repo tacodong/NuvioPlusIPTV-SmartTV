@@ -8,7 +8,7 @@
 .sports-follow {
   height: 100%;
   box-sizing: border-box;
-  padding: 4px 0 0;
+  padding: 0;
   overflow: hidden;
   font-family: Inter, sans-serif;
   display: -webkit-flex;
@@ -229,9 +229,6 @@
   width: 100%;
   height: 100%;
   font-size: 10px;
-}
-.sports-follow-league-disc .sports-follow-flag {
-  display: none;
 }
 .sports-follow-flag {
   width: 32px;
@@ -574,4 +571,31 @@
 }
 .sports-parity-settings .sports-parity-title {
   line-height: 1.2;
+}
+
+.sports-follow-team.is-followed.focused {
+  background: var(--mui-focus, #505050);
+}
+.sports-parity-arrange-row {
+  display: -webkit-flex;
+  display: flex;
+  -webkit-align-items: center;
+  align-items: center;
+  height: 75px;
+}
+.sports-parity-arrange-row > small {
+  width: 38px;
+  color: #808080;
+  font-size: 21px;
+}
+.sports-parity-arrange-row > span {
+  -webkit-flex: 1 1 auto;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 23px;
+  margin-right: 10px;
+}
+.sports-parity-arrange-row .mui-round {
+  width: 52px;
+  height: 52px;
 }
