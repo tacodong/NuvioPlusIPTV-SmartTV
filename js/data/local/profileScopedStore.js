@@ -1,5 +1,6 @@
 import { LocalStore } from "../../core/storage/localStore.js";
 import {
+  ENVELOPE_TIMEOUT_MS,
   canUseIndexedDb,
   createIndexedDbHandle
 } from "../../core/storage/indexedDbBackupHelpers.js";
@@ -337,10 +338,6 @@ export function stopProfileSettingsCloudSync({ waitForInFlight = true } = {}) {
 registerSessionTeardownHandler?.(({ waitForInFlight = true } = {}) =>
   stopProfileSettingsCloudSync({ waitForInFlight })
 );
-
-// Live TV (fork): collections with their own pictures can be several MB, and a TV
-// that is still starting up takes longer than the usual 1.5 s to store or read them.
-const ENVELOPE_TIMEOUT_MS = 15000;
 
 export function createProfileScopedStore({
   key,
