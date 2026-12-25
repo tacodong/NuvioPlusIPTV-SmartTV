@@ -168,3 +168,26 @@ test("Tizen reapplies the moved rect after prepare and releases AVPlay before ro
   assert.equal(windowPlayer.restore(back), false);
   assert.equal(windowPlayer.state, "idle");
 });
+test("the full-screen player's size doesn't follow the picture into the window", (t) => {
+  const { player, object } = setup(t, true);
+  const nothing = () => {};
+  globalThis.webapis = {
+    avplay: {
+      open: nothing,
+      setListener: nothing,
+      setStreamingProperty: nothing,
+      setDisplayMethod: nothing,
+      setDisplayRect: nothing,
+      prepareAsync: nothing,
+      stop: nothing,
+      close: nothing
+    }
+  };
+  const pinned = "position: fixed; width: 1920px; height: 1080px;";
+  object.style.cssText = pinned;
+  windowPlayer.play(channel, { rect: slots.game });
+  assert.equal(object.style.cssText, "");
+  windowPlayer.stop();
+  assert.equal(object.style.cssText, pinned);
+  assert.equal(object.parentNode, player);
+});
