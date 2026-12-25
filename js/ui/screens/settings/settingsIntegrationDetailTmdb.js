@@ -1,7 +1,9 @@
+import { TMDB_API_KEY } from "../../../config.js";
+import { checkTmdbKey, readPersonalTmdbKey, savePersonalTmdbKey } from "../../../core/tmdb/personalTmdbKey.js";
 import * as internals from "./settingsScreenContext.js";
 
 export function renderTmdbIntegrationDetail(model) {
-  const { TmdbSettingsStore, TMDB_LANGUAGE_OPTIONS, t, labelForTmdbLanguage, normalizeTmdbLanguageCode } = internals;
+  const { TmdbSettingsStore, TMDB_LANGUAGE_OPTIONS, t, labelForTmdbLanguage, normalizeTmdbLanguageCode, maskValue } = internals;
 
   const toggleTmdbSetting = (field) => {
     TmdbSettingsStore.set({ [field]: !TmdbSettingsStore.get()[field] });
@@ -48,6 +50,48 @@ export function renderTmdbIntegrationDetail(model) {
   this.actionMap.set("integration:tmdb:collections", () => {
     toggleTmdbSetting("useCollections");
   });
+  // Live TV (fork): your own TMDB key, as on Desktop. The app reloads to use it.
+  this.actionMap.set("integration:tmdb:key", () => {
+    const say = (message, kind) => {
+      if (!this.textDialog) return;
+      this.textDialog.statusMessage = message;
+      this.textDialog.statusKind = kind;
+    };
+    const keep = (key) => {
+      if (!savePersonalTmdbKey(key)) {
+        say(t("tmdb_key_not_saved", {}, "This TV couldn't save the key."), "error");
+        return false;
+      }
+      setTimeout(() => globalThis.location?.reload?.(), 300);
+      return true;
+    };
+    this.openTextDialog({
+      title: t("tmdb_key_title", {}, "TMDB API key"),
+      value: readPersonalTmdbKey(),
+      placeholder: t("tmdb_key_placeholder", {}, "32 letters and numbers"),
+      returnFocusKey: "integration:tmdb:key",
+      clearLabel: t("common.clear", {}, t("action_clear", {}, "Clear")),
+      onClear: () => keep(""),
+      onSubmit: async (value) => {
+        const key = String(value || "").trim();
+        if (key === readPersonalTmdbKey()) return true;
+        if (!key) return keep("");
+        say(t("tmdb_key_checking", {}, "Checking the key with TMDB..."), "info");
+        await this.render({ refreshModel: false });
+        const result = await checkTmdbKey(key);
+        if (result === "ok") return keep(key);
+        say(
+          result === "format"
+            ? t("tmdb_key_format", {}, "Use the API Key: 32 letters (a-f) and numbers. The longer Read Access Token won't work here.")
+            : result === "invalid"
+              ? t("tmdb_key_invalid", {}, "TMDB doesn't accept this key. Check it for typos.")
+              : t("tmdb_key_network", {}, "Couldn't reach TMDB to check the key. Try again."),
+          "error"
+        );
+        return false;
+      }
+    });
+  });
   this.actionMap.set("integration:tmdb:language", () => {
     this.openOptionDialog({
       title: t("settings.dialogs.selectTmdbLanguage"),
@@ -68,6 +112,16 @@ export function renderTmdbIntegrationDetail(model) {
               title: t("settings.integration.tmdb.enable.title"),
               subtitle: t("settings.integration.tmdb.enable.subtitle"),
               checked: Boolean(model.tmdb.enabled)
+            })}
+            ${this.renderActionRow({
+              focusKey: "integration:tmdb:key",
+              title: t("tmdb_key_title", {}, "TMDB API key"),
+              subtitle: t("tmdb_key_subtitle", {}, "Collections such as streaming services need one. It stays on this TV."),
+              value: readPersonalTmdbKey()
+                ? maskValue(readPersonalTmdbKey(), "")
+                : TMDB_API_KEY
+                  ? t("tmdb_key_built_in", {}, "Built in")
+                  : t("mdblist_not_set", {}, "Not set")
             })}
             ${this.renderToggleRow({
               focusKey: "integration:tmdb:modernHome",

@@ -103,3 +103,18 @@ test("the payload leaving the device still carries catalogSources", () => {
   assert.equal(payload[0].folders[1].catalogSources.length, 0);
   assert.equal(CollectionsStore.importFromJson(JSON.stringify(payload)).length, 1);
 });
+
+test("a TMDB source without an ID stays as it is, however often it's tidied", () => {
+  const source = { provider: "tmdb", tmdbSourceType: "DISCOVER", title: "Top", mediaType: "TV" };
+  const once = CollectionsStore.importFromJson(
+    JSON.stringify([
+      { id: "hbo", title: "HBO Max", folders: [{ id: "f", title: "F", sources: [source] }] }
+    ])
+  );
+  assert.equal(once[0].folders[0].sources[0].tmdbId, null);
+  const again = CollectionsStore.importFromJson(JSON.stringify(once));
+  assert.deepEqual(again, once);
+  // The copy older versions saved with a 0 is put right.
+  once[0].folders[0].sources[0].tmdbId = 0;
+  assert.deepEqual(CollectionsStore.importFromJson(JSON.stringify(once)), again);
+});

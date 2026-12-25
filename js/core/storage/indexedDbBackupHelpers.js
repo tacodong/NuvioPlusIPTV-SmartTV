@@ -1,4 +1,7 @@
 export const DEFAULT_IDB_TIMEOUT_MS = 1500;
+// Live TV (fork): collections with their own pictures can be several MB, and a TV
+// that is still starting up takes longer than 1.5 s to store or read them.
+export const ENVELOPE_TIMEOUT_MS = 15000;
 
 export function canUseIndexedDb() {
   return (

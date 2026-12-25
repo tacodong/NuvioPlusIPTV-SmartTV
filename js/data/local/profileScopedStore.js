@@ -1,6 +1,6 @@
 import { LocalStore } from "../../core/storage/localStore.js";
 import {
-  DEFAULT_IDB_TIMEOUT_MS,
+  ENVELOPE_TIMEOUT_MS,
   canUseIndexedDb,
   createIndexedDbHandle
 } from "../../core/storage/indexedDbBackupHelpers.js";
@@ -359,7 +359,7 @@ export function createProfileScopedStore({
         databaseVersion: 1,
         storeName: "envelopes",
         keyPath: "key",
-        defaultTimeoutMs: DEFAULT_IDB_TIMEOUT_MS
+        defaultTimeoutMs: ENVELOPE_TIMEOUT_MS
       })
     : null;
   const recordKey = String(key);
@@ -402,14 +402,14 @@ export function createProfileScopedStore({
       return Promise.resolve({ ok: false, rawValue: null });
     }
     return dbHandle
-      .open(DEFAULT_IDB_TIMEOUT_MS)
+      .open(ENVELOPE_TIMEOUT_MS)
       .then((database) => {
         if (!database) {
           return { ok: false, rawValue: null };
         }
         return dbHandle.withTransaction(database, {
           mode: "readonly",
-          timeoutMs: DEFAULT_IDB_TIMEOUT_MS,
+          timeoutMs: ENVELOPE_TIMEOUT_MS,
           fallbackValue: { ok: false, rawValue: null },
           run: (store, _tx, finish) => {
             const request = store.get(recordKey);
@@ -431,14 +431,14 @@ export function createProfileScopedStore({
     if (!dbHandle || !canUseIndexedDb()) {
       return false;
     }
-    const database = await dbHandle.open(DEFAULT_IDB_TIMEOUT_MS).catch(() => null);
+    const database = await dbHandle.open(ENVELOPE_TIMEOUT_MS).catch(() => null);
     if (!database) {
       return false;
     }
     return Boolean(
       await dbHandle.withTransaction(database, {
         mode,
-        timeoutMs: DEFAULT_IDB_TIMEOUT_MS,
+        timeoutMs: ENVELOPE_TIMEOUT_MS,
         fallbackValue: false,
         run
       })

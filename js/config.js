@@ -1,3 +1,5 @@
+import { readPersonalTmdbKey } from "./core/tmdb/personalTmdbKey.js";
+
 const runtimeEnv = globalThis.__NUVIO_ENV__ || {};
 
 export const SUPABASE_URL = String(runtimeEnv.NUVIO_SUPABASE_URL || "").trim();
@@ -33,7 +35,8 @@ export const SUPPORTERS_API_BASE_URL = String(
 ).trim();
 export const SUPPORT_URL = String(runtimeEnv.SUPPORT_URL || "https://nuvio.tv/support").trim();
 export const SPONSOR_NAMES = String(runtimeEnv.SPONSOR_NAMES || "").trim() || "ragmehos.";
-export const TMDB_API_KEY = String(runtimeEnv.TMDB_API_KEY || "").trim();
+// Live TV (fork): your own key from Settings comes first.
+export const TMDB_API_KEY = readPersonalTmdbKey() || String(runtimeEnv.TMDB_API_KEY || "").trim();
 export const TRAKT_CLIENT_ID = String(runtimeEnv.TRAKT_CLIENT_ID || "").trim();
 export const TRAKT_CLIENT_SECRET = String(runtimeEnv.TRAKT_CLIENT_SECRET || "").trim();
 export const TRAKT_API_URL = "https://api.trakt.tv/";

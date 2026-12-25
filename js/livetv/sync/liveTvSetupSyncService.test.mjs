@@ -122,3 +122,60 @@ test("turned off for this account, it leaves the saved copy alone", async () => 
   assert.equal(server.revision, before);
   LiveTvSetupSync._reset();
 });
+
+test("on a Samsung TV, reading and saving go by XHR, never by fetch", async () => {
+  const { Platform } = await import("../../platform/index.js");
+  const realIsTizen = Platform.isTizen;
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.XMLHttpRequest = class {
+    headers = {};
+    open(method, url) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader(name, value) {
+      this.headers[name] = value;
+    }
+    async send(body) {
+      sent.push(this.method);
+      const reply = await realFetch(this.url, { method: this.method, headers: this.headers, body });
+      this.status = reply.status;
+      this.responseText = JSON.stringify(await reply.json());
+      this.onload();
+    }
+  };
+  globalThis.fetch = async () => {
+    throw new TypeError("Failed to fetch");
+  };
+  Platform.isTizen = () => true;
+  try {
+    LiveTvSetupSync._reset();
+    LiveTvSources.replaceAll([], { fromSync: true });
+    store.clear();
+    SessionStore.accessToken = jwt("user-1");
+    server.data = withCloudPlaylists({}, [strong]);
+    server.revision = 1;
+    await LiveTvSetupSync.syncNow();
+    assert.equal(LiveTvSetupSync.status.state, "ok");
+    assert.deepEqual(
+      LiveTvSources.list().map((source) => source.name),
+      ["Strong"]
+    );
+    LiveTvSources.add({ type: "m3u", name: "Mine", url: "http://mine.example/list.m3u" });
+    await LiveTvSetupSync.syncNow();
+    assert.equal(LiveTvSetupSync.status.state, "ok");
+    assert.deepEqual(sent, ["GET", "GET", "PUT"]);
+
+    globalThis.XMLHttpRequest.prototype.send = function send() {
+      this.onerror();
+    };
+    await LiveTvSetupSync.syncNow();
+    assert.equal(LiveTvSetupSync.status.message, "Couldn't reach Setup Sync.");
+  } finally {
+    LiveTvSetupSync._reset();
+    Platform.isTizen = realIsTizen;
+    globalThis.fetch = realFetch;
+    delete globalThis.XMLHttpRequest;
+  }
+});
