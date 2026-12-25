@@ -93,10 +93,15 @@ function openAv(session, av, { url, headers }, playing, fail) {
   const object = document.getElementById("avPlayerObject");
   const parent = object.parentNode;
   const sibling = object.nextSibling;
+  // The full-screen player pins the object to 1920 x 1080 inline, which beats the
+  // window's stylesheet: without this the picture ignores the window's size.
+  const fullScreenStyle = object.style.cssText;
+  object.style.cssText = "";
   layer.appendChild(object);
   session.dispose = () => {
     optional(() => av.stop());
     optional(() => av.close());
+    object.style.cssText = fullScreenStyle;
     parent.insertBefore(object, sibling?.parentNode === parent ? sibling : null);
   };
   av.open(url);
