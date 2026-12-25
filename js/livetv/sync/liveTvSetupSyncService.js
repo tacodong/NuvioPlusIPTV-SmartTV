@@ -11,6 +11,7 @@ import { LocalStore } from "../../core/storage/localStore.js";
 import { SessionStore } from "../../core/storage/sessionStore.js";
 import { getSyncClientId } from "../../core/sync/syncClientIdentity.js";
 import { ServerConfigurationStore } from "../../data/local/serverConfigurationStore.js";
+import { Platform } from "../../platform/index.js";
 import { LiveTvSources } from "../data/liveTvSources.js";
 import { mergePlaylists, readCloudPlaylists, withCloudPlaylists } from "./liveTvSetupSync.js";
 
@@ -59,29 +60,60 @@ class SyncFailure extends Error {
   }
 }
 
-async function request(method, body) {
+// Samsung's older browsers (Tizen 5) ask the server's permission before a
+// signed-in fetch, which this service doesn't answer, so the fetch never goes
+// out. XHR in a packaged Tizen app skips that question.
+function sendByXhr(url, { method, headers, body }) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    xhr.timeout = REQUEST_TIMEOUT_MS;
+    Object.keys(headers).forEach((name) => xhr.setRequestHeader(name, headers[name]));
+    xhr.onload = () => {
+      let json = null;
+      try {
+        json = JSON.parse(xhr.responseText);
+      } catch (_) {
+        // Not JSON: the status says what happened.
+      }
+      resolve({ status: xhr.status, json });
+    };
+    xhr.onerror = xhr.ontimeout = xhr.onabort = () => reject(new Error("Request failed"));
+    xhr.send(body);
+  });
+}
+
+async function sendByFetch(url, options) {
   const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
   const timer = setTimeout(() => controller?.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const headers = {
-      Authorization: `Bearer ${SessionStore.accessToken || ""}`,
-      apikey: publishableKey(),
-      Accept: "application/json"
-    };
-    if (body) headers["Content-Type"] = "application/json; charset=utf-8";
-    const response = await fetch(`${LIVETV_SYNC_URL}/v1/setup`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : undefined,
+    const response = await fetch(url, {
+      ...options,
       credentials: "omit",
       signal: controller?.signal
     });
-    const json = await response.json().catch(() => null);
-    return { status: response.status, json };
-  } catch (_) {
-    throw new SyncFailure("Couldn't reach Setup Sync.");
+    return { status: response.status, json: await response.json().catch(() => null) };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function request(method, body) {
+  const headers = {
+    Authorization: `Bearer ${SessionStore.accessToken || ""}`,
+    apikey: publishableKey(),
+    Accept: "application/json"
+  };
+  if (body) headers["Content-Type"] = "application/json; charset=utf-8";
+  const send = Platform.isTizen() ? sendByXhr : sendByFetch;
+  try {
+    return await send(`${LIVETV_SYNC_URL}/v1/setup`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch (_) {
+    throw new SyncFailure("Couldn't reach Setup Sync.");
   }
 }
 
