@@ -94,7 +94,9 @@ function normalizeCollectionSource(source = {}) {
       title: stringOrEmpty(
         raw.title || tmdbSourceType.replace(/^./, (match) => match.toUpperCase())
       ),
-      tmdbId: Number.isFinite(Number(raw.tmdbId)) ? Math.trunc(Number(raw.tmdbId)) : null,
+      // Live TV (fork): no ID stays null. Number(null) is 0, which made this TV's copy
+      // differ from the account's, so every sync saved all the collections again.
+      tmdbId: Number(raw.tmdbId) > 0 ? Math.trunc(Number(raw.tmdbId)) : null,
       mediaType: stringOrEmpty(raw.mediaType || "MOVIE").toUpperCase() === "TV" ? "TV" : "MOVIE",
       sortBy: stringOrEmpty(raw.sortBy || "popularity.desc") || "popularity.desc",
       filters: normalizeTmdbFilters(raw.filters)

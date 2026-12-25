@@ -16,6 +16,7 @@ globalThis.localStorage = {
 const databases = new Map();
 const fakeIndexedDb = {
   failWrites: false,
+  writeDelayMs: 0,
   open(name) {
     const request = {};
     setTimeout(() => {
@@ -52,7 +53,7 @@ const fakeIndexedDb = {
                 }
                 map.set(record.key, record);
                 tx.oncomplete?.();
-              }, 0);
+              }, fakeIndexedDb.writeDelayMs);
             },
             delete(key) {
               setTimeout(() => {
@@ -133,6 +134,17 @@ test("profile changes persist to IndexedDB and a failed durable write rolls back
   }
   assert.equal(CollectionsStore.getForProfile("1")[0].title, "Renamed");
   assert.match(storedRecord().rawValue, /Renamed/);
+});
+
+test("a busy TV gets longer than 1.5 seconds to save", async () => {
+  const before = CollectionsStore.getForProfile("1");
+  fakeIndexedDb.writeDelayMs = 1800;
+  try {
+    CollectionsStore.replaceForProfile("1", before, { silentSync: true });
+    assert.equal(await CollectionsStore.flush(), true);
+  } finally {
+    fakeIndexedDb.writeDelayMs = 0;
+  }
 });
 
 test("profiles are isolated and profile removal persists", async () => {
