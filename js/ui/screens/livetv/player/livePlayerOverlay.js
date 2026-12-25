@@ -46,6 +46,7 @@ import {
 const ROWS = 10;
 const RECENT_LIMIT = 30;
 const REMINDER_ARM_MS = 700;
+const ZAP_SETTLE_MS = 400;
 const REMINDERS = "nuvio_live_player_reminders";
 let recent = [];
 let registered = false;
@@ -142,7 +143,7 @@ export function attachLivePlayerOverlay(screen) {
   });
 }
 
-class LivePlayerOverlay {
+export class LivePlayerOverlay {
   constructor(screen, feed) {
     this.screen = screen;
     this.feed = feed;
@@ -279,6 +280,7 @@ class LivePlayerOverlay {
       returnRouteParams
     });
     if (!params) return false;
+    this.cancelZap();
     this.switching = true;
     const sameSource = feed.source.id === this.feed.source.id;
     const change = Router.navigate(
@@ -380,6 +382,7 @@ class LivePlayerOverlay {
     clearInterval(this.timer);
     clearTimeout(this.hideTimer);
     clearTimeout(this.digitTimer);
+    this.cancelZap();
     clearTimeout(this.noticeTimer);
     clearTimeout(this.sheetTimer);
     clearTimeout(this.detailsTimer);
@@ -1272,9 +1275,26 @@ class LivePlayerOverlay {
       this.show();
       return;
     }
-    const index = channels.findIndex(({ id }) => id === this.feed.channel.id);
+    const from = (this.zapTarget || this.feed.channel).id;
+    const index = channels.findIndex(({ id }) => id === from);
     const channel = channels[index < 0 ? 0 : (index + delta + channels.length) % channels.length];
-    if (!this.tune({ source: this.feed.source, channel })) this.show();
+    // Starting a channel holds a TV up for about a second and drops the presses
+    // made meanwhile, so flicking shows the names and starts the one you stop on.
+    clearTimeout(this.zapTimer);
+    this.zapTarget = channel;
+    this.notice(channel.number ? `${channel.number}  ${channel.name}` : channel.name);
+    this.zapTimer = setTimeout(() => this.commitZap(), ZAP_SETTLE_MS);
+  }
+
+  commitZap() {
+    const channel = this.zapTarget;
+    this.cancelZap();
+    if (channel && !this.tune({ source: this.feed.source, channel })) this.show();
+  }
+
+  cancelZap() {
+    clearTimeout(this.zapTimer);
+    this.zapTarget = null;
   }
 
   commitDigits() {
@@ -1294,6 +1314,11 @@ class LivePlayerOverlay {
 
   onBack() {
     if (this.nativePanel()) return false;
+    if (this.zapTarget) {
+      this.cancelZap();
+      this.noticeNode.hidden = true;
+      return true;
+    }
     if (this.digits) {
       clearTimeout(this.digitTimer);
       this.digits = "";
@@ -1327,6 +1352,7 @@ class LivePlayerOverlay {
   }
 
   handleSelect(hold) {
+    if (this.zapTarget) return this.commitZap();
     if (this.digits) return this.commitDigits();
     if (hold) {
       if (!this.sheet) return this.open("more");
@@ -1398,6 +1424,8 @@ class LivePlayerOverlay {
     swallow(event);
     if (this.switching) return true;
     this.armTimers();
+    if (this.zapTarget && !ok && !channelUp && !channelDown && code !== 38 && code !== 40)
+      this.cancelZap();
     if (ok) {
       if (this.selectHold) {
         if (!this.selectHold.fired && this.selectHold.timer && event.repeat) {
@@ -1407,7 +1435,9 @@ class LivePlayerOverlay {
         }
       } else {
         const holdable =
-          !this.digits && (!this.sheet || (this.sheet === "channels" && this.tab === "channels"));
+          !this.digits &&
+          !this.zapTarget &&
+          (!this.sheet || (this.sheet === "channels" && this.tab === "channels"));
         this.selectHold = {
           sheet: this.sheet,
           fired: false,
