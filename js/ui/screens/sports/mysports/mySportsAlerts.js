@@ -58,9 +58,9 @@ function bestChannel(eventId, requireSure) {
   } catch (_) {
     list = [];
   }
-  const best = list[0] || null;
-  if (!best) return null;
-  return requireSure && !(best.score >= SURE) ? null : best;
+  // In your channel order a playlist you prefer can put an unsure match first.
+  const sure = list.find((m) => m.score >= SURE);
+  return sure || (requireSure ? null : list[0] || null);
 }
 
 function play(channel) {

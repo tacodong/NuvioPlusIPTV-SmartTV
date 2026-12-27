@@ -20,7 +20,8 @@ import {
   AHEAD_MS,
   groupCopies,
   isBanner,
-  matchChannels
+  matchChannels,
+  SPORTS_ADDON_SOURCE
 } from "../../../../livetv/sports/sportsMatcher.js";
 import {
   ProbeStatus,
@@ -149,6 +150,7 @@ function accountHold(channel) {
 const queue = new SportsProbeQueue({
   engine: { check: (channel, options) => engine.check(targetFor(channel), options) },
   canCheck: (channel) =>
+    channel.sourceId === SPORTS_ADDON_SOURCE ||
     Boolean(SportsRepository.sourceFor(channel) && playlistIds().has(channel.id)),
   busy,
   epoch: () => {

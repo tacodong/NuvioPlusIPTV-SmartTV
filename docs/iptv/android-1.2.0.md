@@ -34,6 +34,7 @@
 - **Player:** no Record button and no audio delay slider, because these TVs don't offer either to apps. Your own channel groups aren't in the player's group list. Reminders pop up during full-screen playback only.
 - **UFC and PFL** events load for the past 5 weeks and the next 9.
 - **Sports:** two of the five card designs (Gradient, Split); no Stalker catch-up; no TheSportsDB data that needs Brian's server.
+- **Channel Order** in Sports lists the playlist Live TV is on, Sports Hub Only playlists and sports add-ons. Other playlists aren't searched for games. There's no Group By choice: the playlist or add-on always counts before quality.
 - **Fix match** has no year box. Less common countries show a two-letter badge instead of a flag.
 
 ## How it was checked

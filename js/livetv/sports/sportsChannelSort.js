@@ -1,19 +1,35 @@
 // Sports (Nuvio + IPTV): your channel order (Android SportsChannelSort.kt and
-// the parts of livetv/model/BackupOrder.kt a game page uses). The TV holds
-// one playlist at a time and has no add-on channels, so the order is the
-// quality order and the channel groups you put first. Off until something in
-// it has been changed, so Sports keeps its own order until then.
+// the parts of livetv/model/BackupOrder.kt a game page uses): playlists and
+// add-ons, then the quality order, then the channel groups you put first. Off
+// until something in it has been changed, so Sports keeps its own order until
+// then.
 //
-// Sports settings (Brian's names): `backupQualityOrder` ("FHD,4K,HD,SD,?"),
+// Sports settings (Brian's names): `backupSourceOrder` (a line each: a
+// playlist's id or "addon|Name"), `backupQualityOrder` ("FHD,4K,HD,SD,?"),
 // `preferredGroups` (lowercase group names, first = most wanted) and
 // `bestChannelFirst`.
 
-import { channelQuality } from "./sportsMatcher.js";
+import { channelQuality, savedSourceOrder, sourceKey } from "./sportsMatcher.js";
 
 export const UNKNOWN_QUALITY = "?";
 export const QUALITIES = ["4K", "FHD", "HD", "SD", UNKNOWN_QUALITY];
 const PICKED_SCORE = 150;
 const UNRANKED = Number.MAX_SAFE_INTEGER || 9007199254740991;
+
+// Playlists and add-ons in the order shown: the saved order first, then the
+// rest as they come (new ones go to the bottom). keys: the ones Sports uses now.
+export function sourceOrder(settings, keys) {
+  const saved = savedSourceOrder(settings).filter((k) => keys.indexOf(k) !== -1);
+  return saved.concat(keys.filter((k) => saved.indexOf(k) === -1));
+}
+
+// The setting for a new order of the shown ones. Saved ones not shown just now
+// (another playlist is on, an add-on is off) keep their places.
+export function sourceOrderChange(settings, order) {
+  const left = order.slice();
+  const kept = savedSourceOrder(settings).map((k) => (order.indexOf(k) === -1 ? k : left.shift()));
+  return { backupSourceOrder: kept.concat(left).join("\n") };
+}
 
 // The quality order, best first unless changed; a missing one goes back where it belongs.
 export function qualityOrder(settings = {}) {
@@ -54,7 +70,9 @@ export function preferredGroups(settings = {}) {
 // Something in the order has been changed from the app's own.
 export function orderCustomized(settings = {}) {
   return (
-    String(settings.backupQualityOrder || "").trim() !== "" || preferredGroups(settings).length > 0
+    savedSourceOrder(settings).length > 0 ||
+    String(settings.backupQualityOrder || "").trim() !== "" ||
+    preferredGroups(settings).length > 0
   );
 }
 
@@ -75,6 +93,12 @@ export function qualityOf(channel, height) {
 // Your order as a ranking, or null while nothing's been changed.
 export function channelRanking(settings = {}) {
   if (!orderCustomized(settings)) return null;
+  const sources = new Map(savedSourceOrder(settings).map((k, i) => [k, i]));
+  const sourceRank = (channel) => {
+    if (!sources.size) return 0;
+    const key = sourceKey(channel);
+    return sources.has(key) ? sources.get(key) : UNRANKED;
+  };
   const qualities = String(settings.backupQualityOrder || "").trim()
     ? new Map(qualityOrder(settings).map((q, i) => [q, i]))
     : null;
@@ -93,10 +117,11 @@ export function channelRanking(settings = {}) {
         .map((item, index) => ({
           item,
           index,
+          s: sourceRank(channelOf(item)),
           q: qualityRank(qualityOfItem(item)),
           g: groupRank(channelOf(item))
         }))
-        .sort((a, b) => a.q - b.q || a.g - b.g || a.index - b.index)
+        .sort((a, b) => a.s - b.s || a.q - b.q || a.g - b.g || a.index - b.index)
         .map((entry) => entry.item);
     }
   };

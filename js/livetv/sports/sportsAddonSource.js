@@ -5,11 +5,11 @@ import { fetchText } from "../data/xtreamClient.js";
 import { allLeagues, hasWord, norm } from "./sportsCatalog.js";
 import { GameState, parseIso } from "./sportsFeeds.js";
 import { createFeedCache, HOUR, MINUTE } from "./sportsFeedPolicy.js";
-import { channelQuality, cleanTitle } from "./sportsMatcher.js";
+import { channelQuality, cleanTitle, SPORTS_ADDON_SOURCE } from "./sportsMatcher.js";
 import { rows, text } from "./sportsOtherFeeds.js";
 import { javaHash } from "./sportsTeamColors.js";
 
-export const ADDON_SOURCE = "addon:sports";
+export const ADDON_SOURCE = SPORTS_ADDON_SOURCE;
 const PREFIX = /^https?:\/\//i;
 const NOW_CATALOG = /live|today|event|match|game|fixture|upcoming|tonight|ppv|pay per view/i;
 const VOD_CATALOG = /replay|recap|highlight|catch ?up|catch-up/i;
@@ -210,6 +210,14 @@ async function enabledAddons() {
     (a) => PREFIX.test(a.baseUrl || "")
   );
 }
+// Your add-ons with live games, by name (Android liveStreamAddonNames).
+export async function liveAddonNames() {
+  const names = (await enabledAddons())
+    .filter((addon) => sportsCatalogs(addon).length)
+    .map((addon) => addon.displayName || addon.name)
+    .filter(Boolean);
+  return Array.from(new Set(names));
+}
 export async function findAddonMatches(event, now = Date.now()) {
   if (!event || event.state === GameState.OFF) return [];
   const replay = event.state === GameState.POST;
@@ -258,6 +266,7 @@ export async function findAddonMatches(event, now = Date.now()) {
               const channel = {
                 id,
                 sourceId: ADDON_SOURCE,
+                sourceName: group,
                 name,
                 url,
                 logo: addon.logo,

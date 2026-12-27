@@ -5,7 +5,7 @@
 
 import { LocalStore } from "../../core/storage/localStore.js";
 import { withSportsDefaults } from "./sportsFollowsModel.js";
-import { LiveTvSources } from "../data/liveTvSources.js";
+import { LiveTvSources, sourceLabel } from "../data/liveTvSources.js";
 import { LiveTvRepository } from "../data/liveTvRepository.js";
 import { LiveTvGuide } from "../data/liveTvGuide.js";
 import { leagueOf, isShown, shownLeagues } from "./sportsCatalog.js";
@@ -38,7 +38,8 @@ import {
   refreshSupplement,
   supplementEvents
 } from "./sportsSupplement.js";
-import { ADDON_SOURCE, findAddonMatches } from "./sportsAddonSource.js";
+import { ADDON_SOURCE, findAddonMatches, liveAddonNames } from "./sportsAddonSource.js";
+import { channelSort } from "./sportsChannelSort.js";
 import { candidateChannelsSliced, inMatchWindow, matchChannelsSliced } from "./sportsMatcher.js";
 import { applyPicks } from "./sportsPickedChannels.js";
 
@@ -63,6 +64,7 @@ let matchState = { key: "", base: new Map(), eventKeys: new Map(), scanKey: "" }
 let matchJob = null;
 let fallbackChannels = null;
 let addonRevision = 0;
+let addonNames = [];
 let matchView = null;
 let matchInputs = null;
 let settingsMemo = null;
@@ -87,6 +89,7 @@ function scanSettings(settings) {
   return JSON.stringify([
     settings.region,
     settings.preferredGroups,
+    settings.backupSourceOrder,
     settings.preferredLanguage,
     settings.bestChannelFirst,
     settings.includeHiddenGroups,
@@ -551,7 +554,29 @@ export const SportsRepository = {
   },
 
   sourceFor(channel) {
+    // An add-on's stream belongs to no playlist (or its login).
+    if (channel?.sourceId === ADDON_SOURCE)
+      return { id: ADDON_SOURCE, type: "m3u", name: channel.sourceName || "" };
     return (channel?.sourceId && LiveTvSources.get?.(channel.sourceId)) || this.source();
+  },
+
+  // The playlists and add-ons Sports finds channels in, for Channel Order.
+  // others: playlists it leaves out (only the one Live TV shows is used, and
+  // Sports Hub Only ones).
+  channelSources() {
+    const used = LiveTvSources.forSports();
+    return {
+      playlists: used.map((source) => ({ id: source.id, name: sourceLabel(source) })),
+      addons: addonNames,
+      others: LiveTvSources.list().length - used.length
+    };
+  },
+
+  async loadAddonNames() {
+    const names = await liveAddonNames().catch(() => null);
+    if (!names || names.join("\n") === addonNames.join("\n")) return;
+    addonNames = names;
+    notify();
   },
 
   sportsChannels(settings = this.settings()) {
@@ -806,6 +831,16 @@ export const SportsRepository = {
           [...(matches.get(id) || []), ...extra].sort((a, b) => b.score - a.score)
         );
     });
+    // Your channel order (Android orders a game's channels here too), so
+    // reminders, the game panel and Multiview follow it like the game page.
+    const sort = channelSort(settings);
+    if (sort.enabled)
+      matches.forEach((list, id) =>
+        matches.set(
+          id,
+          sort.ordered(list, (m) => m.quality?.height || 0)
+        )
+      );
     matchView = {
       base: matchState.base,
       inputs: matchInputs,

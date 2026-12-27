@@ -9,7 +9,7 @@
 import { escapeHtml } from "../../home/homeUtils.js";
 import { bands } from "../sportsParts.js";
 import { leagueOf, orderedSides } from "../../../../livetv/sports/sportsCatalog.js";
-import { networkKey } from "../../../../livetv/sports/sportsMatcher.js";
+import { addonKey, networkKey } from "../../../../livetv/sports/sportsMatcher.js";
 import { channelPickerSearch, resultsFor } from "../../../../livetv/sports/sportsPickedChannels.js";
 import { regionChoicesFor, regionName } from "../../../../livetv/sports/sportsChannelRegion.js";
 import {
@@ -18,7 +18,9 @@ import {
   orderCustomized,
   preferredGroups,
   qualityLabel,
-  qualityOrder
+  qualityOrder,
+  sourceOrder,
+  sourceOrderChange
 } from "../../../../livetv/sports/sportsChannelSort.js";
 import { listDialog } from "./channelDialogList.js";
 
@@ -360,6 +362,62 @@ export const REGION_DIALOG = listDialog({
 
 // ---- Channel Order (BackupOrderDialog, as a game page's Sort channels) ----------------
 
+// One line you can move: its name, then the arrows (then Remove). The
+// highlight goes with it, so pressing an arrow again keeps moving it.
+function movableRow(state, { key, label, detail, list, i, save, remove }) {
+  const arrow = (by, name, icon) => ({
+    label: name,
+    icon,
+    disabled: !moved(list, i, by),
+    press: () => {
+      save(moved(list, i, by));
+      state.line += by;
+    }
+  });
+  const cells = [
+    { label, detail, wide: true, press: () => {} },
+    arrow(-1, "Move up", "up"),
+    arrow(1, "Move down", "down")
+  ];
+  if (remove) cells.push({ label: "Remove", press: remove });
+  return { key, cells };
+}
+
+// The playlists and add-ons Sports looks in.
+function sourceRows(host, state, settings, update, at) {
+  if (!state.askedAddons) {
+    state.askedAddons = true;
+    void host.repo.loadAddonNames();
+  }
+  const { playlists, addons, others } = host.repo.channelSources();
+  const names = new Map(playlists.map((p) => [p.id, [p.name, "Playlist"]]));
+  addons.forEach((name) => names.set(addonKey(name), [name, "Add-on"]));
+  const list = sourceOrder(settings, Array.from(names.keys()));
+  // Add-ons can arrive while the page is open: stay on the line you were on.
+  if (state.sources != null && state.line > at + state.sources)
+    state.line += list.length - state.sources;
+  state.sources = list.length;
+  const rows = [{ heading: "PLAYLIST & ADD-ON ORDER · the top one goes first" }];
+  if (!list.length) rows.push({ heading: "No playlists or add-ons yet" });
+  list.forEach((key, i) =>
+    rows.push(
+      movableRow(state, {
+        key: `s:${key}`,
+        label: names.get(key)[0],
+        detail: names.get(key)[1],
+        list,
+        i,
+        save: (order) => update(sourceOrderChange(settings, order))
+      })
+    )
+  );
+  if (others > 0)
+    rows.push({
+      heading: "Sports uses the playlist Live TV is on, plus any set to Sports Hub Only"
+    });
+  return rows;
+}
+
 // args: { groupNames() -> [names in the playlist] }
 function orderRows(host, state) {
   const repo = host.repo;
@@ -389,55 +447,35 @@ function orderRows(host, state) {
       }
     ]
   });
+  rows.push(...sourceRows(host, state, settings, update, rows.length));
   rows.push({ heading: "QUALITY ORDER · put FHD above 4K if 4K struggles on this TV" });
   const qualities = qualityOrder(settings);
   qualities.forEach((q, i) =>
-    rows.push({
-      key: `q:${q}`,
-      cells: [
-        { label: qualityLabel(q), wide: true, press: () => {} },
-        {
-          label: "Move up",
-          icon: "up",
-          disabled: i === 0,
-          press: () => update({ backupQualityOrder: moved(qualities, i, -1).join(",") })
-        },
-        {
-          label: "Move down",
-          icon: "down",
-          disabled: i === qualities.length - 1,
-          press: () => update({ backupQualityOrder: moved(qualities, i, 1).join(",") })
-        }
-      ]
-    })
+    rows.push(
+      movableRow(state, {
+        key: `q:${q}`,
+        label: qualityLabel(q),
+        list: qualities,
+        i,
+        save: (order) => update({ backupQualityOrder: order.join(",") })
+      })
+    )
   );
   rows.push({ heading: "CHANNEL GROUPS FIRST · they go to the top, in this order" });
   const groups = preferredGroups(settings);
   const names = state.args.groupNames();
   const nameOf = (key) => names.find((n) => groupKey(n) === key) || key;
   groups.forEach((g, i) =>
-    rows.push({
-      key: `g:${g}`,
-      cells: [
-        { label: nameOf(g), wide: true, press: () => {} },
-        {
-          label: "Move up",
-          icon: "up",
-          disabled: i === 0,
-          press: () => update({ preferredGroups: moved(groups, i, -1) })
-        },
-        {
-          label: "Move down",
-          icon: "down",
-          disabled: i === groups.length - 1,
-          press: () => update({ preferredGroups: moved(groups, i, 1) })
-        },
-        {
-          label: "Remove",
-          press: () => update({ preferredGroups: groups.filter((x) => x !== g) })
-        }
-      ]
-    })
+    rows.push(
+      movableRow(state, {
+        key: `g:${g}`,
+        label: nameOf(g),
+        list: groups,
+        i,
+        save: (order) => update({ preferredGroups: order }),
+        remove: () => update({ preferredGroups: groups.filter((x) => x !== g) })
+      })
+    )
   );
   rows.push({
     key: "add",
@@ -459,7 +497,7 @@ function orderRows(host, state) {
       {
         label: "Back to default order",
         disabled: !orderCustomized(settings),
-        press: () => update({ backupQualityOrder: "", preferredGroups: [] })
+        press: () => update({ backupSourceOrder: "", backupQualityOrder: "", preferredGroups: [] })
       }
     ]
   });

@@ -36,7 +36,14 @@ import {
   regionShortName,
   regionView
 } from "./sportsChannelRegion.js";
-import { channelSort, moved, qualityOrder } from "./sportsChannelSort.js";
+import {
+  channelSort,
+  moved,
+  orderCustomized,
+  qualityOrder,
+  sourceOrder,
+  sourceOrderChange
+} from "./sportsChannelSort.js";
 import {
   applyPicks,
   blockChange,
@@ -50,6 +57,7 @@ import {
   teamChannelKey,
   withPicks
 } from "./sportsPickedChannels.js";
+import { preferenceRank } from "./sportsMatcher.js";
 
 const NOW = Date.UTC(2026, 11, 21, 18, 0, 0);
 const ch = (id, name, group = "", extra = {}) => ({ id, name, group, ...extra });
@@ -201,6 +209,46 @@ test("your channel order: picks stay first, then quality order and groups", () =
   ]);
   assert.deepEqual(moved(["a", "b", "c"], 2, -1), ["a", "c", "b"]);
   assert.equal(moved(["a"], 0, -1), null);
+});
+
+test("your channel order: the playlist or add-on you put first leads", () => {
+  const from = (id, name, sourceId, extra) =>
+    match({ ...ch(id, name, "Sports"), sourceId, ...extra });
+  const mainUhd = from("a", "Sky 4K", "main");
+  const mainHd = from("b", "Sky HD", "main");
+  const second = from("c", "Sky HD", "second");
+  const addon = from("d", "Sky FHD", "addon:sports", { sourceName: "Games" });
+  const pick = { ...from("e", "Mine SD", "main"), score: 200 };
+  const list = [mainUhd, mainHd, second, addon, pick];
+  const ids = (settings) =>
+    channelSort(settings)
+      .ordered(list)
+      .map((m) => m.channel.id);
+  const settings = { backupSourceOrder: "addon|Games\nsecond" };
+  assert.equal(orderCustomized(settings), true);
+  // Your own pick stays on top; playlists not in the order come last, as they were.
+  assert.deepEqual(ids(settings), ["e", "d", "c", "a", "b"]);
+  // Quality only decides inside a playlist.
+  assert.deepEqual(ids({ backupSourceOrder: "second\nmain", backupQualityOrder: "HD,4K" }), [
+    "e",
+    "c",
+    "b",
+    "a",
+    "d"
+  ]);
+  // A game with too many channels keeps the preferred playlist's first.
+  const rank = preferenceRank({ ...settings, preferredGroups: ["Sports"] }, "en");
+  assert.ok(rank(addon.channel) > rank(second.channel));
+  assert.ok(rank(second.channel) > rank(mainUhd.channel));
+});
+
+test("your channel order: moving playlists keeps the places of ones not shown", () => {
+  assert.deepEqual(sourceOrder({}, ["main", "addon|Games"]), ["main", "addon|Games"]);
+  const settings = { backupSourceOrder: "gone\nmain\nsecond" };
+  assert.deepEqual(sourceOrder(settings, ["new", "second", "main"]), ["main", "second", "new"]);
+  assert.deepEqual(sourceOrderChange(settings, ["second", "main", "new"]), {
+    backupSourceOrder: "gone\nsecond\nmain\nnew"
+  });
 });
 
 // ---- regions -----------------------------------------------------------------------
