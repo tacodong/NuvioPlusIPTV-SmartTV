@@ -533,8 +533,31 @@ function channelLanguage(channel) {
   return null;
 }
 
+// What a channel is ordered by in the playlist / add-on order: the playlist's
+// id, or "addon|Name" (Android BackupOrder.sourceKey).
+export const SPORTS_ADDON_SOURCE = "addon:sports";
+
+export function addonKey(name) {
+  return `addon|${name}`;
+}
+
+export function sourceKey(channel) {
+  return channel?.sourceId === SPORTS_ADDON_SOURCE
+    ? addonKey(channel.sourceName || channel.group || "")
+    : String(channel?.sourceId || "");
+}
+
+// The playlists and add-ons you've put in order, first = most wanted.
+export function savedSourceOrder(settings = {}) {
+  return String(settings.backupSourceOrder || "")
+    .split("\n")
+    .filter((k, i, all) => k.trim() && all.indexOf(k) === i);
+}
+
 // How much a channel is preferred for any game: 2 in a group you chose, 1 from
-// your own region, -1 in another language than the TV's, else 0.
+// your own region, -1 in another language than the TV's, else 0. Once you've
+// put playlists in order, a higher one beats all of that, so a game with too
+// many channels keeps the ones from the playlist you prefer.
 export function preferenceRank(settings = {}, language) {
   const groups = new Set(
     (settings.preferredGroups || []).map((g) => String(g).toLowerCase().trim())
@@ -550,8 +573,11 @@ export function preferenceRank(settings = {}, language) {
   }
   myLanguage = String(myLanguage).split(/[-_]/)[0].toLowerCase();
   const cache = new Map();
+  const sources = savedSourceOrder(settings);
   return (channel) => {
     if (cache.has(channel.id)) return cache.get(channel.id);
+    const place = sources.length ? sources.indexOf(sourceKey(channel)) : -1;
+    const sourceRank = place === -1 ? 0 : (sources.length - place) * 10;
     let rank = 0;
     const lang = channelLanguage(channel);
     if (
@@ -569,6 +595,7 @@ export function preferenceRank(settings = {}, language) {
       const prefix = prefixOf(channel.name);
       if (words.some((w) => hasWord(group, w)) || words.some((w) => hasWord(prefix, w))) rank = 1;
     }
+    rank += sourceRank;
     cache.set(channel.id, rank);
     return rank;
   };

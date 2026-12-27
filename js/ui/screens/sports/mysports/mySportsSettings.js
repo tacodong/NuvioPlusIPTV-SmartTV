@@ -263,7 +263,7 @@ export function sportsSettingsRows(host, f = SportsFollows.get()) {
       "A small card in the corner when one of your teams scores, and the final score when the game ends, wherever you are in the app"
     ),
     { kind: "heading", title: "Channels" },
-    action("Channel Order", "Change the order Sports tries your channels", () =>
+    action("Channel Order", "Which playlist or add-on, quality and groups Sports tries first", () =>
       changeDialog(host, CHANNEL_ORDER, { groupNames: () => groupNames(host) })
     ),
     {
