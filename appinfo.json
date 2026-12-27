@@ -1,6 +1,6 @@
 {
   "id": "space.nuvioplusiptv.webos",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "vendor": "Nuvio + IPTV",
   "type": "web",
   "main": "index.html",

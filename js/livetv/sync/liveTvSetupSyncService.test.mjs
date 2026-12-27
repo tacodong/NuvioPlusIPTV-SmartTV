@@ -45,6 +45,7 @@ globalThis.fetch = async (url, options = {}) => {
 
 const { AuthManager } = await import("../../core/auth/authManager.js");
 const { AuthState } = await import("../../core/auth/authState.js");
+const { LocalStore } = await import("../../core/storage/localStore.js");
 const { SessionStore } = await import("../../core/storage/sessionStore.js");
 const { LiveTvSources } = await import("../data/liveTvSources.js");
 const { LiveTvSetupSync } = await import("./liveTvSetupSyncService.js");
@@ -63,11 +64,31 @@ const strong = {
   catchupTimezone: "Europe/London"
 };
 
+test("off until it's turned on: nothing is sent to the server", async () => {
+  assert.equal(LiveTvSetupSync.available(), true);
+  assert.equal(LiveTvSetupSync.enabled(), false);
+  LiveTvSetupSync.syncOnOpen();
+  await LiveTvSetupSync.syncNow();
+  assert.equal(LiveTvSetupSync.status.state, "off");
+  assert.equal(server.tokens.length, 0);
+});
+
+test("a TV that synced before this was a choice stays on, unless it was turned off", () => {
+  const base = "nuvioIptv.liveTvSync.base.v1.user-1";
+  const off = "nuvioIptv.liveTvSync.off.v1.user-1";
+  LocalStore.set(base, { base: {}, revision: 1 });
+  assert.equal(LiveTvSetupSync.enabled(), true);
+  LocalStore.set(off, true);
+  assert.equal(LiveTvSetupSync.enabled(), false);
+  LocalStore.remove(base);
+  LocalStore.remove(off);
+  assert.equal(LiveTvSetupSync.enabled(), false);
+});
+
 test("a signed-in TV takes the account's playlists, then shares its own, keeping other settings", async () => {
   server.data = withCloudPlaylists({ favorites: { t: "s", v: ["x"] } }, [strong]);
   server.revision = 4;
-  assert.equal(LiveTvSetupSync.available(), true);
-
+  LocalStore.set("nuvioIptv.liveTvSync.off.v1.user-1", false); // Turned on.
   await LiveTvSetupSync.syncNow();
   assert.equal(LiveTvSetupSync.status.state, "ok");
   assert.deepEqual(
@@ -156,6 +177,7 @@ test("on a Samsung TV, reading and saving go by XHR, never by fetch", async () =
     SessionStore.accessToken = jwt("user-1");
     server.data = withCloudPlaylists({}, [strong]);
     server.revision = 1;
+    LocalStore.set("nuvioIptv.liveTvSync.off.v1.user-1", false); // Turned on.
     await LiveTvSetupSync.syncNow();
     assert.equal(LiveTvSetupSync.status.state, "ok");
     assert.deepEqual(

@@ -45,7 +45,7 @@ npx --yes --package=https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/l
 
 After that, the app offers new versions of this build itself.
 
-**Playlist sync between devices** only works for accounts invited to this project's test server. On other accounts, add your playlists on the TV. While you're signed in to Nuvio, the app sends that server your Nuvio sign-in token to check whether your account is invited. To stop that, turn off Setup Sync on the Live TV playlists screen.
+**Playlist sync between devices** is off unless you turn it on, and only works for accounts invited to this project's test server. Turning on Setup Sync on the Live TV playlists screen sends that server your Nuvio sign-in token and, if your account is invited, your playlists, including their logins. Otherwise, add your playlists on each TV.
 
 ---
 
