@@ -1394,7 +1394,7 @@ export const LiveTvScreen = {
 
   syncStatusText() {
     if (!LiveTvSetupSync.enabled()) {
-      return "Playlists stay on this TV. Turn on to share them with your Nuvio account's other devices.";
+      return "For invited accounts only. Turning it on sends your Nuvio sign-in and playlists to a test server.";
     }
     const status = LiveTvSetupSync.status;
     if (status.state === "syncing") return "Syncing…";

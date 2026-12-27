@@ -1,6 +1,9 @@
 // Live TV (fork): runs Setup Sync for this TV (see liveTvSetupSync.js).
 //
-// It syncs when Live TV or Sports opens (at most every few minutes), shortly
+// Off until it's turned on for the account on this TV: the server only takes
+// invited accounts, so nobody's sign-in goes there unasked.
+//
+// Once on, it syncs when Live TV or Sports opens (at most every few minutes), shortly
 // after a playlist is added or removed here, and every 15 minutes while the
 // app is open. It needs a Nuvio sign-in on the official server: the service
 // asks Nuvio whose token it is. The token is sent only to LIVETV_SYNC_URL.
@@ -211,8 +214,12 @@ export const LiveTvSetupSync = {
   },
 
   enabled() {
+    if (!this.available()) return false;
     const uid = userId();
-    return this.available() && LocalStore.get(OFF_KEY + uid, false) !== true;
+    const off = LocalStore.get(OFF_KEY + uid, null);
+    // Sync used to be on unless turned off: a TV it has worked on stays on.
+    if (off === null) return LocalStore.get(BASE_KEY + uid, null) !== null;
+    return off !== true;
   },
 
   setEnabled(on) {
