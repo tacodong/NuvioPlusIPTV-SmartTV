@@ -10,9 +10,46 @@
 >
 > **License:** GPL-3.0, like NuvioTVSmart. This is a modified version of NuvioTVSmart; changes since the fork on 20 December 2026 are in this repository's history, and the Live TV plan is in [`docs/iptv/`](docs/iptv/phase1-plan.md).
 >
-> The original NuvioTVSmart README follows. Its download and install links are for **official Nuvio**, not this build.
+> The original NuvioTVSmart README is [further down](#original-nuviotvsmart-readme). Its download and install links are for **official Nuvio**, not this build.
+
+## What this build adds
+
+- **Live TV:** M3U and Xtream playlists, a guide, groups, favorites, catch-up and backup streams.
+- **Sports:** My Sports, game pages with scores and tables, games matched to your channels and sports add-ons, and Channel Order.
+- **Calendar** with pictures, and optional **Live TV and Sports rows on Home**.
+
+[What's ported from Nuvio + IPTV 1.2.0 and what isn't](docs/iptv/android-1.2.0.md).
+
+It has been used on two TVs: a 2019 Samsung (Tizen 5.0) and an LG (webOS). Other models are untested.
+
+## Install
+
+You need a computer with [Node.js](https://nodejs.org) 18.17 or newer on the same network as the TV. Give the installer this build's file with `--file`. **Without it, the installer, including the desktop and phone versions attached to our releases, installs official Nuvio.**
+
+1. From the [latest release](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/latest), download the file for your TV:
+   - Samsung: `NuvioTV-Tizen-<version>.wgt`
+   - LG 4K or 8K: `NuvioTV-webOS-<version>.ipk`
+   - LG Full HD or HD: `NuvioTV-webOS-FullHD-<version>.ipk`
+2. Turn on Developer Mode on the TV.
+   - Samsung: open **Apps**, press `12345`, turn on Developer Mode, enter the computer's IP address, and restart the TV.
+   - LG: install LG's **Developer Mode** app, then turn on Developer Mode and Key Server. Note the passphrase.
+3. Run the command for your TV with your own file and TV address:
+
+```bash
+# Samsung (the first install opens a Samsung account sign-in to create a certificate)
+npx --yes --package=https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/latest/download/NuvioTVSmart-Installer-CLI.tgz nuvio-tv-installer samsung install --ip <TV IP> --file <path to .wgt>
+
+# LG
+npx --yes --package=https://github.com/tacodong/NuvioPlusIPTV-SmartTV/releases/latest/download/NuvioTVSmart-Installer-CLI.tgz nuvio-tv-installer lg install --ip <TV IP> --device-name lg --passphrase <passphrase> --file <path to .ipk>
+```
+
+After that, the app offers new versions of this build itself.
+
+**Playlist sync between devices** only works for accounts invited to this project's test server. On other accounts, add your playlists on the TV. While you're signed in to Nuvio, the app sends that server your Nuvio sign-in token to check whether your account is invited. To stop that, turn off Setup Sync on the Live TV playlists screen.
 
 ---
+
+## Original NuvioTVSmart README
 
 <div align="center">
 

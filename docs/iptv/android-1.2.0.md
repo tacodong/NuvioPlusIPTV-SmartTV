@@ -49,4 +49,5 @@ Not tried on a TV yet:
 - two channels at once in Multiview
 - the player's Backups list
 - the guide returning to the channel you were just watching
-- anything on a Samsung TV
+
+On a 2019 Samsung (Tizen 5.0), Live TV, Sports games in the window and full screen, collections and film playback have been used since. The rest of the list above hasn't been checked there.
