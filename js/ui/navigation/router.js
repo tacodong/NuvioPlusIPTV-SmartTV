@@ -10,6 +10,8 @@ import { EssentialAddonSetupScreen } from "../screens/onboarding/essentialAddonS
 import { LiveTvScreen } from "../screens/livetv/liveTvScreen.js";
 // Live TV (fork)
 import { unlockParams } from "../screens/livetv/liveTvLockGate.js";
+// Live TV (fork): NuTube
+import { NuTubeScreen } from "../screens/nutube/nutubeScreen.js";
 // Live TV (fork): Sports
 import { SportsScreen } from "../screens/sports/sportsScreen.js";
 import { Platform } from "../../platform/index.js";
@@ -197,7 +199,8 @@ Object.assign(Router, {
     collectionEditor: createCollectionEditorRoute(),
     watchParty: createWatchPartyRoute(),
     liveTv: LiveTvScreen,
-    sports: SportsScreen // Live TV (fork)
+    sports: SportsScreen, // Live TV (fork)
+    nutube: NuTubeScreen // Live TV (fork)
   },
   // Live TV (fork)
   unlockLiveTvParams: unlockParams,

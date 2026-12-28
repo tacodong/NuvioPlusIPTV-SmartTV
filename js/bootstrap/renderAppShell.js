@@ -27,6 +27,7 @@ const APP_SHELL = `
     <div id="watchParty" class="screen"></div>
     <div id="liveTv" class="screen"></div>
     <div id="sports" class="screen"></div>
+    <div id="nutube" class="screen"></div>
     <div id="plugin" class="screen"></div>
     <div id="plugins" class="screen"></div>
     <div id="catalogOrder" class="screen"></div>

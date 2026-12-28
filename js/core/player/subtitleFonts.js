@@ -82,7 +82,8 @@ const SHA256_K = new Uint32Array([
   0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
 ]);
 
-function sha256(bytes) {
+// Live TV (fork): exported for NuTube's SponsorBlock lookups.
+export function sha256(bytes) {
   const length = bytes.length;
   const paddedLength = Math.ceil((length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLength);
