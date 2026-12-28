@@ -176,12 +176,14 @@ async function syncOnce(uid) {
     } else if (reply.status !== 404) {
       throw new SyncFailure(failureText(reply.status), reply.status);
     }
+    const remote = readCloudPlaylists(data);
+    if (!remote) throw new SyncFailure("Couldn't read the saved setup. Nothing was changed.");
     // No saved copy (never saved, or deleted from another device): start over.
     const saved = data ? readBase(uid) : null;
     const result = mergePlaylists({
       base: saved?.base || null,
       local: LiveTvSources.list(),
-      remote: readCloudPlaylists(data)
+      remote
     });
     const needsSave = data ? result.remoteChanged : result.remote.length > 0;
     if (needsSave) {

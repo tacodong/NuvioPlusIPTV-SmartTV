@@ -25,15 +25,17 @@ function normalizeServer(value) {
     .replace(/^(https?:\/\/[^/:]+):(80|443)$/, "$1");
 }
 
-// The playlist list inside a saved setup (raw Android objects), or [].
+// The playlist list inside a saved setup (raw Android objects), [] when there
+// is none, or null when it's there but can't be read. Null must never be taken
+// for an empty list: that would remove this TV's playlists.
 export function readCloudPlaylists(data) {
   const entry = data && typeof data === "object" ? data[PLAYLISTS_KEY] : null;
-  if (!entry || typeof entry !== "object") return [];
+  if (entry === null || entry === undefined) return [];
   try {
     const list = typeof entry.v === "string" ? JSON.parse(entry.v) : entry.v;
-    return Array.isArray(list) ? list.filter((item) => item && typeof item === "object") : [];
+    return Array.isArray(list) ? list.filter((item) => item && typeof item === "object") : null;
   } catch (_) {
-    return [];
+    return null;
   }
 }
 
