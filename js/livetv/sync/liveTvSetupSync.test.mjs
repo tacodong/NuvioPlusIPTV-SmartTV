@@ -55,7 +55,8 @@ test("the saved setup keeps every other key, and playlists stay a JSON string", 
   assert.deepEqual(next.favorites, data.favorites);
   assert.equal(typeof next.playlists.v, "string");
   assert.deepEqual(readCloudPlaylists(next), [xtreamRaw]);
-  assert.deepEqual(readCloudPlaylists({ playlists: { t: "str", v: "not json" } }), []);
+  assert.deepEqual(readCloudPlaylists({ playlists: { t: "str", v: "not json" } }), null);
+  assert.deepEqual(readCloudPlaylists({}), []);
 });
 
 test("a TV with no playlists takes the saved ones", () => {
