@@ -29,6 +29,7 @@ const EXCLUDED_KEYS = new Set([
   "traktAuthState",
   "simklAuthState",
   "mdbListAccounts",
+  "nutubeAccounts", // Live TV (fork): YouTube sign-ins stay out of copies
   // Volatile or large caches.
   "homeImageCache.v1",
   "homeContinueWatchingDisplaySnapshot",

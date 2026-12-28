@@ -1,105 +1,46 @@
-// NuTube (fork): YouTube inside the app, after Android's YouTubeScreen.kt. This
-// first version has YouTube's topic pages, search, channels and the player. Not
-// here yet: signing in, subscriptions, playlists, Shorts, comments and downloads.
-//
-// Keys: Back goes from the videos to the top buttons, then the side menu.
-import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
+// NuTube (fork): YouTube inside the app, after Android's YouTubeScreen.kt: topic
+// pages, search, channels and the player, plus your own Home, Subscriptions,
+// History and Playlists once you sign in. Not here yet: Shorts, comments, likes and downloads.
 import {
   NuTubeSettings,
   QUALITY_HEIGHTS,
   SPONSOR_CATEGORIES
 } from "../../../nutube/nutubeSettings.js";
+import { YouTubeAccount } from "../../../nutube/youtubeAccount.js";
 import { SEARCH_FILTERS, TOPICS, YouTube } from "../../../nutube/youtubeClient.js";
-import {
-  activateLegacySidebarAction,
-  bindRootSidebarEvents,
-  getRootSidebarNodes,
-  getRootSidebarSelectedNode,
-  getSidebarProfileState,
-  isRootSidebarNode,
-  isSelectedSidebarAction,
-  renderRootSidebar,
-  setLegacySidebarExpanded,
-  setModernSidebarExpanded
-} from "../../components/sidebarNavigation.js";
-import { allowDpadRepeat, resetDpadRepeat } from "../../navigation/dpadRepeatThrottle.js";
-import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
-import { Router } from "../../navigation/routerState.js";
-import { ScreenUtils } from "../../navigation/screen.js";
+import { AccountPages } from "../../../nutube/youtubeTvPages.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
+import { MediaScreenBase, clamp } from "./mediaScreenBase.js";
+import { icon } from "./mediaTopBar.js";
 import { NuTubePlayer } from "./nutubePlayer.js";
 
-const ROUTE = "nutube";
-const COLUMNS = 4;
-const ROWS_DRAWN = 3;
 const HOME_SHELVES_EACH = 2;
-const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
-const TABS = [{ id: "home", title: "Home" }, ...TOPICS];
-
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-
-export function mediaKey(event) {
-  const key = String(event?.key || "");
-  const code = Number(event?.originalKeyCode || event?.keyCode || 0);
-  if (key === "MediaPlayPause" || code === 179 || code === 10252) return "toggle";
-  if (key === "MediaPlay" || code === 415) return "play";
-  if (key === "MediaPause" || code === 19) return "pause";
-  if (key === "MediaFastForward" || code === 417) return "forward";
-  if (key === "MediaRewind" || code === 412) return "rewind";
-  return "";
-}
-
-/** The page's rows of cards: a shelf is one row, a plain list goes four across. */
-export function rowsOf(view) {
-  if (view.shelves) return view.shelves.map(({ title, items }) => ({ title, items }));
-  const rows = [];
-  for (let i = 0; i < (view.items || []).length; i += COLUMNS)
-    rows.push({ title: "", items: view.items.slice(i, i + COLUMNS) });
-  return rows;
-}
-
-function topicView(tab) {
-  return { type: "topic", tab, state: "loading", row: 0, cols: {} };
-}
+const TABS = [
+  { id: "home", title: "Home", icon: "home" },
+  { id: "subscriptions", title: "Subscriptions", icon: "subscriptions" },
+  { id: "history", title: "History", icon: "history" },
+  { id: "playlists", title: "Playlists", icon: "playlist_play" },
+  ...TOPICS
+];
+const ACCOUNT_TABS = ["subscriptions", "history", "playlists"];
+const ACCOUNT_CACHE_MS = 5 * 60 * 1000;
 
 export const NuTubeScreen = {
-  container: null,
-
-  async mount() {
-    this.container = document.getElementById("nutube");
-    ScreenUtils.show(this.container);
-    this.destroyed = false;
-    this.layoutPrefs = LayoutPreferences.get();
-    this.sidebarExpanded = false;
-    this.player = null;
-    this.dialog = null;
-    this.zone = "top";
-    this.topIndex = 0;
-    // The page you were on, if you've been here since the app started.
-    this.views = this.views?.length ? this.views : [topicView("home")];
-    getSidebarProfileState({ cacheOnly: true })
-      .then((profile) => {
-        if (!profile || this.destroyed) return;
-        this.sidebarProfile = profile;
-        this.render();
-      })
-      .catch(() => {});
-    this.clickBound = (event) => this.handleClick(event);
-    this.container.addEventListener("click", this.clickBound);
-    this.topIndex = this.tabPosition();
-    if (this.view().state === "ready") this.zone = "body";
-    else void this.load(this.view());
-    this.render();
+  ...MediaScreenBase,
+  route: "nutube",
+  logo: '<img class="nutube-logo" src="assets/images/nutube_logo.png" alt="NuTube" />',
+  searchInTop: true,
+  shelfFits: 2,
+  words: {
+    search: "Search YouTube",
+    searchHint: "Videos and channels",
+    settings: "NuTube settings",
+    settingsNote:
+      "SponsorBlock skips the parts of videos that its community has marked. sponsor.ajay.app is asked about each video by a shortened code, not by name."
   },
 
-  cleanup() {
-    this.destroyed = true;
-    this.closePlayer({ redraw: false });
-    resetDpadRepeat(this);
-    if (this.clickBound) this.container?.removeEventListener("click", this.clickBound);
-    this.clickBound = null;
-    if (this.container) this.container.innerHTML = "";
-    ScreenUtils.hide(this.container);
+  onNewOwner() {
+    this.accountPages = new Map();
   },
 
   // The app's screen saver waits while a video plays (ambientPlaybackPolicy.js).
@@ -111,37 +52,83 @@ export const NuTubeScreen = {
     return this.player ? this.player.snapshot() : null;
   },
 
-  // ---- pages ---------------------------------------------------------------
-
-  view() {
-    return this.views[this.views.length - 1];
+  async accountPage(id) {
+    const saved = this.accountPages.get(id);
+    if (saved && Date.now() - saved.at < ACCOUNT_CACHE_MS) return saved.page;
+    const pages = this.accountPages;
+    const page = await AccountPages[id]();
+    pages.set(id, { at: Date.now(), page });
+    return page;
   },
 
-  async load(view) {
-    view.state = "loading";
-    this.render();
-    try {
-      if (view.type === "topic") {
+  async readView(view) {
+    if (view.type === "topic") {
+      const signedIn = Boolean(YouTubeAccount.current());
+      const own = ACCOUNT_TABS.includes(view.tab);
+      if (own && !signedIn)
+        throw Object.assign(new Error("A code to enter on your phone will show here."), {
+          signIn: `Sign in to see your ${TABS.find((tab) => tab.id === view.tab).title}`
+        });
+      view.account = own || (view.tab === "home" && signedIn);
+      if (view.account) {
+        const page = await this.accountPage(view.tab);
+        Object.assign(view, page);
+        if (page.channels?.length) {
+          view.side = [{ title: "All" }].concat(page.channels);
+          view.all = page;
+          view.pick = 0;
+          view.sideAt = 0;
+        }
+      } else
         view.shelves =
-          view.tab === "home" ? await this.homeShelves() : await YouTube.topic(view.tab);
-      } else {
-        const page =
-          view.type === "search"
-            ? await YouTube.search(view.query, view.filter)
-            : await YouTube.channel(view.channelId);
-        view.items = page.items;
-        view.next = page.next;
-      }
-      view.state = "ready";
-    } catch (error) {
-      view.state = "error";
-      view.message = String(error?.message || error?.errorText || "YouTube couldn't be reached.");
+          view.tab === "home" ? await this.homeShelves() : await this.topicShelves(view.tab);
+      return;
     }
+    let page;
+    if (view.type === "playlist") page = await AccountPages.playlist(view.playlistId);
+    else if (view.type === "search") page = await YouTube.search(view.query, view.filter);
+    else page = await YouTube.channel(view.channelId);
+    view.items = page.items;
+    view.next = page.next;
+  },
+
+  /** Subscriptions: everything newest first, or one channel's videos beside the list. */
+  async pickSide(view, at) {
+    view.pick = at;
+    view.sideAt = at;
+    view.row = 0;
+    view.cols = {};
+    let page = view.all;
+    if (at) {
+      view.paneLoading = true;
+      this.zone = "side";
+      this.render();
+      page = await YouTube.channel(view.side[at].id).catch(() => ({ items: [], next: "" }));
+      if (view.pick !== at) return;
+      view.paneLoading = false;
+    }
+    view.account = !at;
+    Object.assign(view, {
+      shelves: page.shelves || [],
+      items: page.items,
+      itemsTitle: at ? "Latest videos" : page.itemsTitle,
+      next: page.next
+    });
     if (this.destroyed || this.view() !== view) return;
-    if (view.state === "ready" && view.moveIn && this.zone === "top" && rowsOf(view).length)
-      this.zone = "body";
-    view.moveIn = false;
-    this.render();
+    if (this.zone === "side" && view.sideAt === at && this.hasRows(view)) this.zone = "body";
+    if (!this.dialog && !this.player) this.render();
+  },
+
+  readMore(view, next) {
+    return view.account
+      ? AccountPages.more(next)
+      : YouTube.more(view.type === "search" ? "search" : "browse", next);
+  },
+
+  /** A topic with a single row, like Gaming, shows all of it at once. */
+  async topicShelves(id) {
+    const shelves = await YouTube.topic(id);
+    return shelves.length === 1 ? [{ ...shelves[0], across: this.columns }] : shelves;
   },
 
   /** A little of each topic. One that fails is left out unless they all do. */
@@ -171,217 +158,72 @@ export const NuTubeScreen = {
     return shelves;
   },
 
-  async loadMore(view) {
-    if (!view.next || view.loadingMore) return;
-    view.loadingMore = true;
-    const next = view.next;
-    try {
-      const page = await YouTube.more(view.type === "search" ? "search" : "browse", next);
-      const known = new Set(view.items.map((item) => item.kind + item.id));
-      view.items = view.items.concat(page.items.filter((item) => !known.has(item.kind + item.id)));
-      view.next = page.next === next ? "" : page.next;
-    } catch (_) {
-      view.next = "";
-    }
-    view.loadingMore = false;
-    if (!this.destroyed && this.view() === view && !this.dialog) this.render();
-  },
-
-  openTab(id) {
-    if (this.view().type === "topic" && this.view().tab === id && this.view().state === "ready") {
-      this.zone = rowsOf(this.view()).length ? "body" : "top";
-      this.render();
-      return;
-    }
-    this.views = [topicView(id)];
-    void this.load(this.view());
-  },
-
-  openView(view) {
-    this.views.push({ row: 0, cols: {}, moveIn: true, ...view });
-    this.zone = "top";
-    this.topIndex = 0;
-    void this.load(this.view());
-  },
-
   openItem(item) {
     if (!item) return;
     if (item.kind === "channel") {
       this.openView({ type: "channel", channelId: item.id, title: item.title });
       return;
     }
+    if (item.kind === "playlist") {
+      this.openView({
+        type: "playlist",
+        account: true,
+        playlistId: item.id,
+        title: item.id === "WL" ? "Watch Later" : item.title
+      });
+      return;
+    }
     this.closePlayer({ redraw: false });
     this.player = new NuTubePlayer(this.container, item, { onClose: () => this.closePlayer() });
   },
 
-  closePlayer({ redraw = true } = {}) {
-    if (!this.player) return;
-    this.player.destroy();
-    this.player = null;
-    if (redraw) this.render();
+  tabs() {
+    return TABS;
   },
 
-  // ---- drawing -------------------------------------------------------------
-
-  tabPosition() {
-    return this.view().type === "topic"
-      ? Math.max(
-          0,
-          TABS.findIndex((tab) => tab.id === this.view().tab)
-        )
-      : 0;
+  middleButtons() {
+    return [{ id: "search", icon: "search", label: "Search", run: () => this.openSearch() }];
   },
 
-  topButtons() {
-    const view = this.view();
-    const buttons = [];
-    if (view.type === "topic")
-      TABS.forEach((tab) =>
-        buttons.push({
-          label: tab.title,
-          on: view.tab === tab.id,
-          run: () => this.openTab(tab.id)
-        })
-      );
-    if (view.type === "search")
-      SEARCH_FILTERS.forEach((filter) =>
-        buttons.push({
-          label: filter.title,
-          on: view.filter === filter.id,
-          run: () => {
-            view.filter = filter.id;
-            view.row = 0;
-            view.cols = {};
-            view.items = [];
-            void this.load(view);
-          }
-        })
-      );
-    buttons.push({ label: "Search", run: () => this.openSearch() });
-    buttons.push({ label: "Settings", run: () => this.openSettings() });
-    return buttons;
+  bars(view) {
+    if (view.type !== "search") return [];
+    return [
+      SEARCH_FILTERS.map((filter) => ({
+        label: filter.title,
+        compact: true,
+        on: view.filter === filter.id,
+        run: () => {
+          Object.assign(view, { filter: filter.id, row: 0, cols: {}, items: [], shelves: null });
+          void this.load(view);
+        }
+      }))
+    ];
   },
 
   card(item, row, col) {
     const focused = this.zone === "body" && this.view().row === row && this.column(row) === col;
-    const corner = item.live
-      ? '<b class="nutube-live">LIVE</b>'
-      : item.length
-        ? `<b class="nutube-card-length">${escapeHtml(item.length)}</b>`
-        : "";
-    const second = item.kind === "channel" ? "Channel" : item.channel || "";
-    return `<button class="nutube-card focusable${item.kind === "channel" ? " is-channel" : ""}${
-      focused ? " focused" : ""
-    }" data-row="${row}" data-col="${col}">
-      <span class="nutube-card-image"><img src="${escapeAttribute(item.image)}" alt="" />${corner}</span>
+    const kind = { channel: "Channel", playlist: "Playlist" }[item.kind];
+    const badge = item.live ? "LIVE" : kind || item.length || "";
+    const corner = badge
+      ? `<b class="${item.live ? "nutube-live" : "nutube-card-length"}">${escapeHtml(badge)}</b>`
+      : "";
+    const video = item.kind === "video";
+    const started = video && !item.live && item.watched > 0;
+    const seen = started
+      ? `${item.watched >= 5 && item.watched < 95 ? '<b class="nutube-card-resume">Resume</b>' : ""}<i class="nutube-card-watched"><i style="width:${
+          item.watched >= 95 ? 100 : clamp(item.watched, 0, 100)
+        }%"></i></i>`
+      : "";
+    const picture = item.image ? `<img src="${escapeAttribute(item.image)}" alt="" />` : "";
+    return `<button class="nutube-card focusable${focused ? " focused" : ""}" data-row="${row}" data-col="${col}">
+      <span class="nutube-card-image">${picture}${seen}${corner}${
+        focused && video ? `<b class="nutube-card-play">${icon("play_arrow")}</b>` : ""
+      }</span>
       <span class="nutube-card-title">${escapeHtml(item.title)}</span>
-      <span class="nutube-card-line">${escapeHtml(second)}</span>
-      <span class="nutube-card-line">${escapeHtml(item.meta || "")}</span>
+      <span class="nutube-card-line"><b>${escapeHtml(item.channel || "")}</b>${escapeHtml(
+        (item.channel && item.meta ? " · " : "") + (item.meta || "")
+      )}&nbsp;</span>
     </button>`;
-  },
-
-  column(row) {
-    const items = rowsOf(this.view())[row]?.items || [];
-    return clamp(this.view().cols[row] || 0, 0, Math.max(0, items.length - 1));
-  },
-
-  renderBody() {
-    const view = this.view();
-    if (view.state === "loading") return '<div class="nutube-spinner"></div>';
-    if (view.state === "error")
-      return `<div class="nutube-message"><strong>YouTube didn't load</strong><span>${escapeHtml(
-        view.message
-      )}</span><button class="nutube-pill focusable${
-        this.zone === "body" ? " focused" : ""
-      }" data-retry="1">Try again</button></div>`;
-    const rows = rowsOf(view);
-    if (!rows.length) return '<div class="nutube-message"><strong>Nothing found</strong></div>';
-    view.row = clamp(view.row, 0, rows.length - 1);
-    return rows
-      .slice(view.row, view.row + ROWS_DRAWN)
-      .map((entry, i) => {
-        const row = view.row + i;
-        const first = Math.max(0, this.column(row) - (COLUMNS - 1));
-        return `<section class="nutube-row">${
-          entry.title ? `<h2>${escapeHtml(entry.title)}</h2>` : ""
-        }<div class="nutube-cards">${entry.items
-          .slice(first, first + COLUMNS)
-          .map((item, n) => this.card(item, row, first + n))
-          .join("")}</div></section>`;
-      })
-      .join("");
-  },
-
-  render() {
-    if (this.destroyed || this.player || !this.container) return;
-    const view = this.view();
-    const buttons = this.topButtons();
-    this.topIndex = clamp(this.topIndex, 0, buttons.length - 1);
-    const title =
-      view.type === "search" ? `“${view.query}”` : view.type === "channel" ? view.title : "";
-    this.container.innerHTML = `
-      <div class="home-shell home-screen-shell nutube-shell mui-screen">
-        ${renderRootSidebar({
-          selectedRoute: ROUTE,
-          profile: this.sidebarProfile,
-          layout: this.layoutPrefs,
-          expanded: Boolean(this.sidebarExpanded)
-        })}
-        <main class="home-main nutube-main">
-          <div class="nutube-top">
-            <span class="nutube-logo">Nu<b>Tube</b></span>
-            ${title ? `<span class="nutube-page-title">${escapeHtml(title)}</span>` : ""}
-            ${buttons
-              .map(
-                (button, i) =>
-                  `<button class="nutube-pill focusable${button.on ? " is-on" : ""}${
-                    this.zone === "top" && i === this.topIndex ? " focused" : ""
-                  }" data-top="${i}">${escapeHtml(button.label)}</button>`
-              )
-              .join("")}
-          </div>
-          <div class="nutube-body">${this.renderBody()}</div>
-        </main>
-        ${this.renderDialog()}
-      </div>`;
-    ScreenUtils.indexFocusables(this.container);
-    bindRootSidebarEvents(this.container, {
-      currentRoute: ROUTE,
-      onSelectedAction: () => this.focusMain(),
-      onExpandSidebar: () => this.focusSidebar()
-    });
-    if (this.zone === "sidebar") this.focusSidebar();
-    else if (this.dialog?.type !== "search") {
-      const target = this.container.querySelector(
-        this.dialog ? ".nutube-dialog .focused" : ".nutube-main .focused"
-      );
-      if (target) focusWithoutScroll(target);
-    }
-  },
-
-  // ---- search and settings ---------------------------------------------------
-
-  openSearch() {
-    this.dialog = { type: "search" };
-    this.render();
-    this.container.querySelector(".nutube-dialog input")?.focus();
-  },
-
-  submitSearch() {
-    const query = String(this.container.querySelector(".nutube-dialog input")?.value || "").trim();
-    this.dialog = null;
-    if (!query) {
-      this.render();
-      return;
-    }
-    // A new search takes the last one's place.
-    if (this.view().type === "search") this.views.pop();
-    this.openView({ type: "search", query, filter: "all" });
-  },
-
-  openSettings() {
-    this.dialog = { type: "settings", index: 0 };
-    this.render();
   },
 
   settingRows() {
@@ -419,239 +261,5 @@ export const NuTubeScreen = {
         });
       });
     return rows;
-  },
-
-  renderDialog() {
-    if (!this.dialog) return "";
-    if (this.dialog.type === "search")
-      return `<div class="nutube-dialog"><div class="nutube-dialog-box"><h2>Search YouTube</h2>
-        <input class="nutube-input" type="text" autocomplete="off" placeholder="Videos and channels" /></div></div>`;
-    return `<div class="nutube-dialog"><div class="nutube-dialog-box"><h2>NuTube settings</h2>${this.settingRows()
-      .map(
-        (row, i) =>
-          `<button class="nutube-sheet-row focusable${
-            i === this.dialog.index ? " focused" : ""
-          }" data-setting="${i}"><span>${escapeHtml(row.label)}</span><b>${escapeHtml(row.value)}</b></button>`
-      )
-      .join(
-        ""
-      )}<p>SponsorBlock skips the parts of videos that its community has marked. sponsor.ajay.app is asked about each video by a shortened code, not by name.</p></div></div>`;
-  },
-
-  // ---- focus and keys --------------------------------------------------------
-
-  focusSidebar() {
-    this.zone = "sidebar";
-    if (this.layoutPrefs?.modernSidebar && !this.sidebarExpanded) {
-      this.sidebarExpanded = true;
-      setModernSidebarExpanded(this.container, true);
-    }
-    const target =
-      getRootSidebarSelectedNode(this.container, this.layoutPrefs) ||
-      getRootSidebarNodes(this.container, this.layoutPrefs)[0];
-    if (!target) return;
-    this.container
-      .querySelectorAll(".focusable.focused")
-      .forEach((node) => node.classList.remove("focused"));
-    target.classList.add("focused");
-    focusWithoutScroll(target);
-    if (!this.layoutPrefs?.modernSidebar) setLegacySidebarExpanded(this.container, true);
-  },
-
-  focusMain() {
-    if (this.layoutPrefs?.modernSidebar && this.sidebarExpanded) {
-      this.sidebarExpanded = false;
-      setModernSidebarExpanded(this.container, false);
-    }
-    this.zone = this.hasBody() ? "body" : "top";
-    this.render();
-  },
-
-  onSidebarReselect() {
-    this.focusMain();
-  },
-
-  hasBody() {
-    const view = this.view();
-    return view.state === "error" || (view.state === "ready" && rowsOf(view).length > 0);
-  },
-
-  consumeBackRequest() {
-    if (this.player) {
-      if (!this.player.onBack()) this.closePlayer();
-      return true;
-    }
-    if (this.dialog) {
-      this.dialog = null;
-      this.render();
-      return true;
-    }
-    if (this.zone === "sidebar") {
-      Router.navigate("home");
-      return true;
-    }
-    if (this.views.length > 1) {
-      this.views.pop();
-      this.topIndex = this.tabPosition();
-      this.zone = this.hasBody() ? "body" : "top";
-      if (this.view().state === "loading") void this.load(this.view());
-      else this.render();
-      return true;
-    }
-    if (this.zone === "body") {
-      this.view().row = 0;
-      this.zone = "top";
-      this.topIndex = this.tabPosition();
-      this.render();
-      return true;
-    }
-    this.focusSidebar();
-    return true;
-  },
-
-  onSidebarKey(code) {
-    const focused = this.container.querySelector(".focusable.focused");
-    if (code === KEY.UP || code === KEY.DOWN) {
-      const nodes = getRootSidebarNodes(this.container, this.layoutPrefs).filter(
-        (node) => node.isConnected
-      );
-      const next =
-        nodes[clamp(nodes.indexOf(focused) + (code === KEY.UP ? -1 : 1), 0, nodes.length - 1)];
-      if (!next) return;
-      focused?.classList.remove("focused");
-      next.classList.add("focused");
-      focusWithoutScroll(next);
-    } else if (code === KEY.RIGHT) this.focusMain();
-    else if (code === KEY.ENTER && focused && isRootSidebarNode(focused)) {
-      const action = String(focused.dataset.action || "");
-      activateLegacySidebarAction(action, ROUTE);
-      if (isSelectedSidebarAction(action, ROUTE)) this.focusMain();
-    }
-  },
-
-  onBodyKey(code, event) {
-    const view = this.view();
-    if (view.state === "error") {
-      if (code === KEY.ENTER && !event.repeat) void this.load(view);
-      else if (code === KEY.UP) this.zone = "top";
-      else if (code === KEY.LEFT) {
-        this.focusSidebar();
-        return;
-      }
-      this.render();
-      return;
-    }
-    const rows = rowsOf(view);
-    const col = this.column(view.row);
-    if (code === KEY.ENTER) {
-      if (!event.repeat) this.openItem(rows[view.row]?.items[col]);
-      return;
-    }
-    if (code === KEY.LEFT && col === 0) {
-      this.focusSidebar();
-      return;
-    }
-    if (code === KEY.LEFT) view.cols[view.row] = col - 1;
-    else if (code === KEY.RIGHT)
-      view.cols[view.row] = Math.min(col + 1, rows[view.row].items.length - 1);
-    else if (code === KEY.UP && view.row === 0) {
-      this.zone = "top";
-      this.topIndex = this.tabPosition();
-    } else {
-      const next = clamp(view.row + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
-      // In a plain list the highlight goes straight up and down.
-      if (!view.shelves) view.cols[next] = col;
-      view.row = next;
-    }
-    this.render();
-    if (!view.shelves && view.row >= rows.length - 2) void this.loadMore(view);
-  },
-
-  onKeyDown(event) {
-    if (!this.container) return;
-    const code = Number(event?.keyCode || 0);
-    if (this.player) {
-      event?.preventDefault?.();
-      this.player.onKeyDown(event, mediaKey(event));
-      return;
-    }
-    if (this.dialog?.type === "search") {
-      if (code === KEY.ENTER) {
-        event?.preventDefault?.();
-        // The OK that opened the box is still held.
-        if (!event.repeat) this.submitSearch();
-      }
-      return; // the box gets every other key
-    }
-    if (![KEY.LEFT, KEY.UP, KEY.RIGHT, KEY.DOWN, KEY.ENTER].includes(code)) return;
-    event?.preventDefault?.();
-    if (code !== KEY.ENTER && !allowDpadRepeat(this, event, { horizontalMs: 120, verticalMs: 120 }))
-      return;
-    if (this.dialog) {
-      const rows = this.settingRows();
-      if (code === KEY.UP || code === KEY.DOWN)
-        this.dialog.index = clamp(
-          this.dialog.index + (code === KEY.UP ? -1 : 1),
-          0,
-          rows.length - 1
-        );
-      else if (code === KEY.ENTER && !event.repeat) rows[this.dialog.index]?.run();
-      this.render();
-      return;
-    }
-    if (this.zone === "sidebar") {
-      this.onSidebarKey(code);
-      return;
-    }
-    if (this.zone === "body") {
-      this.onBodyKey(code, event);
-      return;
-    }
-    const buttons = this.topButtons();
-    if (code === KEY.ENTER) {
-      if (!event.repeat) buttons[this.topIndex]?.run();
-      return;
-    }
-    if (code === KEY.LEFT && this.topIndex === 0) {
-      this.focusSidebar();
-      return;
-    }
-    if (code === KEY.LEFT || code === KEY.RIGHT) this.topIndex += code === KEY.LEFT ? -1 : 1;
-    else if (code === KEY.DOWN && this.hasBody()) this.zone = "body";
-    this.render();
-  },
-
-  onKeyUp(event) {
-    if (Number(event?.keyCode || 0) !== KEY.ENTER) resetDpadRepeat(this);
-  },
-
-  handleClick(event) {
-    const target = event.target;
-    if (this.player) {
-      this.player.onClick(target);
-      return;
-    }
-    const setting = target.closest?.("[data-setting]");
-    const top = target.closest?.("[data-top]");
-    const card = target.closest?.("[data-row]");
-    if (setting) {
-      this.dialog.index = Number(setting.dataset.setting);
-      this.settingRows()[this.dialog.index]?.run();
-      this.render();
-    } else if (this.dialog) {
-      if (target.classList?.contains("nutube-dialog")) this.consumeBackRequest();
-    } else if (target.closest?.("[data-retry]")) void this.load(this.view());
-    else if (top) {
-      this.zone = "top";
-      this.topIndex = Number(top.dataset.top);
-      this.topButtons()[this.topIndex]?.run();
-    } else if (card) {
-      const view = this.view();
-      const row = Number(card.dataset.row);
-      this.zone = "body";
-      view.cols[row] = Number(card.dataset.col);
-      view.row = row;
-      this.openItem(rowsOf(view)[row]?.items[view.cols[row]]);
-    }
   }
 };

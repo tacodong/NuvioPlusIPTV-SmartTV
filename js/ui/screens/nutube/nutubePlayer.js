@@ -12,15 +12,13 @@ import {
   orderCaptionTracks,
   pickCaptionTrack
 } from "../../../nutube/youtubeCaptions.js";
-import { YouTube, readThroughHelper } from "../../../nutube/youtubeClient.js";
-import {
-  levelForHeight,
-  qualityChoices,
-  qualityHeight,
-  tidyMasterPlaylist
-} from "../../../nutube/youtubePlaylist.js";
+import { YouTube } from "../../../nutube/youtubeClient.js";
+import { levelForHeight, qualityChoices, qualityHeight } from "../../../nutube/youtubePlaylist.js";
+import { PlaylistLoader } from "../../../nutube/youtubePlaylistLoader.js";
 import { loadStreamingLibs } from "../../../runtime/loadStreamingLibs.js";
 import { escapeHtml } from "../home/homeUtils.js";
+import { formatClock } from "./formatClock.js";
+import { icon } from "./mediaTopBar.js";
 
 const BACK_SECONDS = 10;
 const FORWARD_SECONDS = 30;
@@ -33,78 +31,16 @@ const FRESH_LINK_GAP_MS = 60000;
 // A first guess that starts at a clear picture; later videos use what was measured.
 const FIRST_BANDWIDTH = 12000000;
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
+const ICONS = {
+  back: "replay_10",
+  forward: "forward_30",
+  captions: "closed_caption",
+  quality: "high_quality",
+  speed: "speed"
+};
 const BUTTONS = ["play", "back", "forward", "captions", "quality", "speed"];
 
 let measuredBandwidth = 0;
-
-export function formatClock(value) {
-  const seconds = Math.max(0, Math.floor(Number(value) || 0));
-  const two = (number) => (number < 10 ? "0" : "") + number;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
-}
-
-function playlistStats() {
-  return {
-    aborted: false,
-    loaded: 0,
-    retry: 0,
-    total: 0,
-    chunkCount: 0,
-    bwEstimate: 0,
-    loading: { start: 0, first: 0, end: 0 },
-    parsing: { start: 0, end: 0 },
-    buffering: { start: 0, first: 0, end: 0 }
-  };
-}
-
-/** hls.js asks this for playlists. */
-export function PlaylistLoader() {
-  this.stats = playlistStats();
-  this.context = null;
-  this.stopped = false;
-}
-PlaylistLoader.prototype = {
-  load(context, _config, callbacks) {
-    const stats = this.stats;
-    this.context = context;
-    stats.loading.start = performance.now();
-    readThroughHelper(context.url).then(
-      (text) => {
-        if (this.stopped) return;
-        const data = tidyMasterPlaylist(text);
-        stats.loading.first = performance.now();
-        stats.loading.end = stats.loading.first;
-        stats.loaded = data.length;
-        stats.total = data.length;
-        callbacks.onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
-      },
-      (error) => {
-        if (this.stopped) return;
-        callbacks.onError(
-          { code: Number(error?.status || 0), text: String(error?.message || "") },
-          context,
-          null,
-          stats
-        );
-      }
-    );
-  },
-  abort() {
-    this.stopped = true;
-    this.stats.aborted = true;
-  },
-  destroy() {
-    this.stopped = true;
-  },
-  getCacheAge() {
-    return null;
-  },
-  getResponseHeader() {
-    return null;
-  }
-};
 
 export class NuTubePlayer {
   constructor(host, item, { onClose }) {
@@ -414,24 +350,44 @@ export class NuTubePlayer {
             .join("")
         : "";
     this.parts.bar.innerHTML = `
-      <div class="nutube-bar-title">${escapeHtml(this.info.title || this.item.title)}</div>
-      <div class="nutube-bar-channel">${escapeHtml(this.info.channel || this.item.channel || "")}${
-        this.info.live ? '<b class="nutube-live">LIVE</b>' : ""
-      }</div>
+      <div class="nutube-bar-top"><div><strong>${escapeHtml(
+        this.info.title || this.item.title
+      )}</strong><span>${escapeHtml(this.info.channel || this.item.channel || "")}</span></div>${this.tags()
+        .map(([text, name]) => `<b class="nutube-tag${name}">${escapeHtml(text)}</b>`)
+        .join("")}</div>
       <div class="nutube-seek${this.focus === "seek" ? " is-focused" : ""}">
         <span class="nutube-time"></span>
-        <div class="nutube-track"><div class="nutube-buffered"></div><div class="nutube-played"></div>${parts}</div>
+        <div class="nutube-track"><div class="nutube-buffered"></div><div class="nutube-played"></div>${parts}<b class="nutube-knob"></b></div>
         <span class="nutube-length"></span>
       </div>
       <div class="nutube-buttons">${this.buttons()
         .map(
           (id) =>
-            `<button class="nutube-pill${this.focus === id ? " focused" : ""}" data-player="${id}" tabindex="-1">${escapeHtml(
-              this.buttonLabel(id)
-            )}</button>`
+            `<button class="nutube-button${this.focus === id ? " focused" : ""}${
+              this.isOn(id) ? " is-on" : ""
+            }" data-player="${id}" tabindex="-1">${icon(
+              id === "play" ? (this.video.paused ? "play_arrow" : "pause") : ICONS[id]
+            )}<span>${escapeHtml(this.buttonLabel(id))}</span></button>`
         )
-        .join("")}</div>`;
+        .join("")}<em>${this.focus === "seek" ? "Left / Right to move" : "Up to seek"}</em></div>`;
     this.renderTime();
+  }
+
+  /** What's true of the video right now, at the end of the title's line. */
+  tags() {
+    const level = this.hls?.levels?.[this.hls.currentLevel];
+    const tags = [];
+    if (this.info.live) tags.push(["LIVE", " is-live"]);
+    if (this.video.paused) tags.push(["PAUSED", ""]);
+    if (level) tags.push([`${qualityHeight(level)}p`, ""]);
+    if (this.captionTrack) tags.push(["CC", ""]);
+    return tags;
+  }
+
+  isOn(id) {
+    return (
+      (id === "captions" && Boolean(this.captionTrack)) || (id === "speed" && this.speed !== 1)
+    );
   }
 
   renderTime() {
@@ -446,6 +402,7 @@ export class NuTubePlayer {
     for (let i = 0; i < buffered.length; i += 1)
       if (buffered.start(i) <= now + 0.5 && buffered.end(i) > ready) ready = buffered.end(i);
     played.style.width = `${share(now)}%`;
+    this.parts.bar.querySelector(".nutube-knob").style.left = `${share(now)}%`;
     this.parts.bar.querySelector(".nutube-buffered").style.width = `${share(ready)}%`;
     const behind = end - now;
     this.parts.bar.querySelector(".nutube-time").textContent = this.info.live
@@ -519,7 +476,7 @@ export class NuTubePlayer {
       return;
     }
     const { title, rows, index } = this.sheet;
-    const shown = 9;
+    const shown = 12;
     const top = Math.max(0, Math.min(index - 4, rows.length - shown));
     this.parts["sheet-layer"].innerHTML = `<div class="nutube-sheet"><h2>${title}</h2>${rows
       .slice(top, top + shown)

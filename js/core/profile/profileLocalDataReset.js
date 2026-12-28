@@ -19,6 +19,8 @@ const PROFILE_MAP_KEYS = new Set([
   "mdbListLibraries",
   "mdbListTracking",
   "mdbListTrackingPlayback",
+  "nutubeAccounts", // Live TV (fork)
+  "musicQueues", // Live TV (fork)
   "episodeShuffle",
   "homeLibraryPremieres",
   "libraryBadgeIndex",

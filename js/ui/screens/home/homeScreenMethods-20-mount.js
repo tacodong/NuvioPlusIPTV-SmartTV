@@ -1,4 +1,5 @@
 import { NuTubeSettings } from "../../../nutube/nutubeSettings.js"; // Live TV (fork)
+import { MusicSettings } from "../../../music/musicSettings.js"; // Live TV (fork)
 import { nextShuffleVisit } from "../../../core/player/episodeShuffle.js";
 import * as internals from "./homeScreenContext.js";
 
@@ -110,8 +111,12 @@ export function createHomeScreenMethods20() {
         shouldRepaintPreservedHome = Boolean(
           this.homeDomPreserved && !sameStringArray(renderedCatalogRowKeys, getHomeCatalogRowKeys(this.rows))
         );
-        // Live TV (fork): the kept page still has the old menu after NuTube is switched on or off.
-        if (this.homeDomPreserved && Boolean(this.container.querySelector('[data-action="gotoNuTube"]')) !== NuTubeSettings.inMenu())
+        // Live TV (fork): the kept page still has the old menu after NuTube or Music is switched on or off.
+        if (
+          this.homeDomPreserved &&
+          (Boolean(this.container.querySelector('[data-action="gotoNuTube"]')) !== NuTubeSettings.inMenu() ||
+            Boolean(this.container.querySelector('[data-action="gotoMusic"]')) !== MusicSettings.inMenu())
+        )
           shouldRepaintPreservedHome = true;
       }
       const canResumePreservedTvHome = Boolean(

@@ -1,3 +1,5 @@
+import { NuTubeScreen } from "../screens/nutube/nutubeScreen.js"; // Live TV (fork)
+import { MusicScreen } from "../screens/music/musicScreen.js"; // Live TV (fork)
 import { PlayerScreen } from "../screens/player/playerScreen.js";
 import { SettingsScreen } from "../screens/settings/settingsScreen.js";
 import { TraktScreen } from "../screens/trakt/traktScreen.js";
@@ -112,4 +114,13 @@ export function createAddonOrderRoute() {
 
 export function createLicensesAttributionsRoute() {
   return LicensesAttributionsScreen;
+}
+
+// Live TV (fork)
+export function createNutubeRoute() {
+  return NuTubeScreen;
+}
+
+export function createMusicRoute() {
+  return MusicScreen;
 }
