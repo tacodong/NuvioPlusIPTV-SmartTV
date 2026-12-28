@@ -170,11 +170,13 @@ export function renderTmdbIntegrationDetail(model) {
             ${this.renderToggleRow({
               focusKey: "integration:tmdb:originalLanguage",
               title: t("settings_tmdb_original_language", {}, "Prefer original-language titles and synopses"),
-              subtitle: t(
-                "settings_tmdb_original_language_description",
-                {},
-                "Use the original language for TMDB titles, synopses, and episode text when available."
-              ),
+              subtitle: TMDB_API_KEY
+                ? t(
+                    "settings_tmdb_original_language_description",
+                    {},
+                    "Use the original language for TMDB titles, synopses, and episode text when available."
+                  )
+                : t("tmdb_original_language_needs_key", {}, "This needs a TMDB API key. Add yours above."),
               checked: model.tmdb.preferOriginalLanguage,
               disabled: !model.tmdb.enabled
             })}

@@ -24,6 +24,13 @@ export function createMetaDetailsScreenMethods29() {
         : t("hero_show_original_language", {}, "Show in original language");
       return `<button class="series-circle-btn series-language-btn focusable${showsOriginal ? " is-selected" : ""}" data-action="toggleOriginalLanguage" aria-label="${escapeAttribute(label)}" aria-pressed="${showsOriginal}"><svg class="series-btn-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${showsOriginal ? GLOBE : GLOBE_OUTLINE}" fill="currentColor"/></svg></button>`;
     },
+    shownEpisodeTitle(season, episode) {
+      if (!(episode > 0)) {
+        return "";
+      }
+      const shown = (this.episodes || []).find((entry) => Number(entry?.season) === season && Number(entry?.episode) === episode);
+      return String(shown?.title || "").trim();
+    },
     async toggleOriginalLanguageFromHero() {
       const key = this.meta?.originalLanguageKey;
       if (!key || this.originalLanguageTogglePending) {

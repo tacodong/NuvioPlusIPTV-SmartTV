@@ -26,6 +26,7 @@ const { readLibraryPremiereCache, writeLibraryPremiereCache } =
 let calls = [];
 let nextId = 1000;
 let seasonFails = false;
+let madeInEnglish = false;
 
 const logo = (code, path) => ({
   iso_639_1: code,
@@ -72,7 +73,14 @@ globalThis.fetch = async (input) => {
     ? season(language)
     : url.pathname.endsWith("/images")
       ? { logos: [logo("ko", "/ko.png")] }
-      : details();
+      : madeInEnglish
+        ? {
+            ...details(),
+            original_name: "Squid Game",
+            original_language: "en",
+            origin_country: ["US"]
+          }
+        : details();
   const text = JSON.stringify(body);
   return {
     ok: !failed,
@@ -98,6 +106,7 @@ beforeEach(() => {
   rows.clear();
   calls = [];
   seasonFails = false;
+  madeInEnglish = false;
   nextId += 1;
   TmdbSettingsStore.set({ enabled: true, language: "en" });
 });
@@ -200,4 +209,13 @@ test("text saved for Home is dropped when the option, the languages or the globe
     save();
     assert.ok(saved() && premieres() === 1, JSON.stringify(change));
   });
+});
+
+test("a title made in the metadata language has no globe", async () => {
+  TmdbSettingsStore.set({ preferOriginalLanguage: true });
+  madeInEnglish = true;
+  const [result, map] = await Promise.all([show(nextId), episodes(nextId)]);
+  assert.equal(result.localizedTitle, "Squid Game");
+  assert.equal("originalLanguageKey" in result, false);
+  assert.equal(map.get("1:1").title, "Red Light");
 });

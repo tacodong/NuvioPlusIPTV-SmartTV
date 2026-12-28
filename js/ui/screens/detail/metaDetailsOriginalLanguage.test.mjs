@@ -80,3 +80,16 @@ test("without an answer from TMDB the text and the globe stay", async () => {
   assert.equal(screen.meta.name, "오징어 게임");
   assert.match(screen.renderOriginalLanguageButton(), /is-selected/);
 });
+
+test("the resume line names the episode in the language on the page", async () => {
+  const screen = createScreen({
+    enrichMeta: async (meta) => ({ ...meta, originalLanguageKey: "tv:1" })
+  });
+  screen.meta.untranslatedMeta.videos = [{ id: "e1", season: 1, episode: 1, title: "One" }];
+  screen.episodes = [{ id: "e1", season: 1, episode: 1, title: "하나" }];
+  assert.equal(screen.shownEpisodeTitle(1, 1), "하나");
+  await screen.toggleOriginalLanguageFromHero();
+  assert.equal(screen.shownEpisodeTitle(1, 1), "One");
+  assert.equal(screen.shownEpisodeTitle(1, 2), "");
+  assert.equal(screen.shownEpisodeTitle(0, 0), "");
+});
