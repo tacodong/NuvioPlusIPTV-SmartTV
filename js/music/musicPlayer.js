@@ -104,10 +104,11 @@ function release() {
   clearTimeout(seekTimer);
   timer = null;
   pendingSeek = null;
+  // First: the place in the song is gone once hls.js lets go.
+  if (audio?.currentTime > 0) startAt = audio.currentTime;
   hls?.destroy();
   hls = null;
   if (!audio) return;
-  if (audio.currentTime > 0) startAt = audio.currentTime;
   const old = audio;
   audio = null;
   old.pause();
@@ -221,6 +222,7 @@ async function begin() {
 }
 
 function go(index) {
+  release();
   state.index = index;
   startAt = 0;
   freshLinkAt = 0;
@@ -248,6 +250,11 @@ async function extend() {
 
 function tick() {
   if (!audio) return;
+  // Someone else's profile was opened: it shouldn't get this one's music.
+  if (String(ProfileManager.getActiveProfileId()) !== profile) {
+    MusicPlayer.stopForVideo();
+    return;
+  }
   // A trailer in YouTube's own frame doesn't tell the page that it plays.
   if (Router.current !== "music" && isAmbientTrailerPlaying(Router.getCurrentScreen?.())) {
     MusicPlayer.stopForVideo();
