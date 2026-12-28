@@ -355,7 +355,7 @@ export const MediaScreenBase = {
       .slice(top, top + SIDE_DRAWN)
       .map((entry, i) => {
         const at = top + i;
-        const heading = at === 1 && !small ? "<em>A–Z</em>" : "";
+        const heading = at === 1 + (view.top || 0) && !small ? "<em>A–Z</em>" : "";
         const picture = entry.image
           ? `<img src="${escapeAttribute(entry.image)}" alt="" />`
           : `<b>${icon(at ? "account_circle" : "grid_view")}</b>`;

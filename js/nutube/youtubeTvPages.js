@@ -123,17 +123,42 @@ export function tvContinuationOf(reply) {
   return "";
 }
 
-/** The channels the account follows: the tabs down the side of YouTube's own page. */
+/** The channel a tab opens. Every tab has the same address; the channel is packed into its params. */
+function channelOf(tab) {
+  const { browseId, params } = tab?.endpoint?.browseEndpoint || {};
+  if (/^UC/.test(browseId)) return browseId;
+  try {
+    const packed = atob(decodeURIComponent(params).replace(/-/g, "+").replace(/_/g, "/"));
+    return packed.match(/UC[\w-]{22}/)?.[0] || "";
+  } catch (_) {
+    return "";
+  }
+}
+
+/**
+ * The channels the account follows: the tabs down the side of YouTube's own page.
+ * Its favourites come first, then everyone A–Z, so `top` is how many are repeated.
+ */
 export function parseFollowed(reply) {
-  return findAll(reply, "tabRenderer")
+  const tabs = findAll(reply, "tabRenderer")
     .map((tab) => ({
       kind: "channel",
-      id: String(tab?.endpoint?.browseEndpoint?.browseId || ""),
+      id: channelOf(tab),
       title: textOf(tab?.title),
       meta: "",
       image: imageOf(tab)
     }))
-    .filter((channel) => /^UC/.test(channel.id) && channel.title);
+    .filter((channel) => channel.id && channel.title);
+  const once = (list) => {
+    const seen = new Set();
+    return list.filter((channel) => !seen.has(channel.id) && seen.add(channel.id));
+  };
+  const count = once(tabs).length;
+  const top = tabs.length - count;
+  const all = once(tabs.slice(top));
+  return all.length === count
+    ? { channels: tabs.slice(0, top).concat(all), top }
+    : { channels: once(tabs), top: 0 };
 }
 
 export const AccountPages = {
@@ -146,8 +171,10 @@ export const AccountPages = {
   async subscriptions() {
     const reply = await askAccount("browse", { browseId: "FEsubscriptions" });
     const { shelves, items } = parseTvPage(reply);
+    const { channels, top } = parseFollowed(reply);
     return {
-      channels: parseFollowed(reply),
+      channels,
+      top,
       shelves,
       items,
       itemsTitle: "Latest",

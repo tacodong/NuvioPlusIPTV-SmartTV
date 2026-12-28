@@ -214,7 +214,29 @@ test("the account's pages become rows, a list, channels and what comes next", ()
   );
   assert.equal(tvContinuationOf(reply), "more");
   assert.deepEqual(
-    parseFollowed(reply).map((channel) => channel.id),
+    parseFollowed(reply).channels.map((channel) => channel.id),
     ["UC1"]
   );
+});
+
+test("followed channels are read from the tabs' packed addresses, favourites first", () => {
+  const id = (letter) => `UC${letter.repeat(22)}`;
+  const tab = (title, letter) => ({
+    tabRenderer: {
+      title,
+      endpoint: {
+        browseEndpoint: {
+          browseId: "FEsubscriptions",
+          params: letter && encodeURIComponent(btoa(`\u00ca\u0001\u0018${id(letter)}`))
+        }
+      }
+    }
+  });
+  const page = parseFollowed([tab("All"), tab("B", "b"), tab("A", "a"), tab("B", "b")]);
+  assert.equal(page.top, 1);
+  assert.deepEqual(
+    page.channels.map((channel) => channel.id),
+    [id("b"), id("a"), id("b")]
+  );
+  assert.equal(parseFollowed([tab("All"), tab("A", "a")]).top, 0);
 });
