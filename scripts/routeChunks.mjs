@@ -132,6 +132,14 @@ export const ROUTE_CHUNK_DEFINITIONS = Object.freeze([
     entry: "js/routes/licensesAttributionsChunk.js",
     output: "chunks/licensesAttributions.js",
     exportName: "LicensesAttributionsScreen"
+  },
+  {
+    // Live TV (fork)
+    routeName: "nutube",
+    additionalRoutes: [{ routeName: "music", exportName: "MusicScreen" }],
+    entry: "js/routes/nutubeChunk.js",
+    output: "chunks/nutube.js",
+    exportName: "NuTubeScreen"
   }
 ]);
 

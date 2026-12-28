@@ -12,15 +12,12 @@ import {
   orderCaptionTracks,
   pickCaptionTrack
 } from "../../../nutube/youtubeCaptions.js";
-import { YouTube, readThroughHelper } from "../../../nutube/youtubeClient.js";
-import {
-  levelForHeight,
-  qualityChoices,
-  qualityHeight,
-  tidyMasterPlaylist
-} from "../../../nutube/youtubePlaylist.js";
+import { YouTube } from "../../../nutube/youtubeClient.js";
+import { levelForHeight, qualityChoices, qualityHeight } from "../../../nutube/youtubePlaylist.js";
+import { PlaylistLoader } from "../../../nutube/youtubePlaylistLoader.js";
 import { loadStreamingLibs } from "../../../runtime/loadStreamingLibs.js";
 import { escapeHtml } from "../home/homeUtils.js";
+import { formatClock } from "./formatClock.js";
 
 const BACK_SECONDS = 10;
 const FORWARD_SECONDS = 30;
@@ -36,75 +33,6 @@ const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
 const BUTTONS = ["play", "back", "forward", "captions", "quality", "speed"];
 
 let measuredBandwidth = 0;
-
-export function formatClock(value) {
-  const seconds = Math.max(0, Math.floor(Number(value) || 0));
-  const two = (number) => (number < 10 ? "0" : "") + number;
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${hours ? `${hours}:${two(minutes)}` : minutes}:${two(seconds % 60)}`;
-}
-
-function playlistStats() {
-  return {
-    aborted: false,
-    loaded: 0,
-    retry: 0,
-    total: 0,
-    chunkCount: 0,
-    bwEstimate: 0,
-    loading: { start: 0, first: 0, end: 0 },
-    parsing: { start: 0, end: 0 },
-    buffering: { start: 0, first: 0, end: 0 }
-  };
-}
-
-/** hls.js asks this for playlists. */
-export function PlaylistLoader() {
-  this.stats = playlistStats();
-  this.context = null;
-  this.stopped = false;
-}
-PlaylistLoader.prototype = {
-  load(context, _config, callbacks) {
-    const stats = this.stats;
-    this.context = context;
-    stats.loading.start = performance.now();
-    readThroughHelper(context.url).then(
-      (text) => {
-        if (this.stopped) return;
-        const data = tidyMasterPlaylist(text);
-        stats.loading.first = performance.now();
-        stats.loading.end = stats.loading.first;
-        stats.loaded = data.length;
-        stats.total = data.length;
-        callbacks.onSuccess({ url: context.url, data, code: 200 }, stats, context, null);
-      },
-      (error) => {
-        if (this.stopped) return;
-        callbacks.onError(
-          { code: Number(error?.status || 0), text: String(error?.message || "") },
-          context,
-          null,
-          stats
-        );
-      }
-    );
-  },
-  abort() {
-    this.stopped = true;
-    this.stats.aborted = true;
-  },
-  destroy() {
-    this.stopped = true;
-  },
-  getCacheAge() {
-    return null;
-  },
-  getResponseHeader() {
-    return null;
-  }
-};
 
 export class NuTubePlayer {
   constructor(host, item, { onClose }) {

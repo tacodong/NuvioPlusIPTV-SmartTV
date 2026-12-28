@@ -1,4 +1,5 @@
 import { NuTubeSettings } from "../../../nutube/nutubeSettings.js"; // Live TV (fork)
+import { MusicSettings } from "../../../music/musicSettings.js"; // Live TV (fork)
 import { renderCustomPosterSettings } from "./settingsCustomPosterSection.js";
 import * as internals from "./settingsScreenContext.js";
 
@@ -237,6 +238,12 @@ export function renderLayoutMarkup(model) {
                     title: t("layout_show_nutube"),
                     subtitle: t("layout_show_nutube_sub"),
                     checked: NuTubeSettings.get().enabled
+                  }) +
+                  this.renderToggleRow({
+                    focusKey: "layout:music",
+                    title: t("layout_show_music"),
+                    subtitle: t("layout_show_music_sub"),
+                    checked: MusicSettings.get().enabled
                   })
                 : ""
             }

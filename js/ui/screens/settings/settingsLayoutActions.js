@@ -1,4 +1,5 @@
 import { NuTubeSettings } from "../../../nutube/nutubeSettings.js"; // Live TV (fork)
+import { MusicSettings } from "../../../music/musicSettings.js"; // Live TV (fork)
 import * as internals from "./settingsScreenContext.js";
 import { HomeCatalogSettingsSyncService } from "../../../core/profile/homeCatalogSettingsSyncService.js";
 
@@ -213,6 +214,9 @@ export function registerLayoutActions(model) {
   // Live TV (fork)
   this.actionMap.set("layout:nutube", () => {
     NuTubeSettings.set({ enabled: !NuTubeSettings.get().enabled });
+  });
+  this.actionMap.set("layout:music", () => {
+    MusicSettings.set({ enabled: !MusicSettings.get().enabled });
   });
   this.actionMap.set("layout:showLibraryBadge", () => {
     const next = { showLibraryBadge: !LayoutPreferences.get().showLibraryBadge };

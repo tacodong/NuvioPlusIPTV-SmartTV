@@ -145,6 +145,23 @@
   bottom: 12px;
 }
 
+.nutube-card-watched {
+  position: absolute;
+  right: 14px;
+  bottom: 0;
+  left: 14px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.nutube-card-watched i {
+  display: block;
+  height: 100%;
+  background: #ff5a5f;
+}
+
 .nutube-live {
   background: #d9363b;
 }
@@ -236,6 +253,43 @@
   color: #a0a0a0;
   font-size: 22px;
   line-height: 30px;
+}
+
+.nutube-code {
+  display: flex;
+  align-items: center;
+  min-height: 360px;
+  margin-bottom: 24px;
+  font-size: 26px;
+}
+
+.nutube-code .nutube-spinner {
+  margin: 0 auto;
+}
+
+.nutube-code img,
+.nutube-code-qr {
+  display: block;
+  width: 360px;
+  height: 360px;
+  margin-right: 44px;
+}
+
+.nutube-code span,
+.nutube-code strong,
+.nutube-code b {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.nutube-code strong {
+  font-size: 34px;
+}
+
+.nutube-code b {
+  font-size: 48px;
+  letter-spacing: 3px;
+  white-space: nowrap;
 }
 
 .nutube-input {

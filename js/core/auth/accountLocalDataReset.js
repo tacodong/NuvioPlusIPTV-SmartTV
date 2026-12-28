@@ -24,6 +24,8 @@ const ACCOUNT_LOCAL_STORAGE_KEYS = new Set([
   "simklAuthState",
   "simklSyncState",
   "mdbListAccounts",
+  "nutubeAccounts", // Live TV (fork)
+  "musicQueues", // Live TV (fork)
   "mdbListLibraries",
   "mdbListTracking",
   "mdbListTrackingPlayback",

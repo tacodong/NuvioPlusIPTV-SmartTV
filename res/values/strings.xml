@@ -3594,7 +3594,10 @@
     <string name="nav_sports">Sports</string>
     <string name="nav_nutube">NuTube</string>
     <string name="layout_show_nutube">NuTube</string>
-    <string name="layout_show_nutube_sub">Show YouTube in the menu. No account needed.</string>
+    <string name="layout_show_nutube_sub">Show YouTube in the menu. An account is optional.</string>
+    <string name="nav_music">Music</string>
+    <string name="layout_show_music">Music</string>
+    <string name="layout_show_music_sub">Show YouTube Music in the menu. An account is optional.</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_timer_off">Sleep timer off</string>
     <string name="player_sleep_timer_set">Sleep timer: %1$s</string>

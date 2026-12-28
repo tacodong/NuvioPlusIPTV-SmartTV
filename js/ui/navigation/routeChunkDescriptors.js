@@ -107,3 +107,12 @@ export function createLicensesAttributionsRoute() {
     "LicensesAttributionsScreen"
   );
 }
+
+// Live TV (fork)
+export function createNutubeRoute() {
+  return createChunkedRoute("nutube", "chunks/nutube.js", "NuTubeScreen");
+}
+
+export function createMusicRoute() {
+  return createChunkedRoute("music", "chunks/nutube.js", "MusicScreen");
+}
