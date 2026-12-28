@@ -134,6 +134,37 @@ test("a signed-in TV takes the account's playlists, then shares its own, keeping
   );
 });
 
+test("a saved playlist list that can't be read changes nothing on either side", async () => {
+  const base = "nuvioIptv.liveTvSync.base.v1.user-1";
+  const good = server.data;
+  const revision = server.revision;
+  const here = LiveTvSources.list();
+  const agreed = LocalStore.get(base, null);
+  assert.equal(here.length, 2);
+  for (const playlists of [
+    { t: "str", v: '[{"id":"p1","na' },
+    { t: "str", v: '{"id":"p1"}' },
+    { t: "str" },
+    "[]"
+  ]) {
+    server.data = { ...good, playlists };
+    await LiveTvSetupSync.syncNow();
+    assert.equal(LiveTvSetupSync.status.state, "error");
+    assert.equal(
+      LiveTvSetupSync.status.message,
+      "Couldn't read the saved setup. Nothing was changed."
+    );
+    assert.deepEqual(LiveTvSources.list(), here);
+    assert.deepEqual(LocalStore.get(base, null), agreed);
+    assert.equal(server.revision, revision);
+  }
+  // Readable again: it carries on where it was.
+  server.data = good;
+  await LiveTvSetupSync.syncNow();
+  assert.equal(LiveTvSetupSync.status.state, "ok");
+  assert.deepEqual(LiveTvSources.list(), here);
+});
+
 test("turned off for this account, it leaves the saved copy alone", async () => {
   const before = server.revision;
   LiveTvSetupSync.setEnabled(false);
