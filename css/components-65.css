@@ -10,6 +10,12 @@
   color: var(--secondary-color);
 }
 
+/* Live TV (fork): the original-language globe, on while the title shows in its original language. */
+.series-language-btn.is-selected:not(.focused) {
+  background: rgba(255, 255, 255, 0.26);
+  color: var(--secondary-color);
+}
+
 .series-rating-value {
   margin-left: 12px;
   font-size: 28px;

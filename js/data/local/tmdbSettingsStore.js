@@ -1,3 +1,4 @@
+import { normalizeOriginalLanguages } from "../../core/language/tmdbLanguage.js";
 import { createProfileScopedStore } from "./profileScopedStore.js";
 
 const KEY = "tmdbSettings";
@@ -17,8 +18,20 @@ const DEFAULTS = {
   useSeasonPosters: false,
   useTrailers: true,
   useMoreLikeThis: true,
-  useCollections: true
+  useCollections: true,
+  // Live TV (fork): original-language titles (feature multi-language).
+  preferOriginalLanguage: false,
+  originalLanguages: [],
+  originalLanguageOptOut: []
 };
+
+/** Titles switched back with the globe: "movie:<TMDB id>" or "tv:<TMDB id>". */
+function normalizeOriginalLanguageOptOut(value) {
+  const keys = (Array.isArray(value) ? value : [])
+    .map((key) => String(key ?? "").trim())
+    .filter((key) => /^(movie|tv):\d+$/.test(key));
+  return Array.from(new Set(keys)).sort();
+}
 
 export function normalizeTmdbLanguageCode(value = DEFAULTS.language) {
   const normalized = String(value || DEFAULTS.language)
@@ -51,7 +64,10 @@ function normalizeTmdbSettings(value = {}) {
     useSeasonPosters: source.useSeasonPosters === true,
     useTrailers: source.useTrailers !== false,
     useMoreLikeThis: source.useMoreLikeThis !== false,
-    useCollections: source.useCollections !== false
+    useCollections: source.useCollections !== false,
+    preferOriginalLanguage: source.preferOriginalLanguage === true,
+    originalLanguages: normalizeOriginalLanguages(source.originalLanguages),
+    originalLanguageOptOut: normalizeOriginalLanguageOptOut(source.originalLanguageOptOut)
   };
 }
 

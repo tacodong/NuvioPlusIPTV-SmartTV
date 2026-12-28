@@ -4,6 +4,7 @@ import {
   isServerContentId,
   resolveContinueWatchingSeriesContentId
 } from "./continueWatchingSeriesIdentity.js";
+import { originalTextTag } from "../../../core/tmdb/originalLanguagePreference.js";
 import * as internals from "./homeScreenContext.js";
 import {
   buildLibraryPremiereCards,
@@ -95,9 +96,12 @@ export function createHomeScreenMethods27() {
         return;
       }
       const scheduledAt = Date.now();
-      if (scheduledAt - Number(this._libraryPremiereRefreshAt || 0) < 15 * 60 * 1000) {
+      // Live TV (fork): changed original-language settings hide the saved cards, so don't wait then.
+      const textTag = originalTextTag();
+      if (scheduledAt - Number(this._libraryPremiereRefreshAt || 0) < 15 * 60 * 1000 && (this._libraryPremiereTextTag || "") === textTag) {
         return;
       }
+      this._libraryPremiereTextTag = textTag;
       this._libraryPremiereRefreshAt = scheduledAt;
       const loadToken = this.homeLoadToken;
       const profileId = ProfileManager.getActiveProfileId();
@@ -299,7 +303,8 @@ export function createHomeScreenMethods27() {
                 ),
                 continueWatchingMetaResolved: true,
                 serverSeriesIdentityChecked:
-                  resolvedMeta && isServerContentId(item.contentId) ? true : cachedItem.serverSeriesIdentityChecked === true
+                  resolvedMeta && isServerContentId(item.contentId) ? true : cachedItem.serverSeriesIdentityChecked === true,
+                originalTextTag: enrichedMeta.originalTextTag
               };
               pendingEnrichmentSaves.push(enriched);
               return enriched;

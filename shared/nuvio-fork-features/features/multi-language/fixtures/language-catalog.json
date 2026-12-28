@@ -1,0 +1,959 @@
+{
+  "feature": "multi-language",
+  "subject": "Language pickers: codes and the master-strings key of each name",
+  "spec": "../spec.md#language-lists",
+  "source": [
+    "NuvioPlusIPTV-Desktop composeApp/src/commonMain/kotlin/com/nuvio/app/features/player/PlayerLanguagePreferences.kt AvailableLanguageOptions",
+    "NuvioPlusIPTV-Desktop composeApp/src/desktopMain/kotlin/com/nuvio/app/features/settings/TmdbLanguageRow.desktop.kt (PR #50)"
+  ],
+  "player": [
+    {
+      "code": "af",
+      "labelKey": "lang_afrikaans"
+    },
+    {
+      "code": "sq",
+      "labelKey": "lang_albanian"
+    },
+    {
+      "code": "am",
+      "labelKey": "lang_amharic"
+    },
+    {
+      "code": "ar",
+      "labelKey": "lang_arabic"
+    },
+    {
+      "code": "hy",
+      "labelKey": "lang_armenian"
+    },
+    {
+      "code": "az",
+      "labelKey": "lang_azerbaijani"
+    },
+    {
+      "code": "eu",
+      "labelKey": "lang_basque"
+    },
+    {
+      "code": "be",
+      "labelKey": "lang_belarusian"
+    },
+    {
+      "code": "bn",
+      "labelKey": "lang_bengali"
+    },
+    {
+      "code": "bs",
+      "labelKey": "lang_bosnian"
+    },
+    {
+      "code": "bg",
+      "labelKey": "lang_bulgarian"
+    },
+    {
+      "code": "my",
+      "labelKey": "lang_burmese"
+    },
+    {
+      "code": "ca",
+      "labelKey": "lang_catalan"
+    },
+    {
+      "code": "zh",
+      "labelKey": "lang_chinese"
+    },
+    {
+      "code": "zh-CN",
+      "labelKey": "lang_chinese_simplified"
+    },
+    {
+      "code": "zh-TW",
+      "labelKey": "lang_chinese_traditional"
+    },
+    {
+      "code": "hr",
+      "labelKey": "lang_croatian"
+    },
+    {
+      "code": "cs",
+      "labelKey": "lang_czech"
+    },
+    {
+      "code": "da",
+      "labelKey": "lang_danish"
+    },
+    {
+      "code": "nl",
+      "labelKey": "lang_dutch"
+    },
+    {
+      "code": "en",
+      "labelKey": "lang_english"
+    },
+    {
+      "code": "et",
+      "labelKey": "lang_estonian"
+    },
+    {
+      "code": "tl",
+      "labelKey": "lang_filipino"
+    },
+    {
+      "code": "fi",
+      "labelKey": "lang_finnish"
+    },
+    {
+      "code": "fr",
+      "labelKey": "lang_french"
+    },
+    {
+      "code": "gl",
+      "labelKey": "lang_galician"
+    },
+    {
+      "code": "ka",
+      "labelKey": "lang_georgian"
+    },
+    {
+      "code": "de",
+      "labelKey": "lang_german"
+    },
+    {
+      "code": "el",
+      "labelKey": "lang_greek"
+    },
+    {
+      "code": "gu",
+      "labelKey": "lang_gujarati"
+    },
+    {
+      "code": "he",
+      "labelKey": "lang_hebrew"
+    },
+    {
+      "code": "hi",
+      "labelKey": "lang_hindi"
+    },
+    {
+      "code": "hu",
+      "labelKey": "lang_hungarian"
+    },
+    {
+      "code": "is",
+      "labelKey": "lang_icelandic"
+    },
+    {
+      "code": "id",
+      "labelKey": "lang_indonesian"
+    },
+    {
+      "code": "ga",
+      "labelKey": "lang_irish"
+    },
+    {
+      "code": "it",
+      "labelKey": "lang_italian"
+    },
+    {
+      "code": "ja",
+      "labelKey": "lang_japanese"
+    },
+    {
+      "code": "kn",
+      "labelKey": "lang_kannada"
+    },
+    {
+      "code": "kk",
+      "labelKey": "lang_kazakh"
+    },
+    {
+      "code": "km",
+      "labelKey": "lang_khmer"
+    },
+    {
+      "code": "ko",
+      "labelKey": "lang_korean"
+    },
+    {
+      "code": "lo",
+      "labelKey": "lang_lao"
+    },
+    {
+      "code": "lv",
+      "labelKey": "lang_latvian"
+    },
+    {
+      "code": "lt",
+      "labelKey": "lang_lithuanian"
+    },
+    {
+      "code": "mk",
+      "labelKey": "lang_macedonian"
+    },
+    {
+      "code": "ms",
+      "labelKey": "lang_malay"
+    },
+    {
+      "code": "ml",
+      "labelKey": "lang_malayalam"
+    },
+    {
+      "code": "mt",
+      "labelKey": "lang_maltese"
+    },
+    {
+      "code": "mr",
+      "labelKey": "lang_marathi"
+    },
+    {
+      "code": "mn",
+      "labelKey": "lang_mongolian"
+    },
+    {
+      "code": "ne",
+      "labelKey": "lang_nepali"
+    },
+    {
+      "code": "no",
+      "labelKey": "lang_norwegian"
+    },
+    {
+      "code": "pa",
+      "labelKey": "lang_punjabi"
+    },
+    {
+      "code": "fa",
+      "labelKey": "lang_persian"
+    },
+    {
+      "code": "pl",
+      "labelKey": "lang_polish"
+    },
+    {
+      "code": "pt",
+      "labelKey": "lang_portuguese_portugal"
+    },
+    {
+      "code": "pt-BR",
+      "labelKey": "lang_portuguese_brazil"
+    },
+    {
+      "code": "ro",
+      "labelKey": "lang_romanian"
+    },
+    {
+      "code": "ru",
+      "labelKey": "lang_russian"
+    },
+    {
+      "code": "sr",
+      "labelKey": "lang_serbian"
+    },
+    {
+      "code": "si",
+      "labelKey": "lang_sinhala"
+    },
+    {
+      "code": "sk",
+      "labelKey": "lang_slovak"
+    },
+    {
+      "code": "sl",
+      "labelKey": "lang_slovenian"
+    },
+    {
+      "code": "es",
+      "labelKey": "lang_spanish"
+    },
+    {
+      "code": "es-419",
+      "labelKey": "lang_spanish_latin_america"
+    },
+    {
+      "code": "sw",
+      "labelKey": "lang_swahili"
+    },
+    {
+      "code": "sv",
+      "labelKey": "lang_swedish"
+    },
+    {
+      "code": "ta",
+      "labelKey": "lang_tamil"
+    },
+    {
+      "code": "te",
+      "labelKey": "lang_telugu"
+    },
+    {
+      "code": "th",
+      "labelKey": "lang_thai"
+    },
+    {
+      "code": "tr",
+      "labelKey": "lang_turkish"
+    },
+    {
+      "code": "uk",
+      "labelKey": "lang_ukrainian"
+    },
+    {
+      "code": "ur",
+      "labelKey": "lang_urdu"
+    },
+    {
+      "code": "uz",
+      "labelKey": "lang_uzbek"
+    },
+    {
+      "code": "vi",
+      "labelKey": "lang_vietnamese"
+    },
+    {
+      "code": "cy",
+      "labelKey": "lang_welsh"
+    },
+    {
+      "code": "zu",
+      "labelKey": "lang_zulu"
+    }
+  ],
+  "tmdbMetadata": {
+    "empty": {
+      "code": "",
+      "labelKey": "settings_tmdb_language_picker_default"
+    },
+    "choices": [
+      {
+        "code": "af",
+        "labelKey": "lang_afrikaans"
+      },
+      {
+        "code": "sq",
+        "labelKey": "lang_albanian"
+      },
+      {
+        "code": "am",
+        "labelKey": "lang_amharic"
+      },
+      {
+        "code": "ar",
+        "labelKey": "lang_arabic"
+      },
+      {
+        "code": "hy",
+        "labelKey": "lang_armenian"
+      },
+      {
+        "code": "az",
+        "labelKey": "lang_azerbaijani"
+      },
+      {
+        "code": "eu",
+        "labelKey": "lang_basque"
+      },
+      {
+        "code": "be",
+        "labelKey": "lang_belarusian"
+      },
+      {
+        "code": "bn",
+        "labelKey": "lang_bengali"
+      },
+      {
+        "code": "bs",
+        "labelKey": "lang_bosnian"
+      },
+      {
+        "code": "bg",
+        "labelKey": "lang_bulgarian"
+      },
+      {
+        "code": "my",
+        "labelKey": "lang_burmese"
+      },
+      {
+        "code": "ca",
+        "labelKey": "lang_catalan"
+      },
+      {
+        "code": "zh",
+        "labelKey": "lang_chinese"
+      },
+      {
+        "code": "zh-CN",
+        "labelKey": "lang_chinese_simplified"
+      },
+      {
+        "code": "zh-TW",
+        "labelKey": "lang_chinese_traditional"
+      },
+      {
+        "code": "hr",
+        "labelKey": "lang_croatian"
+      },
+      {
+        "code": "cs",
+        "labelKey": "lang_czech"
+      },
+      {
+        "code": "da",
+        "labelKey": "lang_danish"
+      },
+      {
+        "code": "nl",
+        "labelKey": "lang_dutch"
+      },
+      {
+        "code": "en",
+        "labelKey": "lang_english"
+      },
+      {
+        "code": "et",
+        "labelKey": "lang_estonian"
+      },
+      {
+        "code": "tl",
+        "labelKey": "lang_filipino"
+      },
+      {
+        "code": "fi",
+        "labelKey": "lang_finnish"
+      },
+      {
+        "code": "fr",
+        "labelKey": "lang_french"
+      },
+      {
+        "code": "gl",
+        "labelKey": "lang_galician"
+      },
+      {
+        "code": "ka",
+        "labelKey": "lang_georgian"
+      },
+      {
+        "code": "de",
+        "labelKey": "lang_german"
+      },
+      {
+        "code": "el",
+        "labelKey": "lang_greek"
+      },
+      {
+        "code": "gu",
+        "labelKey": "lang_gujarati"
+      },
+      {
+        "code": "he",
+        "labelKey": "lang_hebrew"
+      },
+      {
+        "code": "hi",
+        "labelKey": "lang_hindi"
+      },
+      {
+        "code": "hu",
+        "labelKey": "lang_hungarian"
+      },
+      {
+        "code": "is",
+        "labelKey": "lang_icelandic"
+      },
+      {
+        "code": "id",
+        "labelKey": "lang_indonesian"
+      },
+      {
+        "code": "ga",
+        "labelKey": "lang_irish"
+      },
+      {
+        "code": "it",
+        "labelKey": "lang_italian"
+      },
+      {
+        "code": "ja",
+        "labelKey": "lang_japanese"
+      },
+      {
+        "code": "kn",
+        "labelKey": "lang_kannada"
+      },
+      {
+        "code": "kk",
+        "labelKey": "lang_kazakh"
+      },
+      {
+        "code": "km",
+        "labelKey": "lang_khmer"
+      },
+      {
+        "code": "ko",
+        "labelKey": "lang_korean"
+      },
+      {
+        "code": "lo",
+        "labelKey": "lang_lao"
+      },
+      {
+        "code": "lv",
+        "labelKey": "lang_latvian"
+      },
+      {
+        "code": "lt",
+        "labelKey": "lang_lithuanian"
+      },
+      {
+        "code": "mk",
+        "labelKey": "lang_macedonian"
+      },
+      {
+        "code": "ms",
+        "labelKey": "lang_malay"
+      },
+      {
+        "code": "ml",
+        "labelKey": "lang_malayalam"
+      },
+      {
+        "code": "mt",
+        "labelKey": "lang_maltese"
+      },
+      {
+        "code": "mr",
+        "labelKey": "lang_marathi"
+      },
+      {
+        "code": "mn",
+        "labelKey": "lang_mongolian"
+      },
+      {
+        "code": "ne",
+        "labelKey": "lang_nepali"
+      },
+      {
+        "code": "no",
+        "labelKey": "lang_norwegian"
+      },
+      {
+        "code": "pa",
+        "labelKey": "lang_punjabi"
+      },
+      {
+        "code": "fa",
+        "labelKey": "lang_persian"
+      },
+      {
+        "code": "pl",
+        "labelKey": "lang_polish"
+      },
+      {
+        "code": "pt",
+        "labelKey": "lang_portuguese_portugal"
+      },
+      {
+        "code": "pt-BR",
+        "labelKey": "lang_portuguese_brazil"
+      },
+      {
+        "code": "ro",
+        "labelKey": "lang_romanian"
+      },
+      {
+        "code": "ru",
+        "labelKey": "lang_russian"
+      },
+      {
+        "code": "sr",
+        "labelKey": "lang_serbian"
+      },
+      {
+        "code": "si",
+        "labelKey": "lang_sinhala"
+      },
+      {
+        "code": "sk",
+        "labelKey": "lang_slovak"
+      },
+      {
+        "code": "sl",
+        "labelKey": "lang_slovenian"
+      },
+      {
+        "code": "es",
+        "labelKey": "lang_spanish"
+      },
+      {
+        "code": "es-419",
+        "labelKey": "lang_spanish_latin_america"
+      },
+      {
+        "code": "sw",
+        "labelKey": "lang_swahili"
+      },
+      {
+        "code": "sv",
+        "labelKey": "lang_swedish"
+      },
+      {
+        "code": "ta",
+        "labelKey": "lang_tamil"
+      },
+      {
+        "code": "te",
+        "labelKey": "lang_telugu"
+      },
+      {
+        "code": "th",
+        "labelKey": "lang_thai"
+      },
+      {
+        "code": "tr",
+        "labelKey": "lang_turkish"
+      },
+      {
+        "code": "uk",
+        "labelKey": "lang_ukrainian"
+      },
+      {
+        "code": "ur",
+        "labelKey": "lang_urdu"
+      },
+      {
+        "code": "uz",
+        "labelKey": "lang_uzbek"
+      },
+      {
+        "code": "vi",
+        "labelKey": "lang_vietnamese"
+      },
+      {
+        "code": "cy",
+        "labelKey": "lang_welsh"
+      },
+      {
+        "code": "zu",
+        "labelKey": "lang_zulu"
+      },
+      {
+        "code": "en-AU",
+        "labelKey": "settings_tmdb_language_picker_english_australia"
+      },
+      {
+        "code": "en-CA",
+        "labelKey": "settings_tmdb_language_picker_english_canada"
+      },
+      {
+        "code": "en-GB",
+        "labelKey": "settings_tmdb_language_picker_english_uk"
+      }
+    ]
+  },
+  "tmdbOriginal": {
+    "empty": {
+      "code": "",
+      "labelKey": "settings_tmdb_language_picker_all"
+    },
+    "choices": [
+      {
+        "code": "af",
+        "labelKey": "lang_afrikaans"
+      },
+      {
+        "code": "sq",
+        "labelKey": "lang_albanian"
+      },
+      {
+        "code": "am",
+        "labelKey": "lang_amharic"
+      },
+      {
+        "code": "ar",
+        "labelKey": "lang_arabic"
+      },
+      {
+        "code": "hy",
+        "labelKey": "lang_armenian"
+      },
+      {
+        "code": "az",
+        "labelKey": "lang_azerbaijani"
+      },
+      {
+        "code": "eu",
+        "labelKey": "lang_basque"
+      },
+      {
+        "code": "be",
+        "labelKey": "lang_belarusian"
+      },
+      {
+        "code": "bn",
+        "labelKey": "lang_bengali"
+      },
+      {
+        "code": "bs",
+        "labelKey": "lang_bosnian"
+      },
+      {
+        "code": "bg",
+        "labelKey": "lang_bulgarian"
+      },
+      {
+        "code": "my",
+        "labelKey": "lang_burmese"
+      },
+      {
+        "code": "ca",
+        "labelKey": "lang_catalan"
+      },
+      {
+        "code": "zh",
+        "labelKey": "settings_tmdb_language_picker_chinese_cantonese"
+      },
+      {
+        "code": "hr",
+        "labelKey": "lang_croatian"
+      },
+      {
+        "code": "cs",
+        "labelKey": "lang_czech"
+      },
+      {
+        "code": "da",
+        "labelKey": "lang_danish"
+      },
+      {
+        "code": "nl",
+        "labelKey": "lang_dutch"
+      },
+      {
+        "code": "en",
+        "labelKey": "lang_english"
+      },
+      {
+        "code": "et",
+        "labelKey": "lang_estonian"
+      },
+      {
+        "code": "tl",
+        "labelKey": "lang_filipino"
+      },
+      {
+        "code": "fi",
+        "labelKey": "lang_finnish"
+      },
+      {
+        "code": "fr",
+        "labelKey": "lang_french"
+      },
+      {
+        "code": "gl",
+        "labelKey": "lang_galician"
+      },
+      {
+        "code": "ka",
+        "labelKey": "lang_georgian"
+      },
+      {
+        "code": "de",
+        "labelKey": "lang_german"
+      },
+      {
+        "code": "el",
+        "labelKey": "lang_greek"
+      },
+      {
+        "code": "gu",
+        "labelKey": "lang_gujarati"
+      },
+      {
+        "code": "he",
+        "labelKey": "lang_hebrew"
+      },
+      {
+        "code": "hi",
+        "labelKey": "lang_hindi"
+      },
+      {
+        "code": "hu",
+        "labelKey": "lang_hungarian"
+      },
+      {
+        "code": "is",
+        "labelKey": "lang_icelandic"
+      },
+      {
+        "code": "id",
+        "labelKey": "lang_indonesian"
+      },
+      {
+        "code": "ga",
+        "labelKey": "lang_irish"
+      },
+      {
+        "code": "it",
+        "labelKey": "lang_italian"
+      },
+      {
+        "code": "ja",
+        "labelKey": "lang_japanese"
+      },
+      {
+        "code": "kn",
+        "labelKey": "lang_kannada"
+      },
+      {
+        "code": "kk",
+        "labelKey": "lang_kazakh"
+      },
+      {
+        "code": "km",
+        "labelKey": "lang_khmer"
+      },
+      {
+        "code": "ko",
+        "labelKey": "lang_korean"
+      },
+      {
+        "code": "lo",
+        "labelKey": "lang_lao"
+      },
+      {
+        "code": "lv",
+        "labelKey": "lang_latvian"
+      },
+      {
+        "code": "lt",
+        "labelKey": "lang_lithuanian"
+      },
+      {
+        "code": "mk",
+        "labelKey": "lang_macedonian"
+      },
+      {
+        "code": "ms",
+        "labelKey": "lang_malay"
+      },
+      {
+        "code": "ml",
+        "labelKey": "lang_malayalam"
+      },
+      {
+        "code": "mt",
+        "labelKey": "lang_maltese"
+      },
+      {
+        "code": "mr",
+        "labelKey": "lang_marathi"
+      },
+      {
+        "code": "mn",
+        "labelKey": "lang_mongolian"
+      },
+      {
+        "code": "ne",
+        "labelKey": "lang_nepali"
+      },
+      {
+        "code": "no",
+        "labelKey": "lang_norwegian"
+      },
+      {
+        "code": "pa",
+        "labelKey": "lang_punjabi"
+      },
+      {
+        "code": "fa",
+        "labelKey": "lang_persian"
+      },
+      {
+        "code": "pl",
+        "labelKey": "lang_polish"
+      },
+      {
+        "code": "pt",
+        "labelKey": "lang_portuguese_portugal"
+      },
+      {
+        "code": "ro",
+        "labelKey": "lang_romanian"
+      },
+      {
+        "code": "ru",
+        "labelKey": "lang_russian"
+      },
+      {
+        "code": "sr",
+        "labelKey": "lang_serbian"
+      },
+      {
+        "code": "si",
+        "labelKey": "lang_sinhala"
+      },
+      {
+        "code": "sk",
+        "labelKey": "lang_slovak"
+      },
+      {
+        "code": "sl",
+        "labelKey": "lang_slovenian"
+      },
+      {
+        "code": "es",
+        "labelKey": "lang_spanish"
+      },
+      {
+        "code": "sw",
+        "labelKey": "lang_swahili"
+      },
+      {
+        "code": "sv",
+        "labelKey": "lang_swedish"
+      },
+      {
+        "code": "ta",
+        "labelKey": "lang_tamil"
+      },
+      {
+        "code": "te",
+        "labelKey": "lang_telugu"
+      },
+      {
+        "code": "th",
+        "labelKey": "lang_thai"
+      },
+      {
+        "code": "tr",
+        "labelKey": "lang_turkish"
+      },
+      {
+        "code": "uk",
+        "labelKey": "lang_ukrainian"
+      },
+      {
+        "code": "ur",
+        "labelKey": "lang_urdu"
+      },
+      {
+        "code": "uz",
+        "labelKey": "lang_uzbek"
+      },
+      {
+        "code": "vi",
+        "labelKey": "lang_vietnamese"
+      },
+      {
+        "code": "cy",
+        "labelKey": "lang_welsh"
+      },
+      {
+        "code": "zu",
+        "labelKey": "lang_zulu"
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@ import { selectShuffleEpisode } from "../../../core/player/episodeShuffleSelecti
 import { episodeKey } from "../../../core/player/episodeShuffle.js";
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import * as internals from "./homeScreenContext.js";
+import { originalTextTag } from "../../../core/tmdb/originalLanguagePreference.js";
 import { NoNextUpSeedStore, earliestUpcomingReleaseMs, isNoNextUpStillConfirmed, noNextUpRecheckAt } from "./continueWatchingStability.js";
 import { isLiveContinueWatchingItem } from "./liveContinueWatching.js";
 
@@ -184,6 +185,7 @@ export function createHomeScreenMethods26() {
             seedSeason: Number(progressEntry?.season || 0) || null,
             seedEpisode: Number(progressEntry?.episode || 0) || null,
             isNextUp: true,
+            ...(meta.originalTextTag ? { originalTextTag: meta.originalTextTag } : {}),
             shufflePlayback: shuffleSettings.enabled,
             ...releaseState,
             title: meta.name || prettyId(contentId),
@@ -254,6 +256,12 @@ export function createHomeScreenMethods26() {
     },
     async enrichContinueWatchingMetaWithTmdb(meta = {}, item = {}) {
       const settings = TmdbSettingsStore.get();
+      // Live TV (fork): text saved from this result is only good for these original-language settings.
+      const textTag = originalTextTag(settings);
+      const result = await this.applyTmdbToContinueWatchingMeta(meta, item, settings, Boolean(textTag));
+      return textTag && result ? { ...result, originalTextTag: textTag } : result;
+    },
+    async applyTmdbToContinueWatchingMeta(meta, item, settings, usesOriginalText) {
       if (!settings.enabled || !settings.enrichContinueWatching || !TMDB_API_KEY || !meta) {
         return meta;
       }
@@ -273,7 +281,8 @@ export function createHomeScreenMethods26() {
             language: settings.language,
             includeCredits: false
           }),
-          2200,
+          // Original-language text can take a second request.
+          usesOriginalText ? 4000 : 2200,
           null
         ).catch(() => null);
         const episodeMapPromise =
@@ -284,7 +293,7 @@ export function createHomeScreenMethods26() {
                   seasonNumbers: [Number(item.season)],
                   language: settings.language
                 }),
-                1800,
+                usesOriginalText ? 4000 : 1800,
                 new Map()
               ).catch(() => new Map())
             : Promise.resolve(new Map());

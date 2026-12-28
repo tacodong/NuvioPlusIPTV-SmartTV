@@ -206,7 +206,6 @@ export {
 export {
   clampSubtitleTextOpacity,
   clampSubtitleOffset,
-  TMDB_LANGUAGE_OPTIONS,
   DEBRID_PREPARE_LIMIT_OPTIONS,
   DEBRID_PREPARE_COUNT_OPTIONS,
   DEBRID_MAX_RESULTS_OPTIONS,
@@ -256,6 +255,8 @@ export {
   renderTraktCountdownText,
   createTraktQrDataUrl,
   labelForTmdbLanguage,
+  tmdbLanguageOptions,
+  tmdbOriginalLanguageOptions,
   labelForPlaybackLanguage,
   labelForDebridProvider,
   labelForOption,

@@ -7,6 +7,26 @@ import {
   normalizeTmdbLanguageForWeb
 } from "./profileSettingsSyncServiceHelpers-03-normalize-continue-watching-sort-mode-for-android.js";
 
+// Live TV (fork): original-language titles, under the names every fork syncs.
+const ORIGINAL_LANGUAGE_KEYS = ["tmdb_prefer_original_language", "tmdb_original_language_only", "tmdb_original_language_opt_out"];
+
+/** The three settings in a blob, missing ones as their defaults, or null when it has none of them. */
+function readOriginalLanguageSettings(raw) {
+  if (ORIGINAL_LANGUAGE_KEYS.every((key) => raw[key] == null)) {
+    return null;
+  }
+  const list = (value) =>
+    (Array.isArray(value) ? value : String(value ?? "").split(","))
+      .map((entry) => String(entry ?? "").trim())
+      .filter(Boolean)
+      .sort();
+  return {
+    preferOriginalLanguage: booleanOrNull(raw.tmdb_prefer_original_language) === true,
+    originalLanguages: list(raw.tmdb_original_language_only),
+    originalLanguageOptOut: list(raw.tmdb_original_language_opt_out)
+  };
+}
+
 export const tmdb_settings = {
   export(profileId) {
     const settings = TmdbSettingsStore.getForProfile(profileId);
@@ -25,7 +45,10 @@ export const tmdb_settings = {
       tmdb_use_season_posters: settings.useSeasonPosters === true,
       tmdb_use_trailers: settings.useTrailers !== false,
       tmdb_use_more_like_this: settings.useMoreLikeThis !== false,
-      tmdb_use_collections: settings.useCollections !== false
+      tmdb_use_collections: settings.useCollections !== false,
+      tmdb_prefer_original_language: settings.preferOriginalLanguage,
+      tmdb_original_language_only: settings.originalLanguages,
+      tmdb_original_language_opt_out: settings.originalLanguageOptOut
     };
   },
   project(rawFeature = {}) {
@@ -54,6 +77,18 @@ export const tmdb_settings = {
     });
     if (stringOrNull(raw.tmdb_language)) {
       projected.tmdb_language = normalizeTmdbLanguageForAndroid(raw.tmdb_language);
+    }
+    // Only when they differ from the defaults, so that a blob from a device without
+    // the option compares equal to a TV that never used it.
+    const original = readOriginalLanguageSettings(raw);
+    if (original?.preferOriginalLanguage) {
+      projected.tmdb_prefer_original_language = true;
+    }
+    if (original?.originalLanguages.length) {
+      projected.tmdb_original_language_only = original.originalLanguages;
+    }
+    if (original?.originalLanguageOptOut.length) {
+      projected.tmdb_original_language_opt_out = original.originalLanguageOptOut;
     }
     return projected;
   },
@@ -105,6 +140,8 @@ export const tmdb_settings = {
     if (booleanOrNull(raw.tmdb_use_collections) != null) {
       partial.useCollections = Boolean(raw.tmdb_use_collections);
     }
+    // A device without the option leaves all three out: keep this TV's values then.
+    Object.assign(partial, readOriginalLanguageSettings(raw));
     if (!Object.keys(partial).length) {
       return false;
     }

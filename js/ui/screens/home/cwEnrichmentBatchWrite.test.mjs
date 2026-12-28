@@ -88,6 +88,7 @@ const enrichSource = strip(
 
 function createEnrichContext(savedBatches) {
   const context = vm.createContext({
+    originalTextTag: () => "",
     isLiveContinueWatchingItem,
     internals: {
       Router: {},

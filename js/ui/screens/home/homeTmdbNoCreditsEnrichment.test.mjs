@@ -33,6 +33,7 @@ test("Home CW and Hero TMDB fetchEnrichment callers pass includeCredits: false",
 
   // 1. homeScreenMethods-26: enrichContinueWatchingMetaWithTmdb
   const ctx26 = vm.createContext({
+    originalTextTag: () => "",
     console,
     Date,
     Number,
@@ -101,6 +102,7 @@ test("Home CW and Hero TMDB fetchEnrichment callers pass includeCredits: false",
 
   // 2. homeScreenMethods-27: enrichHero
   const ctx27 = vm.createContext({
+    originalTextTag: () => "",
     console,
     Date,
     Number,
@@ -172,6 +174,7 @@ test("CW and Next Up enrichment skip eager episode rating lookups at boot while 
   let fetchMetaCalls = 0;
 
   const ctx27 = vm.createContext({
+    originalTextTag: () => "",
     console,
     Date,
     Number,
@@ -294,6 +297,7 @@ test("CW and Next Up enrichment skip eager episode rating lookups at boot while 
 
   // Verify buildNextUpItems preserves inline addon rating without external lookup.
   const ctx26 = vm.createContext({
+    originalTextTag: () => "",
     console,
     Date,
     Number,
@@ -400,6 +404,7 @@ test("on-demand ensureContinueWatchingHeroEpisodeRating resolves, deduplicates, 
   let resolveDeferred = null;
 
   const ctx = vm.createContext({
+    originalTextTag: () => "",
     console,
     Date,
     Number,

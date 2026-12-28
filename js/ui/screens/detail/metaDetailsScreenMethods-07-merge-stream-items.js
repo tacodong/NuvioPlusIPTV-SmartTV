@@ -261,6 +261,7 @@ export function createMetaDetailsScreenMethods07() {
                 </button>
                 ${showWatchedButton ? `<button class="series-circle-btn focusable${this.isMarkedWatched ? " is-selected" : ""}" data-action="toggleWatched" aria-label="${escapeAttribute(this.isMarkedWatched ? t("common.markUnwatched", {}, "Mark Unwatched") : t("common.markWatched", {}, "Mark Watched"))}">${renderWatchedGlyph(this.isMarkedWatched)}</button>` : ""}
                 ${this.renderRatingButton()}
+                ${this.renderOriginalLanguageButton?.() || ""}
                 ${trailerButton}
               </div>
               ${this.renderResumeIndicator()}
@@ -295,7 +296,8 @@ export function createMetaDetailsScreenMethods07() {
       if (season >= 0 && episode > 0) {
         episodeParts.push(`S${season}E${episode}`);
       }
-      const title = String(progress.episodeTitle || "").trim();
+      // Live TV (fork): the name on this page, so the globe changes it too. The saved one keeps its old language.
+      const title = this.shownEpisodeTitle?.(season, episode) || String(progress.episodeTitle || "").trim();
       if (title) {
         episodeParts.push(title);
       }

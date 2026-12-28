@@ -345,6 +345,12 @@ export function createMetaDetailsScreenMethods26() {
         return;
       }
 
+      // Live TV (fork)
+      if (action === "toggleOriginalLanguage") {
+        await this.toggleOriginalLanguageFromHero();
+        return;
+      }
+
       if (action === "toggleLibrary") {
         await this.toggleLibraryFromHero();
         return;

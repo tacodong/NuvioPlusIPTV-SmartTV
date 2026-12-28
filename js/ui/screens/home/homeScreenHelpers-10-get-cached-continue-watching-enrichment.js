@@ -4,6 +4,8 @@ import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
 
 import { showHomeRatings } from "../../../core/util/imdbRatingVisibility.js";
 
+import { originalTextTag } from "../../../core/tmdb/originalLanguagePreference.js";
+
 import { getTvRuntimePerformanceProfile } from "../../../platform/tvRuntimePerformance.js";
 
 import { LocalStore } from "../../../core/storage/localStore.js";
@@ -113,6 +115,10 @@ export function getCachedContinueWatchingEnrichment(item = {}) {
   if (Date.now() - Number(cached.cachedAt || 0) > CW_ENRICHMENT_CACHE_MAX_AGE_MS) {
     return null;
   }
+  // Live TV (fork): text saved before the original-language settings changed.
+  if ((cached.originalTextTag || "") !== originalTextTag()) {
+    return null;
+  }
   return cached;
 }
 
@@ -181,7 +187,8 @@ function buildContinueWatchingEnrichmentEntry(normalized, now) {
     episodeTitle: normalized.episodeTitle,
     episodeDescription: normalized.episodeDescription,
     continueWatchingMetaResolved: true,
-    serverSeriesIdentityChecked: normalized.serverSeriesIdentityChecked === true
+    serverSeriesIdentityChecked: normalized.serverSeriesIdentityChecked === true,
+    ...(normalized.originalTextTag ? { originalTextTag: normalized.originalTextTag } : {})
   };
 }
 
@@ -201,6 +208,7 @@ function stageContinueWatchingEnrichment(cache, item, now, enrichmentCacheLimit)
     prev &&
     cacheSize <= enrichmentCacheLimit &&
     now - Number(prev.cachedAt || 0) < CW_ENRICHMENT_WRITE_DEDUPE_MS &&
+    prev.originalTextTag === nextEntry.originalTextTag &&
     cwEnrichmentEntryEquals(prev, nextEntry)
   ) {
     return false;
@@ -262,6 +270,12 @@ export function readContinueWatchingDisplaySnapshot(scopeKey) {
     return [];
   }
   if (Date.now() - Number(entry.savedAt || 0) > CW_DISPLAY_SNAPSHOT_MAX_AGE_MS) {
+    return [];
+  }
+  // Live TV (fork): don't start with titles from before the original-language settings changed.
+  const textTag = originalTextTag();
+  const itemTags = entry.items.map((item) => item?.originalTextTag || "");
+  if (itemTags.some((tag) => tag && tag !== textTag) || itemTags.indexOf(textTag) < 0) {
     return [];
   }
   const showUnairedNextUp = LayoutPreferences.get()?.showUnairedNextUp !== false;

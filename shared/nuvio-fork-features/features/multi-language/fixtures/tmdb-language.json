@@ -1,0 +1,127 @@
+{
+  "feature": "multi-language",
+  "subject": "TMDB metadata language and original-language settings",
+  "spec": "../spec.md#tmdb-language-and-region",
+  "source": [
+    "NuvioPlusIPTV-Desktop TmdbMetadataService.kt normalizeTmdbLanguage",
+    "NuvioPlusIPTV-Desktop TmdbSettingsRepository.kt normalizeLanguage",
+    "NuvioPlusIPTV-Desktop TmdbSettings.kt normalizeOriginalLanguageOnly",
+    "NuvioPlusIPTV-Desktop TmdbLanguageRow.desktop.kt tmdbLanguageChoice, tmdbOriginalLanguageCodes",
+    "NuvioPlusIPTV-Desktop composeApp/src/desktopTest/kotlin/com/nuvio/app/features/settings/TmdbLanguagePickerTest.kt"
+  ],
+  "requestCode": [
+    {
+      "input": null,
+      "expected": "en"
+    },
+    {
+      "input": "",
+      "expected": "en"
+    },
+    {
+      "input": " de ",
+      "expected": "de"
+    },
+    {
+      "input": "fr",
+      "expected": "fr"
+    },
+    {
+      "input": "pt-br",
+      "expected": "pt-BR"
+    },
+    {
+      "input": "PT_br",
+      "expected": "pt-BR"
+    },
+    {
+      "input": "es-419",
+      "expected": "es-MX",
+      "note": "TMDB has no es-419."
+    },
+    {
+      "input": "ES_419",
+      "expected": "es-MX"
+    },
+    {
+      "input": "zh-Hant-TW",
+      "expected": "zh-hant-tw",
+      "note": "Three parts: lower-cased as a whole."
+    }
+  ],
+  "normalizeSetting": [
+    {
+      "input": null,
+      "expected": ""
+    },
+    {
+      "input": "  ",
+      "expected": ""
+    },
+    {
+      "input": " pt_BR ",
+      "expected": "pt-BR"
+    },
+    {
+      "input": "en-GB",
+      "expected": "en-GB"
+    }
+  ],
+  "originalLanguageCodes": [
+    {
+      "input": "",
+      "expected": []
+    },
+    {
+      "input": " ZH, ja, zh, zh-TW, yue ",
+      "expected": [
+        "ja",
+        "zh"
+      ]
+    },
+    {
+      "input": "ko,KO, ja",
+      "expected": [
+        "ja",
+        "ko"
+      ]
+    },
+    {
+      "input": "en1, e, fr",
+      "expected": [
+        "fr"
+      ]
+    }
+  ],
+  "metadataChoiceFor": [
+    {
+      "input": "pt_br",
+      "expected": {
+        "code": "pt-BR",
+        "labelKey": "lang_portuguese_brazil"
+      }
+    },
+    {
+      "input": "en-gb",
+      "expected": {
+        "code": "en-GB",
+        "labelKey": "settings_tmdb_language_picker_english_uk"
+      }
+    },
+    {
+      "input": "fr-CA",
+      "expected": {
+        "code": "fr-CA",
+        "labelKey": null
+      },
+      "note": "Not in the list: kept as typed, shown as its own label."
+    },
+    {
+      "input": "ja",
+      "expected": {
+        "code": "ja",
+        "labelKey": "lang_japanese"
+      }
+    }
+  ]
+}
