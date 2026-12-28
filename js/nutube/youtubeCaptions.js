@@ -51,3 +51,20 @@ export function pickCaptionTrack(tracks, language) {
     null
   );
 }
+
+/** The list to choose from, with the TV's language and English at the top. */
+export function orderCaptionTracks(tracks, language) {
+  const base = (value) =>
+    String(value || "")
+      .toLowerCase()
+      .split("-")[0];
+  const first = [base(language), "en"];
+  const rank = (track) => {
+    const at = first.indexOf(base(track.language));
+    return at < 0 ? first.length : at;
+  };
+  return (tracks || [])
+    .map((track, index) => ({ track, index }))
+    .sort((a, b) => rank(a.track) - rank(b.track) || a.index - b.index)
+    .map((entry) => entry.track);
+}

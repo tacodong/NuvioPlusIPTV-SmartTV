@@ -7,29 +7,46 @@ function attribute(line, name) {
   return match ? match[1].replace(/"/g, "") : "";
 }
 
+function codecOf(line) {
+  const match = /(avc1|vp09|av01)/.exec(attribute(line, "CODECS"));
+  return match ? match[1] : "";
+}
+
 /**
  * Leaves out the slideshow versions (1 picture a second), which automatic
  * quality would pick, and HDR, which YouTube always offers in SDR as well.
+ *
+ * Also keeps one kind of video only: VP9, or H.264 when that goes higher (live).
+ * An LG G2 freezes when a video changes from one to the other, and hls.js never
+ * leaves the kind it started with, so H.264 would hold it at 1080p.
  */
 export function tidyMasterPlaylist(text) {
   const lines = String(text || "").split(/\r?\n/);
-  if (!lines.some((line) => line.startsWith("#EXT-X-STREAM-INF"))) return String(text || "");
+  const top = {};
+  const usable = (line) => {
+    const rate = Number(attribute(line, "FRAME-RATE") || 30);
+    return rate >= MIN_FRAME_RATE && (attribute(line, "VIDEO-RANGE") || "SDR") === "SDR";
+  };
+  lines.forEach((line) => {
+    if (!line.startsWith("#EXT-X-STREAM-INF") || !usable(line)) return;
+    const codec = codecOf(line);
+    const [width, height] = attribute(line, "RESOLUTION").split("x").map(Number);
+    top[codec] = Math.max(top[codec] || 0, width * height || 0);
+  });
+  if (!Object.keys(top).length) return String(text || "");
+  const keep = ["vp09", "avc1", "av01", ""].reduce((best, codec) =>
+    (top[codec] || 0) > (top[best] || 0) ? codec : best
+  );
   const out = [];
-  let kept = 0;
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    if (line.startsWith("#EXT-X-STREAM-INF")) {
-      const rate = Number(attribute(line, "FRAME-RATE") || 30);
-      const range = attribute(line, "VIDEO-RANGE") || "SDR";
-      if (rate < MIN_FRAME_RATE || range !== "SDR") {
-        i += 1; // its address
-        continue;
-      }
-      kept += 1;
+    if (line.startsWith("#EXT-X-STREAM-INF") && !(usable(line) && codecOf(line) === keep)) {
+      i += 1; // its address
+      continue;
     }
     out.push(line);
   }
-  return kept ? out.join("\n") : String(text);
+  return out.join("\n");
 }
 
 /**

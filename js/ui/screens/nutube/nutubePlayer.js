@@ -7,7 +7,11 @@
 import { hlsJsEngine } from "../../../core/player/engines/hlsJsEngine.js";
 import { categoryName, createSkipper, loadSegments } from "../../../nutube/sponsorBlock.js";
 import { NuTubeSettings } from "../../../nutube/nutubeSettings.js";
-import { captionAt, pickCaptionTrack } from "../../../nutube/youtubeCaptions.js";
+import {
+  captionAt,
+  orderCaptionTracks,
+  pickCaptionTrack
+} from "../../../nutube/youtubeCaptions.js";
 import { YouTube, readThroughHelper } from "../../../nutube/youtubeClient.js";
 import {
   levelForHeight,
@@ -158,6 +162,7 @@ export class NuTubePlayer {
       ]);
       if (this.destroyed) return;
       this.info = info;
+      info.captions = orderCaptionTracks(info.captions, navigator.language);
       if (!hlsJsEngine.isSupported()) throw new Error("This TV can't play YouTube videos.");
       this.attach(position);
       if (!this.captionTrack && this.settings.captions)

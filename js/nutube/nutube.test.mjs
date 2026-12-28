@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { createSkipper, hashPrefix, segmentsFor } from "./sponsorBlock.js";
-import { captionAt, parseCaptions, pickCaptionTrack } from "./youtubeCaptions.js";
+import {
+  captionAt,
+  orderCaptionTracks,
+  parseCaptions,
+  pickCaptionTrack
+} from "./youtubeCaptions.js";
 import { continuationOf, parseItems, parsePlayback, parseShelves } from "./youtubeParse.js";
 import { levelForHeight, qualityChoices, tidyMasterPlaylist } from "./youtubePlaylist.js";
 
@@ -145,25 +150,36 @@ test("a video that can't play gives YouTube's reason", () => {
   ]);
 });
 
+const variant = (codec, size, name, extra = "FRAME-RATE=30,VIDEO-RANGE=SDR") =>
+  `#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS="${codec},mp4a.40.2",RESOLUTION=${size},${extra}\n${name}`;
+const master = (...variants) =>
+  ["#EXTM3U", '#EXT-X-MEDIA:URI="a",TYPE=AUDIO,GROUP-ID="233"', ...variants].join("\n");
+const names = (text) =>
+  tidyMasterPlaylist(text)
+    .split("\n")
+    .filter((line) => !line.startsWith("#"));
+
 test("slideshow and HDR versions are left out of the qualities", () => {
-  const master = [
-    "#EXTM3U",
-    '#EXT-X-MEDIA:URI="a",TYPE=AUDIO,GROUP-ID="233"',
-    "#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=1920x1080,FRAME-RATE=30,VIDEO-RANGE=SDR",
-    "good",
-    "#EXT-X-STREAM-INF:BANDWIDTH=2,RESOLUTION=1920x1080,FRAME-RATE=1,VIDEO-RANGE=SDR",
-    "slides",
-    "#EXT-X-STREAM-INF:BANDWIDTH=3,RESOLUTION=3840x2160,FRAME-RATE=60,VIDEO-RANGE=PQ",
-    "hdr"
-  ].join("\n");
-  const tidy = tidyMasterPlaylist(master);
-  assert.match(tidy, /good/);
-  assert.doesNotMatch(tidy, /slides|hdr/);
-  assert.match(tidy, /GROUP-ID/);
+  const list = master(
+    variant("vp09.00.40.08", "1920x1080", "good"),
+    variant("vp09.00.40.08", "1920x1080", "slides", "FRAME-RATE=1,VIDEO-RANGE=SDR"),
+    variant("vp09.02.51.10", "3840x2160", "hdr", "FRAME-RATE=60,VIDEO-RANGE=PQ")
+  );
+  assert.deepEqual(names(list), ["good"]);
+  assert.match(tidyMasterPlaylist(list), /GROUP-ID/);
   const segments = "#EXTM3U\n#EXTINF:5,\nseg";
   assert.equal(tidyMasterPlaylist(segments), segments);
-  const onlyHdr = master.split("\n").slice(6).join("\n");
+  const onlyHdr = master(variant("vp09.02.51.10", "3840x2160", "hdr", "VIDEO-RANGE=PQ"));
   assert.equal(tidyMasterPlaylist(onlyHdr), onlyHdr);
+});
+
+test("a video keeps one kind of picture, so changing quality never changes codec", () => {
+  const h264 = variant("avc1.640028", "1920x1080", "h264");
+  const vp9 = variant("vp09.00.40.08", "1920x1080", "vp9");
+  assert.deepEqual(names(master(h264, vp9)), ["vp9"]);
+  assert.deepEqual(names(master(h264, variant("vp09.00.50.08", "3840x2160", "4k"))), ["4k"]);
+  assert.deepEqual(names(master(h264, variant("vp09.00.10.08", "640x360", "low"))), ["h264"]);
+  assert.deepEqual(names(master(h264)), ["h264"]);
 });
 
 test("one quality per height, and the nearest one below a preference", () => {
@@ -218,6 +234,11 @@ test("written captions win over automatic ones", () => {
   assert.equal(pickCaptionTrack(tracks, "de-DE"), tracks[2]);
   assert.equal(pickCaptionTrack(tracks, "fr"), null);
   assert.equal(pickCaptionTrack(tracks, ""), null);
+  const list = ["ar", "de", "en-US", "fr"].map((language) => ({ language }));
+  assert.deepEqual(
+    orderCaptionTracks(list, "fr-FR").map((track) => track.language),
+    ["fr", "en-US", "ar", "de"]
+  );
 });
 
 test("SponsorBlock takes this video's skippable parts and skips each once", () => {
