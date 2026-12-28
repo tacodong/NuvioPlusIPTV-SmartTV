@@ -1,3 +1,4 @@
+import { NuTubeSettings } from "../../../nutube/nutubeSettings.js"; // Live TV (fork)
 import { renderCustomPosterSettings } from "./settingsCustomPosterSection.js";
 import * as internals from "./settingsScreenContext.js";
 
@@ -228,6 +229,17 @@ export function renderLayoutMarkup(model) {
               subtitle: t("layout_hide_calendar_sub"),
               checked: Boolean(layout.hideCalendar)
             })}
+            ${
+              // Live TV (fork)
+              NuTubeSettings.available()
+                ? this.renderToggleRow({
+                    focusKey: "layout:nutube",
+                    title: t("layout_show_nutube"),
+                    subtitle: t("layout_show_nutube_sub"),
+                    checked: NuTubeSettings.get().enabled
+                  })
+                : ""
+            }
           </div>
         `;
 

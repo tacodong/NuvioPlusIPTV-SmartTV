@@ -3592,6 +3592,9 @@
     <string name="nav_calendar">Calendar</string>
     <string name="nav_live_tv">Live TV</string>
     <string name="nav_sports">Sports</string>
+    <string name="nav_nutube">NuTube</string>
+    <string name="layout_show_nutube">NuTube</string>
+    <string name="layout_show_nutube_sub">Show YouTube in the menu. No account needed.</string>
     <string name="player_sleep_timer">Sleep timer</string>
     <string name="player_sleep_timer_off">Sleep timer off</string>
     <string name="player_sleep_timer_set">Sleep timer: %1$s</string>

@@ -1,3 +1,4 @@
+import { NuTubeSettings } from "../../../nutube/nutubeSettings.js"; // Live TV (fork)
 import * as internals from "./settingsScreenContext.js";
 import { HomeCatalogSettingsSyncService } from "../../../core/profile/homeCatalogSettingsSyncService.js";
 
@@ -208,6 +209,10 @@ export function registerLayoutActions(model) {
   });
   this.actionMap.set("layout:hideCalendar", () => {
     LayoutPreferences.set({ hideCalendar: !LayoutPreferences.get().hideCalendar });
+  });
+  // Live TV (fork)
+  this.actionMap.set("layout:nutube", () => {
+    NuTubeSettings.set({ enabled: !NuTubeSettings.get().enabled });
   });
   this.actionMap.set("layout:showLibraryBadge", () => {
     const next = { showLibraryBadge: !LayoutPreferences.get().showLibraryBadge };
