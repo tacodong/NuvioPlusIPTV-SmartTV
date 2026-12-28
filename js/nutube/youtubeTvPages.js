@@ -146,9 +146,9 @@ export const AccountPages = {
   async subscriptions() {
     const reply = await askAccount("browse", { browseId: "FEsubscriptions" });
     const { shelves, items } = parseTvPage(reply);
-    const channels = parseFollowed(reply);
     return {
-      shelves: (channels.length ? [{ title: "Channels", items: channels }] : []).concat(shelves),
+      channels: parseFollowed(reply),
+      shelves,
       items,
       itemsTitle: "Latest",
       next: tvContinuationOf(reply)
@@ -157,10 +157,10 @@ export const AccountPages = {
 
   async playlists() {
     const reply = await askAccount("browse", { browseId: "FEplaylist_aggregation" });
-    return {
-      items: parseTiles(reply).filter((item) => item.kind === "playlist"),
-      next: tvContinuationOf(reply)
-    };
+    const items = parseTiles(reply).filter((item) => item.kind === "playlist");
+    if (!items.some((item) => item.id === "WL"))
+      items.unshift({ kind: "playlist", id: "WL", title: "Watch Later", meta: "", image: "" });
+    return { items, next: tvContinuationOf(reply) };
   },
 
   async history() {
@@ -171,37 +171,6 @@ export const AccountPages = {
   async playlist(id) {
     const reply = await askAccount("browse", { browseId: `VL${id}` });
     return { items: parseTiles(reply), next: tvContinuationOf(reply) };
-  },
-
-  /** History and Watch Later in rows, the playlists under them. */
-  async library() {
-    let failure = null;
-    const [history, later, playlists] = await Promise.all(
-      [this.history(), this.playlist("WL"), this.playlists()].map((page) =>
-        page.catch((error) => {
-          failure = error;
-          return { items: [], next: "" };
-        })
-      )
-    );
-    const shelves = [];
-    if (history.items.length)
-      shelves.push({
-        title: "History",
-        items: history.items.concat({ kind: "page", id: "history", title: "All history" })
-      });
-    if (later.items.length)
-      shelves.push({
-        title: "Watch Later",
-        items: later.items.concat({ kind: "playlist", id: "WL", title: "All of Watch Later" })
-      });
-    if (failure && !shelves.length && !playlists.items.length) throw failure;
-    return {
-      shelves,
-      items: playlists.items,
-      itemsTitle: "Playlists",
-      next: playlists.next
-    };
   },
 
   async more(next) {

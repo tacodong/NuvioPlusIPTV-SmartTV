@@ -2,7 +2,10 @@
 // top, rows of cards, search, settings, signing in to YouTube, and the remote.
 // Each section adds its own pages, cards and player.
 //
-// Keys: Back goes from the cards to the top buttons, then the side menu.
+// The remote is in one zone at a time: "top" (the round buttons), "bar" (buttons in
+// the page: Play, search filters), "side" (a list down the left), "body" (the
+// cards) or "sidebar" (the app's menu). Back goes from the page to the top buttons,
+// then the menu.
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import { QrCodeGenerator } from "../../../core/qr/qrCodeGenerator.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
@@ -23,26 +26,35 @@ import { allowDpadRepeat, resetDpadRepeat } from "../../navigation/dpadRepeatThr
 import { focusWithoutScroll } from "../../navigation/focusWithoutScroll.js";
 import { Router } from "../../navigation/routerState.js";
 import { ScreenUtils } from "../../navigation/screen.js";
-import { escapeHtml } from "../home/homeUtils.js";
+import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { mediaKey } from "./mediaKey.js";
+import { clockText, icon, pageButton, topButton } from "./mediaTopBar.js";
 
+const SIDE_DRAWN = 13;
 const KEY = { ENTER: 13, LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40 };
 
 export const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
 /**
- * The page's rows of cards: a shelf is one row, a plain list under them goes
- * `columns` across, or view.columns when the page has its own idea.
+ * The page's rows of cards: a shelf is one row, or several with `across` cards
+ * each. A plain list under them goes `columns` across.
  */
-export function rowsOf(view, columns = 4) {
-  const across = view.columns || columns;
-  const rows = (view.shelves || []).map(({ title, items }) => ({ title, items }));
-  for (let i = 0; i < (view.items || []).length; i += across)
-    rows.push({
-      title: i ? "" : view.itemsTitle || "",
-      items: view.items.slice(i, i + across),
-      list: true
-    });
+export function rowsOf(view, columns = 5) {
+  const rows = [];
+  const split = (items, across, title) => {
+    for (let i = 0; i < items.length; i += across)
+      rows.push({
+        title: i ? "" : title || "",
+        items: items.slice(i, i + across),
+        across,
+        list: true
+      });
+  };
+  (view.shelves || []).forEach(({ title, items, across }) => {
+    if (across || view.side) split(items, across || columns, title);
+    else rows.push({ title, items });
+  });
+  split(view.items || [], view.columns || columns, view.itemsTitle);
   return rows;
 }
 
@@ -50,25 +62,51 @@ export function topicView(tab) {
   return { type: "topic", tab, state: "loading", row: 0, cols: {} };
 }
 
-/** A section fills in: route, logo, words, searchFilters, tabs(), readView(), readMore(), card(), openItem(), settingRows(). */
+/** A section fills in: route, logo, words, tabs(), readView(), readMore(), card(), openItem(), settingRows(). */
 export const MediaScreenBase = {
   shellClass: "",
-  columns: 4,
-  rowsDrawn: 3,
-  linesDrawn: 8,
+  logo: "",
+  columns: 5,
+  shelfFits: 5, // whole cards of a row on screen
 
   onNewOwner() {},
 
-  pageButtons() {
+  /** Buttons between the tabs and the account: the song that's on. */
+  middleButtons() {
     return [];
   },
 
-  wrapBody(_view, page) {
-    return page;
+  /** Rows of buttons in the page itself, above the cards. */
+  bars() {
+    return [];
   },
 
-  renderFooter() {
-    return "";
+  /** What goes above the cards, around those buttons. */
+  renderHead(_view, bars) {
+    return bars.join("");
+  },
+
+  /** Whether the head is still on screen, or scrolled away. */
+  headShown(view) {
+    return this.zone !== "body" || view.row === 0;
+  },
+
+  /** Puts the remote in a page you've just opened. */
+  land() {
+    this.zone = "body";
+  },
+
+  columnsFor(view) {
+    // The list beside the videos takes the place of one.
+    return view.side && this.zone !== "body" ? this.columns - 1 : this.columns;
+  },
+
+  rows(view = this.view()) {
+    return rowsOf(view, this.columnsFor(view));
+  },
+
+  hasRows(view = this.view()) {
+    return rowsOf(view, this.columns).length > 0;
   },
 
   container: null,
@@ -102,7 +140,13 @@ export const MediaScreenBase = {
     this.clickBound = (event) => this.handleClick(event);
     this.container.addEventListener("click", this.clickBound);
     this.topIndex = this.tabPosition();
-    if (this.view().state === "ready") this.zone = "body";
+    this.barRow = 0;
+    this.barCol = 0;
+    this.clockTimer = setInterval(() => {
+      const clock = this.container?.querySelector(".mui-topbar-clock");
+      if (clock) clock.textContent = clockText();
+    }, 10000);
+    if (this.view().state === "ready") this.zone = this.hasRows() ? "body" : "top";
     else void this.load(this.view());
     this.render();
   },
@@ -111,6 +155,7 @@ export const MediaScreenBase = {
     this.destroyed = true;
     this.closeDialog();
     this.stopWatchingAccount?.();
+    clearInterval(this.clockTimer);
     this.closePlayer({ redraw: false });
     resetDpadRepeat(this);
     if (this.clickBound) this.container?.removeEventListener("click", this.clickBound);
@@ -149,17 +194,15 @@ export const MediaScreenBase = {
       view.state = "ready";
     } catch (error) {
       view.state = "error";
-      view.signIn = Boolean(error?.signIn);
+      view.signIn = error?.signIn || "";
       view.message = String(error?.message || error?.errorText || "YouTube couldn't be reached.");
     }
     if (this.destroyed || this.view() !== view) return;
-    if (
-      view.state === "ready" &&
-      view.moveIn &&
-      this.zone === "top" &&
-      rowsOf(view, this.columns).length
-    )
-      this.zone = "body";
+    if (view.state === "ready" && view.moveIn && this.zone !== "sidebar" && this.hasRows(view)) {
+      this.barRow = 0;
+      this.barCol = 0;
+      this.land(view);
+    }
     view.moveIn = false;
     this.render();
   },
@@ -193,7 +236,7 @@ export const MediaScreenBase = {
 
   openTab(id) {
     if (this.view().type === "topic" && this.view().tab === id && this.view().state === "ready") {
-      this.zone = rowsOf(this.view(), this.columns).length ? "body" : "top";
+      this.enterPage();
       this.render();
       return;
     }
@@ -204,7 +247,7 @@ export const MediaScreenBase = {
   openView(view) {
     this.views.push({ row: 0, cols: {}, moveIn: true, ...view });
     this.zone = "top";
-    this.topIndex = 0;
+    this.topIndex = this.tabPosition();
     void this.load(this.view());
   },
 
@@ -218,92 +261,170 @@ export const MediaScreenBase = {
   // ---- drawing -------------------------------------------------------
 
   tabPosition() {
-    return this.view().type === "topic"
-      ? Math.max(
-          0,
-          this.tabs().findIndex((tab) => tab.id === this.view().tab)
-        )
-      : 0;
+    return Math.max(
+      0,
+      this.tabs().findIndex((tab) => tab.id === this.views[0].tab)
+    );
   },
 
+  /** Always the same ones: a page you open puts its name after the tabs. */
   topButtons() {
     const view = this.view();
-    const buttons = [];
-    if (view.type === "topic")
-      this.tabs().forEach((tab) =>
-        buttons.push({
-          label: tab.title,
-          on: view.tab === tab.id,
-          run: () => this.openTab(tab.id)
-        })
-      );
-    if (view.type === "search")
-      this.searchFilters.forEach((filter) =>
-        buttons.push({
-          label: filter.title,
-          on: view.filter === filter.id,
+    const account = YouTubeAccount.current();
+    const name = account ? account.name || "YouTube account" : "Sign in";
+    return this.tabs()
+      .map((tab) => ({
+        id: tab.id,
+        icon: tab.icon,
+        label: tab.title,
+        on: view.tab === tab.id,
+        run: () => this.openTab(tab.id)
+      }))
+      .concat(this.middleButtons(view), [
+        {
+          id: "account",
+          icon: "account_circle",
+          label: name,
+          on: Boolean(account),
           run: () => {
-            view.filter = filter.id;
-            view.row = 0;
-            view.cols = {};
-            view.items = [];
-            view.shelves = null;
-            void this.load(view);
+            if (!account) {
+              this.openSignIn();
+              return;
+            }
+            this.dialog = { type: "signOut", index: 1 };
+            this.render();
           }
-        })
-      );
-    this.pageButtons(view).forEach((button) => buttons.push(button));
-    buttons.push({ label: "Search", run: () => this.openSearch() });
-    buttons.push({ label: "Settings", run: () => this.openSettings() });
-    if (view.type === "topic" && !YouTubeAccount.current())
-      buttons.push({ label: "Sign in", run: () => this.openSignIn() });
-    return buttons;
+        },
+        { id: "settings", icon: "settings", label: "Settings", run: () => this.openSettings() }
+      ]);
+  },
+
+  renderTop() {
+    const view = this.view();
+    const buttons = this.topButtons();
+    this.topIndex = clamp(this.topIndex, 0, buttons.length - 1);
+    const tabs = this.tabs().length;
+    const draw = (button) => {
+      const at = buttons.indexOf(button);
+      return topButton(button, at, this.zone === "top" && !this.dialog && at === this.topIndex);
+    };
+    const title = view.type === "search" ? `“${view.query}”` : view.title;
+    const typing = this.dialog?.type === "search" && this.searchInTop;
+    const left = typing
+      ? this.logo
+      : `${this.logo}${buttons.slice(0, tabs).map(draw).join("")}${
+          title && !view.tab && !view.header
+            ? `<strong class="nutube-page-title">${escapeHtml(title)}</strong>`
+            : ""
+        }`;
+    const right = buttons.slice(tabs).filter((button) => !typing || button.id !== "search");
+    return `<header class="mui-topbar nutube-top">${left}<span class="nutube-top-gap"></span>${
+      typing ? this.searchInput() : ""
+    }${right.map(draw).join("")}<span class="mui-topbar-clock">${escapeHtml(
+      clockText()
+    )}</span></header>`;
+  },
+
+  searchInput() {
+    return `<input class="nutube-input" type="text" autocomplete="off" placeholder="${escapeAttribute(
+      this.words.searchHint
+    )}" value="${escapeAttribute(this.dialog.query || "")}" />`;
+  },
+
+  renderBars(view) {
+    const focused = (row, col) =>
+      this.zone === "bar" && this.barRow === row && this.barCol === col && !this.dialog;
+    const typing = this.dialog?.type === "search";
+    const bars = this.bars(view).map(
+      (row, r) =>
+        `<div class="media-bar">${row
+          .map((button, c) =>
+            button.box && typing ? this.searchInput() : pageButton(button, r, c, focused(r, c))
+          )
+          .join("")}</div>`
+    );
+    return this.renderHead(view, bars);
+  },
+
+  /** The channels down the left of Subscriptions; only their pictures while you're in the videos. */
+  renderSide(view) {
+    if (!view.side || view.state !== "ready") return "";
+    const small = this.zone === "body";
+    const top = clamp(view.sideAt - 5, 0, Math.max(0, view.side.length - SIDE_DRAWN));
+    return `<nav class="media-side${small ? " is-small" : ""}">${view.side
+      .slice(top, top + SIDE_DRAWN)
+      .map((entry, i) => {
+        const at = top + i;
+        const heading = at === 1 && !small ? "<em>A–Z</em>" : "";
+        const picture = entry.image
+          ? `<img src="${escapeAttribute(entry.image)}" alt="" />`
+          : `<b>${icon(at ? "account_circle" : "grid_view")}</b>`;
+        return `${heading}<button class="media-side-line focusable${
+          at === view.pick ? " is-on" : ""
+        }${this.zone === "side" && at === view.sideAt ? " focused" : ""}" data-side="${at}">${picture}<span>${escapeHtml(
+          entry.title
+        )}</span></button>`;
+      })
+      .join("")}</nav>`;
   },
 
   column(row) {
-    const items = rowsOf(this.view(), this.columns)[row]?.items || [];
+    const items = this.rows()[row]?.items || [];
     return clamp(this.view().cols[row] || 0, 0, Math.max(0, items.length - 1));
   },
 
   renderBody() {
     const view = this.view();
-    if (view.state === "loading") return '<div class="nutube-spinner"></div>';
+    if (view.state === "loading" || view.paneLoading) return '<div class="nutube-spinner"></div>';
     if (view.state === "error")
-      return `<div class="nutube-message"><strong>${
-        view.signIn ? "Sign in to YouTube" : "YouTube didn't load"
-      }</strong><span>${escapeHtml(view.message)}</span><button class="nutube-pill focusable${
+      return `<div class="nutube-message"><strong>${escapeHtml(
+        view.signIn || "YouTube didn't load"
+      )}</strong><span>${escapeHtml(view.message)}</span><button class="media-pill is-main focusable${
         this.zone === "body" ? " focused" : ""
-      }" data-retry="1">${view.signIn ? "Sign in" : "Try again"}</button></div>`;
-    const rows = rowsOf(view, this.columns);
-    if (!rows.length) return '<div class="nutube-message"><strong>Nothing found</strong></div>';
+      }" data-retry="1"><span>${view.signIn ? "Sign in" : "Try again"}</span></button></div>`;
+    const rows = this.rows(view);
+    if (!rows.length) {
+      const [title, line] = this.emptyWords(view);
+      return `<div class="nutube-message"><strong>${escapeHtml(title)}</strong><span>${escapeHtml(
+        line
+      )}</span></div>`;
+    }
     view.row = clamp(view.row, 0, rows.length - 1);
     // Rows of cards start at the one you're on; a list of songs keeps you in view.
     const single = view.columns === 1;
-    const drawn = single ? this.linesDrawn : this.rowsDrawn;
-    const top = single ? clamp(view.row - 3, 0, Math.max(0, rows.length - drawn)) : view.row;
-    const page = rows
+    const drawn = this.drawnRows(view, rows[view.row]);
+    const above = this.headShown(view) ? 2 : 3;
+    const top = single ? clamp(view.row - above, 0, Math.max(0, rows.length - drawn)) : view.row;
+    return rows
       .slice(top, top + drawn)
       .map((entry, i) => {
         const row = top + i;
-        const across = (entry.list && view.columns) || this.columns;
+        const across = entry.across || this.shelfFits;
         const first = Math.max(0, this.column(row) - (across - 1));
-        return `<section class="nutube-row">${
+        // In a row that goes on sideways, the next card peeks in.
+        const cards = entry.items.slice(first, first + across + (entry.across ? 0 : 1));
+        return `<section class="nutube-row${entry.across ? ` is-${across}` : ""}">${
           entry.title ? `<h2>${escapeHtml(entry.title)}</h2>` : ""
-        }<div class="nutube-cards">${entry.items
-          .slice(first, first + across)
+        }<div class="nutube-cards">${cards
           .map((item, n) => this.card(item, row, first + n))
           .join("")}</div></section>`;
       })
       .join("");
-    return this.wrapBody(view, page);
+  },
+
+  /** How many rows fill the screen from this one on. */
+  drawnRows(_view, row) {
+    return row.across ? 4 : 2;
+  },
+
+  /** [title, line] for a page without anything on it. */
+  emptyWords() {
+    return ["Nothing here yet", "YouTube didn't send this page. It can be busy for a moment."];
   },
 
   render() {
     if (this.destroyed || this.player || !this.container) return;
     const view = this.view();
-    const buttons = this.topButtons();
-    this.topIndex = clamp(this.topIndex, 0, buttons.length - 1);
-    const title = view.type === "search" ? `“${view.query}”` : view.title || "";
     this.container.innerHTML = `
       <div class="home-shell home-screen-shell nutube-shell ${this.shellClass} mui-screen">
         ${renderRootSidebar({
@@ -313,20 +434,13 @@ export const MediaScreenBase = {
           expanded: Boolean(this.sidebarExpanded)
         })}
         <main class="home-main nutube-main">
-          <div class="nutube-top">
-            <span class="nutube-logo">${this.logo}</span>
-            ${title ? `<span class="nutube-page-title">${escapeHtml(title)}</span>` : ""}
-            ${buttons
-              .map(
-                (button, i) =>
-                  `<button class="nutube-pill focusable${button.on ? " is-on" : ""}${
-                    this.zone === "top" && i === this.topIndex ? " focused" : ""
-                  }" data-top="${i}">${escapeHtml(button.label)}</button>`
-              )
-              .join("")}
+          ${this.renderTop()}
+          <div class="media-page">
+            ${this.renderSide(view)}
+            <div class="nutube-body${view.columns === 1 ? " is-lines" : ""}">
+              ${this.headShown(view) ? this.renderBars(view) : ""}${this.renderBody()}
+            </div>
           </div>
-          <div class="nutube-body${view.columns === 1 ? " is-lines" : ""}">${this.renderBody()}</div>
-          ${this.renderFooter()}
         </main>
         ${this.renderDialog()}
       </div>`;
@@ -348,13 +462,17 @@ export const MediaScreenBase = {
   // ---- search, settings and signing in -------------------------------
 
   openSearch() {
-    this.dialog = { type: "search" };
+    this.dialog = { type: "search", query: this.view().query };
     this.render();
-    this.container.querySelector(".nutube-dialog input")?.focus();
+    this.container.querySelector(".nutube-input")?.focus();
+  },
+
+  typedSearch() {
+    return String(this.container.querySelector(".nutube-input")?.value || "").trim();
   },
 
   submitSearch() {
-    const query = String(this.container.querySelector(".nutube-dialog input")?.value || "").trim();
+    const query = this.typedSearch();
     this.dialog = null;
     if (!query) {
       this.render();
@@ -448,9 +566,7 @@ export const MediaScreenBase = {
 
   renderDialog() {
     if (!this.dialog) return "";
-    if (this.dialog.type === "search")
-      return `<div class="nutube-dialog"><div class="nutube-dialog-box"><h2>${this.words.search}</h2>
-        <input class="nutube-input" type="text" autocomplete="off" placeholder="${this.words.searchHint}" /></div></div>`;
+    if (this.dialog.type === "search") return ""; // drawn in the page
     const rows = this.dialogRows()
       .map(
         (row, i) =>
@@ -528,7 +644,92 @@ export const MediaScreenBase = {
       this.sidebarExpanded = false;
       setModernSidebarExpanded(this.container, false);
     }
-    this.zone = this.hasBody() ? "body" : "top";
+    this.enterPage();
+    this.render();
+  },
+
+  /** Down from the top buttons, or right from the menu. */
+  enterPage() {
+    const view = this.view();
+    if (this.bars(view).length && this.headShown({ ...view, row: 0 })) {
+      this.zone = "bar";
+      this.barRow = 0;
+      this.barCol = 0;
+    } else if (view.side && view.state === "ready") {
+      this.zone = "side";
+      view.sideAt = view.pick;
+    } else this.zone = this.hasBody() ? "body" : "top";
+  },
+
+  /** Up from the first row of cards. */
+  leaveBody() {
+    const view = this.view();
+    const bars = this.bars(view);
+    if (view.side) {
+      this.zone = "side";
+      view.sideAt = view.pick;
+    } else if (bars.length) {
+      this.zone = "bar";
+      this.barRow = bars.length - 1;
+      this.barCol = 0;
+    } else {
+      this.zone = "top";
+      this.topIndex = this.tabPosition();
+    }
+  },
+
+  onBarKey(code, event) {
+    const bars = this.bars(this.view());
+    this.barRow = clamp(this.barRow, 0, Math.max(0, bars.length - 1));
+    const row = bars[this.barRow] || [];
+    this.barCol = clamp(this.barCol, 0, Math.max(0, row.length - 1));
+    if (code === KEY.ENTER) {
+      if (!event.repeat) row[this.barCol]?.run();
+      return;
+    }
+    if (code === KEY.LEFT && this.barCol === 0) {
+      this.focusSidebar();
+      return;
+    }
+    if (code === KEY.LEFT) this.barCol -= 1;
+    else if (code === KEY.RIGHT) this.barCol = Math.min(this.barCol + 1, row.length - 1);
+    else if (code === KEY.UP) {
+      if (this.barRow) this.barRow -= 1;
+      else {
+        this.zone = "top";
+        this.topIndex = this.tabPosition();
+      }
+      this.barCol = 0;
+    } else if (this.barRow < bars.length - 1) {
+      this.barRow += 1;
+      this.barCol = 0;
+    } else if (this.hasBody()) {
+      this.zone = "body";
+      this.view().row = 0;
+    }
+    this.render();
+  },
+
+  onSideKey(code, event) {
+    const view = this.view();
+    if (code === KEY.ENTER) {
+      if (!event.repeat) void this.pickSide(view, view.sideAt);
+      return;
+    }
+    if (code === KEY.LEFT) {
+      this.focusSidebar();
+      return;
+    }
+    if (code === KEY.RIGHT) {
+      if (this.hasRows(view)) {
+        this.zone = "body";
+        view.row = 0;
+        view.cols = {};
+      }
+    } else if (code === KEY.UP && view.sideAt === 0) {
+      this.zone = "top";
+      this.topIndex = this.tabPosition();
+    } else view.sideAt = clamp(view.sideAt + (code === KEY.UP ? -1 : 1), 0, view.side.length - 1);
     this.render();
   },
 
@@ -539,7 +740,7 @@ export const MediaScreenBase = {
   hasBody() {
     const view = this.view();
     return (
-      view.state === "error" || (view.state === "ready" && rowsOf(view, this.columns).length > 0)
+      view.state === "error" || (view.state === "ready" && !view.paneLoading && this.hasRows(view))
     );
   },
 
@@ -560,12 +761,19 @@ export const MediaScreenBase = {
     if (this.views.length > 1) {
       this.views.pop();
       this.topIndex = this.tabPosition();
-      this.zone = this.hasBody() ? "body" : "top";
+      if (this.hasBody()) this.zone = "body";
+      else this.enterPage();
       if (this.view().state === "loading") void this.load(this.view());
       else this.render();
       return true;
     }
-    if (this.zone === "body") {
+    if (this.zone === "body" && this.view().side) {
+      this.leaveBody();
+      this.view().row = 0;
+      this.render();
+      return true;
+    }
+    if (this.zone !== "top") {
       this.view().row = 0;
       this.zone = "top";
       this.topIndex = this.tabPosition();
@@ -604,7 +812,7 @@ export const MediaScreenBase = {
         return;
       }
       if (code === KEY.DOWN || code === KEY.RIGHT) return;
-      if (code === KEY.UP) this.zone = "top";
+      if (code === KEY.UP) this.leaveBody();
       else if (code === KEY.LEFT) {
         this.focusSidebar();
         return;
@@ -612,22 +820,28 @@ export const MediaScreenBase = {
       this.render();
       return;
     }
-    const rows = rowsOf(view, this.columns);
+    const rows = this.rows(view);
     const col = this.column(view.row);
     if (code === KEY.ENTER) {
       if (!event.repeat) this.openItem(rows[view.row]?.items[col]);
       return;
     }
     if (code === KEY.LEFT && col === 0) {
-      this.focusSidebar();
+      if (view.side) {
+        this.leaveBody();
+        view.row = 0;
+        this.render();
+      } else this.focusSidebar();
       return;
     }
     if (code === KEY.LEFT) view.cols[view.row] = col - 1;
     else if (code === KEY.RIGHT)
       view.cols[view.row] = Math.min(col + 1, rows[view.row].items.length - 1);
     else if (code === KEY.UP && view.row === 0) {
-      this.zone = "top";
-      this.topIndex = this.tabPosition();
+      if (view.side) {
+        this.zone = "top";
+        this.topIndex = this.tabPosition();
+      } else this.leaveBody();
     } else {
       const next = clamp(view.row + (code === KEY.UP ? -1 : 1), 0, rows.length - 1);
       // In a plain list the highlight goes straight up and down.
@@ -678,6 +892,14 @@ export const MediaScreenBase = {
       this.onBodyKey(code, event);
       return;
     }
+    if (this.zone === "bar") {
+      this.onBarKey(code, event);
+      return;
+    }
+    if (this.zone === "side") {
+      this.onSideKey(code, event);
+      return;
+    }
     const buttons = this.topButtons();
     if (code === KEY.ENTER) {
       if (!event.repeat) buttons[this.topIndex]?.run();
@@ -688,7 +910,7 @@ export const MediaScreenBase = {
       return;
     }
     if (code === KEY.LEFT || code === KEY.RIGHT) this.topIndex += code === KEY.LEFT ? -1 : 1;
-    else if (code === KEY.DOWN && this.hasBody()) this.zone = "body";
+    else if (code === KEY.DOWN) this.enterPage();
     this.render();
   },
 
@@ -704,6 +926,8 @@ export const MediaScreenBase = {
     }
     const setting = target.closest?.("[data-setting]");
     const top = target.closest?.("[data-top]");
+    const bar = target.closest?.("[data-bar]");
+    const side = target.closest?.("[data-side]");
     const card = target.closest?.("[data-row]");
     if (setting) {
       this.dialog.index = Number(setting.dataset.setting);
@@ -711,18 +935,26 @@ export const MediaScreenBase = {
       this.render();
     } else if (this.dialog) {
       if (target.classList?.contains("nutube-dialog")) this.consumeBackRequest();
+      else if (this.dialog.type === "search" && !target.closest?.(".nutube-input"))
+        this.consumeBackRequest();
     } else if (target.closest?.("[data-retry]")) this.retry(this.view());
     else if (top) {
       this.zone = "top";
       this.topIndex = Number(top.dataset.top);
       this.topButtons()[this.topIndex]?.run();
-    } else if (card) {
+    } else if (bar) {
+      this.zone = "bar";
+      this.barRow = Number(bar.dataset.bar);
+      this.barCol = Number(bar.dataset.barCol);
+      this.bars(this.view())[this.barRow]?.[this.barCol]?.run();
+    } else if (side) void this.pickSide(this.view(), Number(side.dataset.side));
+    else if (card) {
       const view = this.view();
       const row = Number(card.dataset.row);
       this.zone = "body";
       view.cols[row] = Number(card.dataset.col);
       view.row = row;
-      this.openItem(rowsOf(view, this.columns)[row]?.items[view.cols[row]]);
+      this.openItem(this.rows(view)[row]?.items[view.cols[row]]);
     }
   }
 };

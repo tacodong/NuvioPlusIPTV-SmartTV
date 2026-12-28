@@ -1,6 +1,6 @@
 // NuTube (fork): YouTube inside the app, after Android's YouTubeScreen.kt: topic
-// pages, search, channels and the player, plus your own Home, Subscriptions and
-// Library once you sign in. Not here yet: Shorts, comments, likes and downloads.
+// pages, search, channels and the player, plus your own Home, Subscriptions,
+// History and Playlists once you sign in. Not here yet: Shorts, comments, likes and downloads.
 import {
   NuTubeSettings,
   QUALITY_HEIGHTS,
@@ -11,23 +11,26 @@ import { SEARCH_FILTERS, TOPICS, YouTube } from "../../../nutube/youtubeClient.j
 import { AccountPages } from "../../../nutube/youtubeTvPages.js";
 import { escapeAttribute, escapeHtml } from "../home/homeUtils.js";
 import { MediaScreenBase, clamp } from "./mediaScreenBase.js";
+import { icon } from "./mediaTopBar.js";
 import { NuTubePlayer } from "./nutubePlayer.js";
 
 const HOME_SHELVES_EACH = 2;
-const TABS = [{ id: "home", title: "Home" }, ...TOPICS];
-const ACCOUNT_TABS = [
-  { id: "home", title: "Home" },
-  { id: "subscriptions", title: "Subscriptions" },
-  { id: "library", title: "Library" },
+const TABS = [
+  { id: "home", title: "Home", icon: "home" },
+  { id: "subscriptions", title: "Subscriptions", icon: "subscriptions" },
+  { id: "history", title: "History", icon: "history" },
+  { id: "playlists", title: "Playlists", icon: "playlist_play" },
   ...TOPICS
 ];
+const ACCOUNT_TABS = ["subscriptions", "history", "playlists"];
 const ACCOUNT_CACHE_MS = 5 * 60 * 1000;
 
 export const NuTubeScreen = {
   ...MediaScreenBase,
   route: "nutube",
-  logo: "Nu<b>Tube</b>",
-  searchFilters: SEARCH_FILTERS,
+  logo: '<img class="nutube-logo" src="assets/images/nutube_logo.png" alt="NuTube" />',
+  searchInTop: true,
+  shelfFits: 2,
   words: {
     search: "Search YouTube",
     searchHint: "Videos and channels",
@@ -60,29 +63,72 @@ export const NuTubeScreen = {
 
   async readView(view) {
     if (view.type === "topic") {
-      view.account =
-        view.tab === "subscriptions" ||
-        view.tab === "library" ||
-        (view.tab === "home" && Boolean(YouTubeAccount.current()));
-      if (view.account) Object.assign(view, await this.accountPage(view.tab));
-      else
+      const signedIn = Boolean(YouTubeAccount.current());
+      const own = ACCOUNT_TABS.includes(view.tab);
+      if (own && !signedIn)
+        throw Object.assign(new Error("A code to enter on your phone will show here."), {
+          signIn: `Sign in to see your ${TABS.find((tab) => tab.id === view.tab).title}`
+        });
+      view.account = own || (view.tab === "home" && signedIn);
+      if (view.account) {
+        const page = await this.accountPage(view.tab);
+        Object.assign(view, page);
+        if (page.channels?.length) {
+          view.side = [{ title: "All" }].concat(page.channels);
+          view.all = page;
+          view.pick = 0;
+          view.sideAt = 0;
+        }
+      } else
         view.shelves =
-          view.tab === "home" ? await this.homeShelves() : await YouTube.topic(view.tab);
+          view.tab === "home" ? await this.homeShelves() : await this.topicShelves(view.tab);
       return;
     }
     let page;
     if (view.type === "playlist") page = await AccountPages.playlist(view.playlistId);
-    else if (view.type === "history") page = await AccountPages.history();
     else if (view.type === "search") page = await YouTube.search(view.query, view.filter);
     else page = await YouTube.channel(view.channelId);
     view.items = page.items;
     view.next = page.next;
   },
 
+  /** Subscriptions: everything newest first, or one channel's videos beside the list. */
+  async pickSide(view, at) {
+    view.pick = at;
+    view.sideAt = at;
+    view.row = 0;
+    view.cols = {};
+    let page = view.all;
+    if (at) {
+      view.paneLoading = true;
+      this.zone = "side";
+      this.render();
+      page = await YouTube.channel(view.side[at].id).catch(() => ({ items: [], next: "" }));
+      if (view.pick !== at) return;
+      view.paneLoading = false;
+    }
+    view.account = !at;
+    Object.assign(view, {
+      shelves: page.shelves || [],
+      items: page.items,
+      itemsTitle: at ? "Latest videos" : page.itemsTitle,
+      next: page.next
+    });
+    if (this.destroyed || this.view() !== view) return;
+    if (this.zone === "side" && view.sideAt === at && this.hasRows(view)) this.zone = "body";
+    if (!this.dialog && !this.player) this.render();
+  },
+
   readMore(view, next) {
     return view.account
       ? AccountPages.more(next)
       : YouTube.more(view.type === "search" ? "search" : "browse", next);
+  },
+
+  /** A topic with a single row, like Gaming, shows all of it at once. */
+  async topicShelves(id) {
+    const shelves = await YouTube.topic(id);
+    return shelves.length === 1 ? [{ ...shelves[0], across: this.columns }] : shelves;
   },
 
   /** A little of each topic. One that fails is left out unless they all do. */
@@ -127,37 +173,56 @@ export const NuTubeScreen = {
       });
       return;
     }
-    if (item.kind === "page") {
-      this.openView({ type: "history", account: true, title: "History" });
-      return;
-    }
     this.closePlayer({ redraw: false });
     this.player = new NuTubePlayer(this.container, item, { onClose: () => this.closePlayer() });
   },
 
   tabs() {
-    return YouTubeAccount.current() ? ACCOUNT_TABS : TABS;
+    return TABS;
+  },
+
+  middleButtons() {
+    return [{ id: "search", icon: "search", label: "Search", run: () => this.openSearch() }];
+  },
+
+  bars(view) {
+    if (view.type !== "search") return [];
+    return [
+      SEARCH_FILTERS.map((filter) => ({
+        label: filter.title,
+        compact: true,
+        on: view.filter === filter.id,
+        run: () => {
+          Object.assign(view, { filter: filter.id, row: 0, cols: {}, items: [], shelves: null });
+          void this.load(view);
+        }
+      }))
+    ];
   },
 
   card(item, row, col) {
     const focused = this.zone === "body" && this.view().row === row && this.column(row) === col;
-    const corner = item.live
-      ? '<b class="nutube-live">LIVE</b>'
-      : item.length
-        ? `<b class="nutube-card-length">${escapeHtml(item.length)}</b>`
-        : "";
-    const seen = item.watched
-      ? `<i class="nutube-card-watched"><i style="width:${clamp(item.watched, 0, 100)}%"></i></i>`
+    const kind = { channel: "Channel", playlist: "Playlist" }[item.kind];
+    const badge = item.live ? "LIVE" : kind || item.length || "";
+    const corner = badge
+      ? `<b class="${item.live ? "nutube-live" : "nutube-card-length"}">${escapeHtml(badge)}</b>`
       : "";
-    const second = { channel: "Channel", playlist: "Playlist" }[item.kind] || item.channel || "";
+    const video = item.kind === "video";
+    const started = video && !item.live && item.watched > 0;
+    const seen = started
+      ? `${item.watched >= 5 && item.watched < 95 ? '<b class="nutube-card-resume">Resume</b>' : ""}<i class="nutube-card-watched"><i style="width:${
+          item.watched >= 95 ? 100 : clamp(item.watched, 0, 100)
+        }%"></i></i>`
+      : "";
     const picture = item.image ? `<img src="${escapeAttribute(item.image)}" alt="" />` : "";
-    return `<button class="nutube-card focusable${item.kind === "channel" ? " is-channel" : ""}${
-      focused ? " focused" : ""
-    }" data-row="${row}" data-col="${col}">
-      <span class="nutube-card-image">${picture}${corner}${seen}</span>
+    return `<button class="nutube-card focusable${focused ? " focused" : ""}" data-row="${row}" data-col="${col}">
+      <span class="nutube-card-image">${picture}${seen}${corner}${
+        focused && video ? `<b class="nutube-card-play">${icon("play_arrow")}</b>` : ""
+      }</span>
       <span class="nutube-card-title">${escapeHtml(item.title)}</span>
-      <span class="nutube-card-line">${escapeHtml(second)}</span>
-      <span class="nutube-card-line">${escapeHtml(item.meta || "")}</span>
+      <span class="nutube-card-line"><b>${escapeHtml(item.channel || "")}</b>${escapeHtml(
+        (item.channel && item.meta ? " · " : "") + (item.meta || "")
+      )}&nbsp;</span>
     </button>`;
   },
 

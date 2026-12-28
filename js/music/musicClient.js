@@ -104,7 +104,13 @@ export const Music = {
   },
 
   explore() {
-    return together([shelvesOf("FEmusic_explore"), shelvesOf("FEmusic_moods_and_genres")]);
+    return together([
+      shelvesOf("FEmusic_moods_and_genres"),
+      shelvesOf("FEmusic_new_releases"),
+      shelvesOf("FEmusic_charts")
+    ]).then((shelves) =>
+      shelves.map((shelf) => (shelf.items[0].kind === "mood" ? { ...shelf, across: 3 } : shelf))
+    );
   },
 
   shelves: shelvesOf,
@@ -169,8 +175,10 @@ export const Music = {
   async artist(browseId) {
     const reply = await ask("browse", { browseId });
     const head = findAll(reply, "musicImmersiveHeaderRenderer")[0];
+    const pictures = head?.thumbnail?.musicThumbnailRenderer?.thumbnail?.thumbnails || [];
     return {
       title: textOf(head?.title),
+      image: String(pictures[pictures.length - 1]?.url || ""),
       shelves: parseMusicShelves(reply).filter((shelf) => !/podcast|episode/i.test(shelf.title))
     };
   },

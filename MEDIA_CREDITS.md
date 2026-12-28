@@ -6,6 +6,8 @@ contributors, as adapted for Android in
 [Nuvio + IPTV](https://github.com/homelessbrian/NuvioPlusIPTV) by homelessbrian,
 ghbarker and contributors. Both are GPL-3.0, and so is this version. Thank you.
 
+The NuTube logo (`assets/images/nutube_logo.png`) is Nuvio + IPTV's own.
+
 The code in `js/nutube/`, `js/music/`, `js/ui/screens/nutube/` and `js/ui/screens/music/`
 was written for Samsung and LG
 TVs in JavaScript on 2026-12-28. The way it asks YouTube for videos and

@@ -322,3 +322,39 @@ test("a dubbed video plays its own sound, not the first dub in the list", () => 
   ].map(soundRank);
   assert.deepEqual([...ranks].sort(), ranks);
 });
+
+test("Gaming's page, a plain shelf of videos, is read like the other topics", () => {
+  const reply = {
+    shelfRenderer: {
+      title: { runs: [{ text: "Trending videos" }] },
+      content: {
+        gridRenderer: {
+          items: [
+            {
+              gridVideoRenderer: {
+                videoId: "abc",
+                title: { runs: [{ text: "A game" }] },
+                shortBylineText: { runs: [{ text: "Someone" }] },
+                shortViewCountText: { simpleText: "1.2M views" },
+                publishedTimeText: { simpleText: "16 hours ago" },
+                thumbnailOverlays: [
+                  {
+                    thumbnailOverlayTimeStatusRenderer: {
+                      text: { simpleText: "10:16" },
+                      style: "DEFAULT"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  };
+  const [shelf] = parseShelves(reply);
+  assert.equal(shelf.title, "Trending videos");
+  assert.equal(shelf.items[0].channel, "Someone");
+  assert.equal(shelf.items[0].meta, "1.2M views · 16 hours ago");
+  assert.equal(shelf.items[0].length, "10:16");
+});

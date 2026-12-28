@@ -55,7 +55,10 @@ function fromVideoRenderer(item) {
       textOf(item.shortViewCountText || item.viewCountText),
       textOf(item.publishedTimeText)
     ]),
-    length: live ? "" : textOf(item.lengthText),
+    length: live
+      ? ""
+      : textOf(item.lengthText) ||
+        textOf(findAll(item.thumbnailOverlays, "thumbnailOverlayTimeStatusRenderer")[0]?.text),
     live,
     image: picture(item.thumbnail?.thumbnails, 480) || thumbnailUrl(item.videoId)
   };
@@ -104,6 +107,7 @@ function fromChannelRenderer(item) {
 
 const READERS = {
   videoRenderer: fromVideoRenderer,
+  gridVideoRenderer: fromVideoRenderer,
   lockupViewModel: fromLockup,
   channelRenderer: fromChannelRenderer
 };
@@ -136,9 +140,10 @@ export function parseItems(node) {
 /** A topic page's titled rows. Rows without videos (posts, playlists) are left out. */
 export function parseShelves(reply) {
   return findAll(reply, "richShelfRenderer")
+    .concat(findAll(reply, "shelfRenderer"))
     .map((shelf) => ({
       title: textOf(shelf?.title),
-      items: parseItems(shelf?.contents).filter((item) => item.kind === "video")
+      items: parseItems(shelf?.contents || shelf?.content).filter((item) => item.kind === "video")
     }))
     .filter((shelf) => shelf.title && shelf.items.length);
 }

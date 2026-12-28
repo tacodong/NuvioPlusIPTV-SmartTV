@@ -35,10 +35,17 @@ const PLAYER = {
 
 // YouTube's own topic pages.
 export const TOPICS = [
-  { id: "live", title: "Live", page: "UC4R8DWoMoI7CAwX8_LjQHig" },
-  { id: "news", title: "News", page: "UCYfdidRxbB8Qhf0Nx7ioOYw" },
-  { id: "sports", title: "Sports", page: "UCEgdi0XIXXZ-qJOFPf4JSKw" },
-  { id: "music", title: "Music", page: "UC-9-kyTW8ZkZNDHQJ6FgpwQ" }
+  { id: "live", title: "Live", icon: "live_tv", page: "UC4R8DWoMoI7CAwX8_LjQHig" },
+  { id: "music", title: "Music", icon: "music_note", page: "UC-9-kyTW8ZkZNDHQJ6FgpwQ" },
+  {
+    id: "gaming",
+    title: "Gaming",
+    icon: "sports_esports",
+    page: "UCOpNcN46UbXVtpKMrmU4Abg",
+    params: "Egh0cmVuZGluZw=="
+  },
+  { id: "news", title: "News", icon: "newspaper", page: "UCYfdidRxbB8Qhf0Nx7ioOYw" },
+  { id: "sports", title: "Sports", icon: "sports_soccer", page: "UCEgdi0XIXXZ-qJOFPf4JSKw" }
 ];
 export const SEARCH_FILTERS = [
   { id: "all", title: "All", params: "" },
@@ -127,7 +134,10 @@ export const YouTube = {
     const saved = pages.get(id);
     if (saved && Date.now() - saved.at < PAGE_CACHE_MS) return saved.shelves;
     const topic = TOPICS.find((entry) => entry.id === id);
-    const shelves = parseShelves(await askYouTube("browse", { browseId: topic.page }, PAGES));
+    const body = topic.params
+      ? { browseId: topic.page, params: topic.params }
+      : { browseId: topic.page };
+    const shelves = parseShelves(await askYouTube("browse", body, PAGES));
     if (shelves.length) pages.set(id, { at: Date.now(), shelves });
     return shelves;
   },

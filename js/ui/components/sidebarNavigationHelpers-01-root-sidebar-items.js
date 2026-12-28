@@ -81,7 +81,7 @@ export const NUTUBE_SIDEBAR_ITEM = {
   label: "NuTube",
   iconType: "svg",
   viewBox: "0 0 24 24",
-  iconMarkup: '<path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM10 8.5v7l6-3.5z"/>'
+  iconMarkup: '<path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>'
 };
 
 // Live TV (fork): Music, after NuTube. The same TVs, and also off until turned on.
@@ -92,7 +92,8 @@ export const MUSIC_SIDEBAR_ITEM = {
   label: "Music",
   iconType: "svg",
   viewBox: "0 0 24 24",
-  iconMarkup: '<path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>'
+  iconMarkup:
+    '<path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5c0 1.38-1.12 2.5-2.5 2.5S10 13.88 10 12.5s1.12-2.5 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z"/>'
 };
 
 export const DISCOVER_SIDEBAR_ITEM = {
