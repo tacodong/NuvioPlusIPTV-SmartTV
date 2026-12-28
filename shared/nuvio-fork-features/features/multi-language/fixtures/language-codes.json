@@ -1,0 +1,220 @@
+{
+  "feature": "multi-language",
+  "subject": "Normalizing language codes and names from tracks, subtitles and settings",
+  "spec": "../spec.md#language-codes",
+  "source": [
+    "NuvioPlusIPTV-Desktop PlayerLanguagePreferences.kt normalizeLanguageCode, languageMatchesPreference, languageLabelResForCode",
+    "NuvioPlusIPTV-Desktop composeApp/src/commonTest/kotlin/com/nuvio/app/features/player/PlayerLanguagePreferencesTest.kt"
+  ],
+  "normalize": [
+    {
+      "input": null,
+      "expected": null
+    },
+    {
+      "input": " ",
+      "expected": null
+    },
+    {
+      "input": "eng",
+      "expected": "en"
+    },
+    {
+      "input": "ENG",
+      "expected": "en"
+    },
+    {
+      "input": "fre",
+      "expected": "fr"
+    },
+    {
+      "input": "ger",
+      "expected": "de"
+    },
+    {
+      "input": "fil",
+      "expected": "tl"
+    },
+    {
+      "input": "Japanese",
+      "expected": "ja"
+    },
+    {
+      "input": "pob",
+      "expected": "pt-br"
+    },
+    {
+      "input": "pt_BR",
+      "expected": "pt-br"
+    },
+    {
+      "input": "Brazilian Portuguese",
+      "expected": "pt-br"
+    },
+    {
+      "input": "Portuguese",
+      "expected": "pt"
+    },
+    {
+      "input": "Portuguese (Portugal)",
+      "expected": "pt"
+    },
+    {
+      "input": "Castellano",
+      "expected": "es"
+    },
+    {
+      "input": "Spanish (Latin America)",
+      "expected": "es-419"
+    },
+    {
+      "input": "es_419",
+      "expected": "es-419"
+    },
+    {
+      "input": "zh_TW",
+      "expected": "zh-tw"
+    },
+    {
+      "input": "chi-tw",
+      "expected": "zh-tw"
+    },
+    {
+      "input": "English [Forced]",
+      "expected": "en"
+    },
+    {
+      "input": "English  \t SDH",
+      "expected": "en"
+    },
+    {
+      "input": "Malayalam SDH",
+      "expected": "ml",
+      "note": "Longest names first: malayalam before malay."
+    },
+    {
+      "input": "Lao Vietnamese",
+      "expected": "vi"
+    },
+    {
+      "input": "Vietnamese Lao",
+      "expected": "vi"
+    },
+    {
+      "input": "Hindi Dutch",
+      "expected": "nl",
+      "note": "Equal-length names: the first declared wins."
+    },
+    {
+      "input": "Dutch Hindi",
+      "expected": "nl"
+    },
+    {
+      "input": "de-AT",
+      "expected": "de-at"
+    },
+    {
+      "input": "ger-CH",
+      "expected": "de-ch"
+    },
+    {
+      "input": "por-BR",
+      "expected": "pt-br"
+    },
+    {
+      "input": "xx",
+      "expected": "xx"
+    }
+  ],
+  "matchesPreference": [
+    {
+      "track": "en-US",
+      "target": "en",
+      "expected": true
+    },
+    {
+      "track": "eng",
+      "target": "en",
+      "expected": true
+    },
+    {
+      "track": "pt-BR",
+      "target": "pt",
+      "expected": true
+    },
+    {
+      "track": "es-419",
+      "target": "es",
+      "expected": true
+    },
+    {
+      "track": "fr",
+      "target": "en",
+      "expected": false
+    },
+    {
+      "track": null,
+      "target": "en",
+      "expected": false
+    },
+    {
+      "track": "en",
+      "target": " ",
+      "expected": false
+    }
+  ],
+  "labelKeyFor": [
+    {
+      "input": "eng",
+      "expected": "lang_english"
+    },
+    {
+      "input": "English [Forced]",
+      "expected": "lang_english"
+    },
+    {
+      "input": "pob",
+      "expected": "lang_portuguese_brazil"
+    },
+    {
+      "input": "Brazilian Portuguese",
+      "expected": "lang_portuguese_brazil"
+    },
+    {
+      "input": "pt",
+      "expected": "lang_portuguese_portugal"
+    },
+    {
+      "input": "zh_TW",
+      "expected": "lang_chinese_traditional"
+    },
+    {
+      "input": "Spanish (Latin America)",
+      "expected": "lang_spanish_latin_america"
+    },
+    {
+      "input": "Malayalam",
+      "expected": "lang_malayalam"
+    },
+    {
+      "input": "Malayalam SDH",
+      "expected": "lang_malayalam"
+    },
+    {
+      "input": "English  \t SDH",
+      "expected": "lang_english"
+    },
+    {
+      "input": null,
+      "expected": null
+    },
+    {
+      "input": " ",
+      "expected": null
+    },
+    {
+      "input": "xx",
+      "expected": null
+    }
+  ]
+}

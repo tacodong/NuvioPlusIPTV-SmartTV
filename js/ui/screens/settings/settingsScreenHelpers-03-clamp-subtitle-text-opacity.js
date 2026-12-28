@@ -8,8 +8,6 @@ import {
   WatchProgressSource
 } from "../../../data/local/traktSettingsStore.js";
 
-import { AVAILABLE_LANGUAGES } from "./settingsScreenHelpers-02-available-languages.js";
-
 export function clampSubtitleTextOpacity(value) {
   return normalizeSubtitleTextOpacity(value);
 }
@@ -17,14 +15,6 @@ export function clampSubtitleTextOpacity(value) {
 export function clampSubtitleOffset(value) {
   return normalizeSubtitleVerticalOffset(value);
 }
-
-export const TMDB_LANGUAGE_OPTIONS = [
-  { id: "en", label: "English" },
-  { id: "en-AU", label: "English (Australia)" },
-  { id: "en-CA", label: "English (Canada)" },
-  { id: "en-GB", label: "English (United Kingdom)" },
-  ...AVAILABLE_LANGUAGES.filter((option) => option.id !== "en")
-].sort((left, right) => String(left.label || "").localeCompare(String(right.label || "")));
 
 export const DEBRID_PREPARE_LIMIT_OPTIONS = [
   { id: 0, labelKey: "common.off", label: "Off" },

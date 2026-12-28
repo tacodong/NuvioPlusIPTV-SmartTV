@@ -1,6 +1,9 @@
 import * as internals from "./tmdbMetadataService.js";
 import { fetchTmdbJson } from "./tmdbService.js";
 import { mapWithConcurrency } from "../network/mapWithConcurrency.js";
+import { originalEpisodeLocale, originalLanguageTitleKey } from "../language/originalLanguage.js";
+import { tmdbRequestLanguage } from "../language/tmdbLanguage.js";
+import { isSwitchedBack, pickedOriginalLanguages, showOrigin } from "./originalLanguagePreference.js";
 
 export function createTmdbMetadataServiceMethods02() {
   const {
@@ -17,6 +20,7 @@ export function createTmdbMetadataServiceMethods02() {
     toImageUrl,
     selectBestLocalizedImagePath,
     fetchTmdbImages,
+    fetchTmdbShowDetails,
     resolveRecommendationReleaseInfo
   } = internals;
 
@@ -62,10 +66,42 @@ export function createTmdbMetadataServiceMethods02() {
         return new Map();
       }
 
+      const fetchSeason = (seasonNumber, seasonLanguage) =>
+        fetchTmdbJson(
+          `${TMDB_BASE_URL}/tv/${encodeURIComponent(String(tmdbId))}/season/${encodeURIComponent(String(seasonNumber))}?api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(seasonLanguage)}`
+        );
+      // Live TV (fork): original-language episode text, one more request per season and only
+      // for shows the option applies to.
+      const originalLanguages =
+        settings.useEpisodes && !isSwitchedBack(originalLanguageTitleKey(tmdbId, true), settings)
+          ? pickedOriginalLanguages(settings)
+          : null;
+      const originalLocale = originalLanguages
+        ? showOrigin(tmdbId, () => fetchTmdbShowDetails({ tmdbId, apiKey, language: tmdbRequestLanguage(lang) })).then(
+            (origin) =>
+              origin && originalEpisodeLocale(originalLanguages, origin.originalLanguage, origin.originCountry, tmdbRequestLanguage(lang))
+          )
+        : null;
+      const fetchOriginalEpisodes = async (seasonNumber) => {
+        const texts = new Map();
+        const locale = await originalLocale;
+        if (!locale || locale === lang) {
+          return texts;
+        }
+        try {
+          const data = await fetchSeason(seasonNumber, locale);
+          (Array.isArray(data?.episodes) ? data.episodes : []).forEach((episode) => texts.set(Number(episode?.episode_number), episode));
+        } catch (error) {
+          console.warn(`TMDB season ${seasonNumber} original-language text failed`, error);
+        }
+        return texts;
+      };
+      const presentText = (value) => (String(value || "").trim() ? value : "");
+
       const entries = await mapWithConcurrency(seasons, 4, async (seasonNumber) => {
         try {
-          const url = `${TMDB_BASE_URL}/tv/${encodeURIComponent(String(tmdbId))}/season/${encodeURIComponent(String(seasonNumber))}?api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}`;
-          const data = await fetchTmdbJson(url);
+          const originalEpisodes = originalLocale ? fetchOriginalEpisodes(seasonNumber) : null;
+          const data = await fetchSeason(seasonNumber, lang);
           if (!data) {
             return [];
           }
@@ -77,11 +113,13 @@ export function createTmdbMetadataServiceMethods02() {
           if (!settings.useEpisodes) {
             return [];
           }
+          const originals = await originalEpisodes;
+          const originalOf = (episode) => originals?.get(Number(episode?.episode_number));
           return (Array.isArray(data?.episodes) ? data.episodes : [])
             .map((episode) => ({
               key: `${seasonNumber}:${Number(episode?.episode_number || 0)}`,
-              title: episode?.name || "",
-              overview: episode?.overview || "",
+              title: presentText(originalOf(episode)?.name) || episode?.name || "",
+              overview: presentText(originalOf(episode)?.overview) || episode?.overview || "",
               airDate: episode?.air_date || "",
               thumbnail: toImageUrl(episode?.still_path || null, "still"),
               runtime: Number(episode?.runtime || 0) || null

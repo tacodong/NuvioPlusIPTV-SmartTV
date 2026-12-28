@@ -3,7 +3,7 @@ import { checkTmdbKey, readPersonalTmdbKey, savePersonalTmdbKey } from "../../..
 import * as internals from "./settingsScreenContext.js";
 
 export function renderTmdbIntegrationDetail(model) {
-  const { TmdbSettingsStore, TMDB_LANGUAGE_OPTIONS, t, labelForTmdbLanguage, normalizeTmdbLanguageCode, maskValue } = internals;
+  const { TmdbSettingsStore, t, labelForTmdbLanguage, tmdbLanguageOptions, tmdbOriginalLanguageOptions, maskValue } = internals;
 
   const toggleTmdbSetting = (field) => {
     TmdbSettingsStore.set({ [field]: !TmdbSettingsStore.get()[field] });
@@ -95,14 +95,37 @@ export function renderTmdbIntegrationDetail(model) {
   this.actionMap.set("integration:tmdb:language", () => {
     this.openOptionDialog({
       title: t("settings.dialogs.selectTmdbLanguage"),
-      options: TMDB_LANGUAGE_OPTIONS,
-      selectedId: normalizeTmdbLanguageCode(TmdbSettingsStore.get().language),
+      ...tmdbLanguageOptions(TmdbSettingsStore.get().language),
       returnFocusKey: "integration:tmdb:language",
       onSelect: (option) => {
         TmdbSettingsStore.set({ language: option.id });
       }
     });
   });
+  // Live TV (fork): original-language titles (feature multi-language).
+  this.actionMap.set("integration:tmdb:originalLanguage", () => {
+    toggleTmdbSetting("preferOriginalLanguage");
+  });
+  const originalLanguageOptions = tmdbOriginalLanguageOptions();
+  this.actionMap.set("integration:tmdb:originalLanguages", () => {
+    const selected = TmdbSettingsStore.get().originalLanguages;
+    this.openMultiChoiceDialog({
+      title: t("settings_tmdb_original_language_list", {}, "Original languages"),
+      options: originalLanguageOptions,
+      dialogClassName: "settings-original-languages-dialog",
+      selectedIds: selected.length ? selected : [""],
+      returnFocusKey: "integration:tmdb:originalLanguages",
+      onToggle: (ids, option) => {
+        // "All languages" is the empty choice: it clears the others, and none left means all.
+        const originalLanguages = String(option?.id || "") ? ids.filter(Boolean) : [];
+        TmdbSettingsStore.set({ originalLanguages });
+        this.optionDialog.selectedIds = new Set(originalLanguages.length ? originalLanguages : [""]);
+      }
+    });
+  });
+  const pickedLanguages = model.tmdb.originalLanguages.length ? model.tmdb.originalLanguages : [""];
+  const pickedNames = originalLanguageOptions.filter((option) => pickedLanguages.indexOf(option.id) >= 0).map((option) => option.label);
+  const originalLanguagesValue = pickedNames.slice(0, 3).join(", ") + (pickedNames.length > 3 ? ` +${pickedNames.length - 3}` : "");
   return `
         ${this.renderSectionHeader({ labelKey: "settings.integration.tmdb.label", subtitleKey: "settings.integration.tmdb.subtitle" })}
         <div class="settings-group-card settings-group-card-fill">
@@ -143,6 +166,24 @@ export function renderTmdbIntegrationDetail(model) {
               subtitle: t("settings.integration.tmdb.language.subtitle"),
               value: labelForTmdbLanguage(model.tmdb.language),
               disabled: !model.tmdb.enabled
+            })}
+            ${this.renderToggleRow({
+              focusKey: "integration:tmdb:originalLanguage",
+              title: t("settings_tmdb_original_language", {}, "Prefer original-language titles and synopses"),
+              subtitle: t(
+                "settings_tmdb_original_language_description",
+                {},
+                "Use the original language for TMDB titles, synopses, and episode text when available."
+              ),
+              checked: model.tmdb.preferOriginalLanguage,
+              disabled: !model.tmdb.enabled
+            })}
+            ${this.renderActionRow({
+              focusKey: "integration:tmdb:originalLanguages",
+              title: t("settings_tmdb_original_language_list", {}, "Original languages"),
+              subtitle: t("tmdb_original_languages_subtitle", {}, "Only titles made in these languages show in their original language."),
+              value: originalLanguagesValue,
+              disabled: !model.tmdb.enabled || !model.tmdb.preferOriginalLanguage
             })}
             ${this.renderToggleRow({
               focusKey: "integration:tmdb:artwork",

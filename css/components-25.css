@@ -201,6 +201,7 @@
   color: #111;
 }
 
+.settings-original-languages-dialog .focused .settings-language-option-check,
 .settings-language-option.focused .settings-language-option-check {
   color: #111;
 }

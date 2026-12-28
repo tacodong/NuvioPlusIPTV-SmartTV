@@ -2,6 +2,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { load } from "cheerio";
 import { decodeAndroidStringEscapes } from "../js/i18n/androidStringEscapes.js";
+import { FORK_FEATURE_STRINGS } from "../js/i18n/forkFeatureStrings.js"; // Live TV (fork)
 
 async function readStringsFile(directory) {
   for (const fileName of ["strings.xml", "string.xml"]) {
@@ -63,7 +64,12 @@ export async function buildI18nBundles({ rootDir, distDir }) {
     });
   }
 
-  const locales = Array.from(messagesByLocale, ([locale, messages]) => ({ locale, messages }));
+  // Live TV (fork): texts shared with the other forks go under the app's own. They are merged
+  // here, not in js/i18n/index.js, so a TV loads one language of them instead of all 39.
+  const locales = Array.from(messagesByLocale, ([locale, messages]) => ({
+    locale,
+    messages: { ...FORK_FEATURE_STRINGS.en, ...FORK_FEATURE_STRINGS[locale], ...messages }
+  }));
   for (const { locale, messages } of locales) {
     if (Object.values(messages).some((message) => typeof message !== "string")) {
       throw new Error(`Invalid translation values for locale ${locale}`);

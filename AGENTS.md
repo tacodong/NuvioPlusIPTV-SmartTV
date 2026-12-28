@@ -8,6 +8,19 @@ For Claude Code, Codex and any other coding agent working in this fork. `CLAUDE.
 
 This app is JavaScript, so it keeps a copy instead of a submodule: `shared/nuvio-fork-features/`. That folder is outside `js/`, `assets/` and `res/`, so it is not packaged. `SOURCE.json` there names the commit it was copied from.
 
-- Don't edit files in `shared/nuvio-fork-features/`. Change them in the shared repository, then copy them in again with `node tools/vendor.mjs --to <this checkout> --features <name>`, run from a clean commit of the shared repository.
-- The TiviMate-style guide came from this fork (`js/livetv/`). Its spec is `shared/nuvio-fork-features/features/tivimate-guide/spec.md`. The Live TV tests (`npm run test:livetv`) read the shared fixtures. When the guide's rules change here (title marks, Xtream base64 text, the guide window, row sizes), change the spec and fixtures in the shared repository first, or in the same piece of work, so the other forks can follow.
+| Feature | Here |
+|---|---|
+| Multi-language (`features/multi-language/spec.md`) | Metadata language, original-language titles and the language list: `js/core/language/`, `js/core/tmdb/originalLanguagePreference.js` and the globe in `js/ui/screens/detail/metaDetailsScreenMethods-29-original-language.js`. Tests in `js/core/language/` read the shared fixtures. |
+| Modern Interface: Live TV, full-screen player, Sports (`features/modern-interface/spec.md`) | Has all of it, ported from Android TV. Written reference and tokens only, so nothing is copied here. |
+| Live TV memory (`features/live-tv-memory/spec.md`) | Built here. A spec only, so nothing is copied here. |
+| TiviMate-style guide (`features/tivimate-guide/spec.md`) | On hold on every fork: `main` shows Android TV's Modern guide. Keep the branches `livetv-tivimate-grid` and `livetv-tivimate-guide`. The Live TV tests (`npm run test:livetv`) still read its fixtures. |
+
+- Don't edit files in `shared/nuvio-fork-features/` or `js/i18n/forkFeatureStrings.js`. Change them in the shared repository, then copy them in again from a clean commit of it. Name every feature this app has, or the others are left out:
+
+  ```bash
+  node tools/vendor.mjs --to <this checkout> --features tivimate-guide,multi-language --strings js/i18n/forkFeatureStrings.js --prefix lang_,settings_tmdb_language_picker_,settings_tmdb_original_language,hero_show_
+  ```
+
+- `scripts/buildI18nBundles.mjs` puts the shared strings under the app's own in each language's file, so a TV loads only one language of them.
+- When a shared rule changes here (language codes and original-language text; the guide's title marks, Xtream base64 text, guide window or row sizes), change the spec and fixtures in the shared repository first, or in the same piece of work, so the other forks can follow.
 - If you build something here that the other forks could use, say so and offer to write it up in the shared repository.

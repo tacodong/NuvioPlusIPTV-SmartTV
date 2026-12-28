@@ -1,0 +1,761 @@
+{
+  "feature": "multi-language",
+  "subject": "Locale-aware date patterns for calendar and guide labels",
+  "spec": "../spec.md#locale-date-formatting",
+  "source": [
+    "NuvioPlusIPTV-Desktop composeApp/src/desktopMain/kotlin/com/nuvio/app/core/format/DateSkeletonDisplay.desktop.kt (b4751a005 Fix locale formatting, recording text and desktop Tab focus)"
+  ],
+  "note": "localizedLongPattern is what JDK 21 (CLDR 42+) gives for FormatStyle.LONG. jvmFormatted is 2026-12-13 formatted on that JDK: informational, since other platforms' locale data differ.",
+  "cases": [
+    {
+      "localeTag": "en-US",
+      "language": "en",
+      "localizedLongPattern": "MMMM d, y",
+      "monthFirst": true,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "Sun, Dec 13"
+    },
+    {
+      "localeTag": "en-US",
+      "language": "en",
+      "localizedLongPattern": "MMMM d, y",
+      "monthFirst": true,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "Sunday, December 13"
+    },
+    {
+      "localeTag": "en-US",
+      "language": "en",
+      "localizedLongPattern": "MMMM d, y",
+      "monthFirst": true,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "December 2026"
+    },
+    {
+      "localeTag": "en-US",
+      "language": "en",
+      "localizedLongPattern": "MMMM d, y",
+      "monthFirst": true,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "Dec"
+    },
+    {
+      "localeTag": "en-US",
+      "language": "en",
+      "localizedLongPattern": "MMMM d, y",
+      "monthFirst": true,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "Sun"
+    },
+    {
+      "localeTag": "en-GB",
+      "language": "en",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "Sun, 13 Dec"
+    },
+    {
+      "localeTag": "en-GB",
+      "language": "en",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "Sunday, 13 December"
+    },
+    {
+      "localeTag": "en-GB",
+      "language": "en",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "December 2026"
+    },
+    {
+      "localeTag": "en-GB",
+      "language": "en",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "Dec"
+    },
+    {
+      "localeTag": "en-GB",
+      "language": "en",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "Sun"
+    },
+    {
+      "localeTag": "de-DE",
+      "language": "de",
+      "localizedLongPattern": "d. MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "So., 13 Dez."
+    },
+    {
+      "localeTag": "de-DE",
+      "language": "de",
+      "localizedLongPattern": "d. MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "Sonntag, 13 Dezember"
+    },
+    {
+      "localeTag": "de-DE",
+      "language": "de",
+      "localizedLongPattern": "d. MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "Dezember 2026"
+    },
+    {
+      "localeTag": "de-DE",
+      "language": "de",
+      "localizedLongPattern": "d. MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "Dez"
+    },
+    {
+      "localeTag": "de-DE",
+      "language": "de",
+      "localizedLongPattern": "d. MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "So."
+    },
+    {
+      "localeTag": "fr-FR",
+      "language": "fr",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "dim., 13 déc."
+    },
+    {
+      "localeTag": "fr-FR",
+      "language": "fr",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "dimanche, 13 décembre"
+    },
+    {
+      "localeTag": "fr-FR",
+      "language": "fr",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "décembre 2026"
+    },
+    {
+      "localeTag": "fr-FR",
+      "language": "fr",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "déc."
+    },
+    {
+      "localeTag": "fr-FR",
+      "language": "fr",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "dim."
+    },
+    {
+      "localeTag": "ja-JP",
+      "language": "ja",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "日, 12月 13"
+    },
+    {
+      "localeTag": "ja-JP",
+      "language": "ja",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "日曜日, 12月 13"
+    },
+    {
+      "localeTag": "ja-JP",
+      "language": "ja",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y'年'M'月'",
+      "jvmFormatted": "2026年12月"
+    },
+    {
+      "localeTag": "ja-JP",
+      "language": "ja",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "12月"
+    },
+    {
+      "localeTag": "ja-JP",
+      "language": "ja",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "日"
+    },
+    {
+      "localeTag": "zh-CN",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "周日, 12月 13"
+    },
+    {
+      "localeTag": "zh-CN",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "星期日, 十二月 13"
+    },
+    {
+      "localeTag": "zh-CN",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y'年'M'月'",
+      "jvmFormatted": "2026年12月"
+    },
+    {
+      "localeTag": "zh-CN",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "12月"
+    },
+    {
+      "localeTag": "zh-CN",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "周日"
+    },
+    {
+      "localeTag": "zh-TW",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "週日, 12月 13"
+    },
+    {
+      "localeTag": "zh-TW",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "星期日, 12月 13"
+    },
+    {
+      "localeTag": "zh-TW",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y'年'M'月'",
+      "jvmFormatted": "2026年12月"
+    },
+    {
+      "localeTag": "zh-TW",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "12月"
+    },
+    {
+      "localeTag": "zh-TW",
+      "language": "zh",
+      "localizedLongPattern": "y年M月d日",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "週日"
+    },
+    {
+      "localeTag": "ko-KR",
+      "language": "ko",
+      "localizedLongPattern": "y년 M월 d일",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "일, 12월 13"
+    },
+    {
+      "localeTag": "ko-KR",
+      "language": "ko",
+      "localizedLongPattern": "y년 M월 d일",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "일요일, 12월 13"
+    },
+    {
+      "localeTag": "ko-KR",
+      "language": "ko",
+      "localizedLongPattern": "y년 M월 d일",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y'년' M'월'",
+      "jvmFormatted": "2026년 12월"
+    },
+    {
+      "localeTag": "ko-KR",
+      "language": "ko",
+      "localizedLongPattern": "y년 M월 d일",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "12월"
+    },
+    {
+      "localeTag": "ko-KR",
+      "language": "ko",
+      "localizedLongPattern": "y년 M월 d일",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "일"
+    },
+    {
+      "localeTag": "hu-HU",
+      "language": "hu",
+      "localizedLongPattern": "y. MMMM d.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "V, dec. 13"
+    },
+    {
+      "localeTag": "hu-HU",
+      "language": "hu",
+      "localizedLongPattern": "y. MMMM d.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "vasárnap, december 13"
+    },
+    {
+      "localeTag": "hu-HU",
+      "language": "hu",
+      "localizedLongPattern": "y. MMMM d.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y LLLL",
+      "jvmFormatted": "2026 december"
+    },
+    {
+      "localeTag": "hu-HU",
+      "language": "hu",
+      "localizedLongPattern": "y. MMMM d.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "dec."
+    },
+    {
+      "localeTag": "hu-HU",
+      "language": "hu",
+      "localizedLongPattern": "y. MMMM d.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "V"
+    },
+    {
+      "localeTag": "pt-BR",
+      "language": "pt",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "dom., 13 dez."
+    },
+    {
+      "localeTag": "pt-BR",
+      "language": "pt",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "domingo, 13 dezembro"
+    },
+    {
+      "localeTag": "pt-BR",
+      "language": "pt",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "dezembro 2026"
+    },
+    {
+      "localeTag": "pt-BR",
+      "language": "pt",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "dez."
+    },
+    {
+      "localeTag": "pt-BR",
+      "language": "pt",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "dom."
+    },
+    {
+      "localeTag": "es-419",
+      "language": "es",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "dom, 13 dic"
+    },
+    {
+      "localeTag": "es-419",
+      "language": "es",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "domingo, 13 diciembre"
+    },
+    {
+      "localeTag": "es-419",
+      "language": "es",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "diciembre 2026"
+    },
+    {
+      "localeTag": "es-419",
+      "language": "es",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "dic"
+    },
+    {
+      "localeTag": "es-419",
+      "language": "es",
+      "localizedLongPattern": "d 'de' MMMM 'de' y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "dom"
+    },
+    {
+      "localeTag": "ru-RU",
+      "language": "ru",
+      "localizedLongPattern": "d MMMM y 'г'.",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "вс, 13 дек."
+    },
+    {
+      "localeTag": "ru-RU",
+      "language": "ru",
+      "localizedLongPattern": "d MMMM y 'г'.",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "воскресенье, 13 декабря"
+    },
+    {
+      "localeTag": "ru-RU",
+      "language": "ru",
+      "localizedLongPattern": "d MMMM y 'г'.",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "декабрь 2026"
+    },
+    {
+      "localeTag": "ru-RU",
+      "language": "ru",
+      "localizedLongPattern": "d MMMM y 'г'.",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "дек."
+    },
+    {
+      "localeTag": "ru-RU",
+      "language": "ru",
+      "localizedLongPattern": "d MMMM y 'г'.",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "вс"
+    },
+    {
+      "localeTag": "fa-IR",
+      "language": "fa",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "یکشنبه, 13 دسامبر"
+    },
+    {
+      "localeTag": "fa-IR",
+      "language": "fa",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "یکشنبه, 13 دسامبر"
+    },
+    {
+      "localeTag": "fa-IR",
+      "language": "fa",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "دسامبر 2026"
+    },
+    {
+      "localeTag": "fa-IR",
+      "language": "fa",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "دسامبر"
+    },
+    {
+      "localeTag": "fa-IR",
+      "language": "fa",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "یکشنبه"
+    },
+    {
+      "localeTag": "lt-LT",
+      "language": "lt",
+      "localizedLongPattern": "y 'm'. MMMM d 'd'.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, MMM d",
+      "jvmFormatted": "sk, gruod. 13"
+    },
+    {
+      "localeTag": "lt-LT",
+      "language": "lt",
+      "localizedLongPattern": "y 'm'. MMMM d 'd'.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, MMMM d",
+      "jvmFormatted": "sekmadienis, gruodžio 13"
+    },
+    {
+      "localeTag": "lt-LT",
+      "language": "lt",
+      "localizedLongPattern": "y 'm'. MMMM d 'd'.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMMMy",
+      "expectedPattern": "y LLLL",
+      "jvmFormatted": "2026 gruodis"
+    },
+    {
+      "localeTag": "lt-LT",
+      "language": "lt",
+      "localizedLongPattern": "y 'm'. MMMM d 'd'.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "gruod."
+    },
+    {
+      "localeTag": "lt-LT",
+      "language": "lt",
+      "localizedLongPattern": "y 'm'. MMMM d 'd'.",
+      "monthFirst": true,
+      "yearFirst": true,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "sk"
+    },
+    {
+      "localeTag": "sv-SE",
+      "language": "sv",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEMMMd",
+      "expectedPattern": "EEE, d MMM",
+      "jvmFormatted": "sön, 13 dec."
+    },
+    {
+      "localeTag": "sv-SE",
+      "language": "sv",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEEEMMMMd",
+      "expectedPattern": "EEEE, d MMMM",
+      "jvmFormatted": "söndag, 13 december"
+    },
+    {
+      "localeTag": "sv-SE",
+      "language": "sv",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMMMy",
+      "expectedPattern": "LLLL y",
+      "jvmFormatted": "december 2026"
+    },
+    {
+      "localeTag": "sv-SE",
+      "language": "sv",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "MMM",
+      "expectedPattern": "LLL",
+      "jvmFormatted": "dec."
+    },
+    {
+      "localeTag": "sv-SE",
+      "language": "sv",
+      "localizedLongPattern": "d MMMM y",
+      "monthFirst": false,
+      "yearFirst": false,
+      "skeleton": "EEE",
+      "expectedPattern": "EEE",
+      "jvmFormatted": "sön"
+    }
+  ]
+}

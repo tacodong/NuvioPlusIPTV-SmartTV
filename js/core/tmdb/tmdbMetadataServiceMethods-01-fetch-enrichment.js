@@ -1,5 +1,24 @@
 import * as internals from "./tmdbMetadataService.js";
 import { fetchTmdbJson } from "./tmdbService.js";
+import {
+  originalLanguageApplies,
+  originalLanguageText,
+  originalLanguageTitleKey,
+  originalLogoLanguages,
+  pickOriginalLogo
+} from "../language/originalLanguage.js";
+import { tmdbRequestLanguage } from "../language/tmdbLanguage.js";
+import { isSwitchedBack, pickedOriginalLanguages, rememberShowOrigin } from "./originalLanguagePreference.js";
+
+function mapTranslations(data) {
+  const entries = Array.isArray(data?.translations?.translations) ? data.translations.translations : [];
+  return entries.map((entry) => ({
+    language: entry?.iso_639_1,
+    region: entry?.iso_3166_1,
+    title: entry?.data?.title || entry?.data?.name,
+    overview: entry?.data?.overview
+  }));
+}
 
 export function createTmdbMetadataServiceMethods01() {
   const {
@@ -28,6 +47,7 @@ export function createTmdbMetadataServiceMethods01() {
     toImageUrl,
     buildTmdbImageLanguageFilter,
     selectBestLocalizedLogoPath,
+    fetchTmdbImages,
     resolveTrailerCandidates,
     mapTrailerCandidates,
     mapCompanies,
@@ -54,12 +74,22 @@ export function createTmdbMetadataServiceMethods01() {
 
       const type = resolveType(contentType);
       const lang = normalizeMoreLikeThisLanguage(language || settings.language);
-      const imageLanguages = buildTmdbImageLanguageFilter(lang);
+      // Live TV (fork): original-language titles. All of it is skipped while the option is off.
+      const pickedLanguages = pickedOriginalLanguages(settings);
+      const titleKey = originalLanguageTitleKey(tmdbId, type === "tv");
+      const originalLanguages = isSwitchedBack(titleKey, settings) ? null : pickedLanguages;
+      // A few picked languages fit in this request; with more, or all, their logos need a second one.
+      const early = originalLanguages && settings.useArtwork && originalLanguages.length <= 3 ? originalLanguages : [];
+      const imageLanguages = [buildTmdbImageLanguageFilter(lang)].concat(...early.map(originalLogoLanguages)).join(",");
       const creditType = type === "tv" ? "aggregate_credits" : "credits";
-      const params = `api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}&append_to_response=images,${includeCredits ? `${creditType},` : ""}release_dates,content_ratings,videos,external_ids&include_image_language=${encodeURIComponent(imageLanguages)}`;
+      const params = `api_key=${encodeURIComponent(apiKey)}&language=${encodeURIComponent(lang)}&append_to_response=images,${includeCredits ? `${creditType},` : ""}release_dates,content_ratings,videos,external_ids${originalLanguages ? ",translations" : ""}&include_image_language=${encodeURIComponent(imageLanguages)}`;
       const url = `${TMDB_BASE_URL}/${type}/${encodeURIComponent(String(tmdbId))}?${params}`;
 
-      const data = await fetchTmdbJson(url, { maxResponseBytes: TMDB_METADATA_MAX_RESPONSE_BYTES });
+      const request = fetchTmdbJson(url, { maxResponseBytes: TMDB_METADATA_MAX_RESPONSE_BYTES });
+      if (originalLanguages && type === "tv") {
+        rememberShowOrigin(tmdbId, request);
+      }
+      const data = await request;
       if (!data) {
         return null;
       }
@@ -76,7 +106,7 @@ export function createTmdbMetadataServiceMethods01() {
         });
         resolvedCredits = resolveCredits(data?.credits, englishPersonNames, lang);
       }
-      const logoPath = selectBestLocalizedLogoPath(data?.images?.logos, lang);
+      let logoPath = selectBestLocalizedLogoPath(data?.images?.logos, lang);
       const releaseInfoValue =
         type === "tv"
           ? tmdbShowReleaseInfo(data.first_air_date, data.last_air_date, data.status)
@@ -116,6 +146,34 @@ export function createTmdbMetadataServiceMethods01() {
             preferredLanguage: lang
           }) || "";
       }
+      const locale = tmdbRequestLanguage(lang);
+      const originalText = originalLanguageText({
+        languages: originalLanguages,
+        originalLanguage,
+        originalTitle,
+        originCountries: Array.isArray(data?.origin_country) ? data.origin_country : [],
+        productionCountries: (Array.isArray(data?.production_countries) ? data.production_countries : []).map((item) => item?.iso_3166_1),
+        translations: originalLanguages ? mapTranslations(data) : [],
+        locale
+      });
+      if (originalText?.title && originalText.title !== localizedTitle) {
+        localizedTitle = originalText.title;
+        if (settings.useArtwork) {
+          // The first request can't name the original language, because its answer is what tells us.
+          const logoLanguages = originalLogoLanguages(originalLanguage);
+          const requested = imageLanguages.split(",");
+          const images = logoLanguages.every((code) => requested.indexOf(code) >= 0)
+            ? data.images
+            : await fetchTmdbImages({ type, tmdbId, apiKey, includeImageLanguage: logoLanguages.join(",") });
+          const logos = (Array.isArray(images?.logos) ? images.logos : []).map((logo) => ({
+            path: logo?.file_path,
+            language: logo?.iso_639_1,
+            region: logo?.iso_3166_1,
+            rating: logo?.vote_average
+          }));
+          logoPath = pickOriginalLogo(logos, originalLanguage, locale) || logoPath;
+        }
+      }
       const runtimeValue =
         type === "tv" ? Number((Array.isArray(data?.episode_run_time) ? data.episode_run_time[0] : 0) || 0) : Number(data?.runtime || 0);
       const trailerCandidates = await resolveTrailerCandidates({
@@ -129,7 +187,7 @@ export function createTmdbMetadataServiceMethods01() {
 
       return {
         localizedTitle: localizedTitle || null,
-        description: data.overview || null,
+        description: originalText?.overview || data.overview || null,
         backdrop: toImageUrl(data.backdrop_path, "backdrop"),
         poster: toImageUrl(data.poster_path, "poster"),
         logo: toImageUrl(logoPath, "titleLogo"),
@@ -151,7 +209,9 @@ export function createTmdbMetadataServiceMethods01() {
         trailers,
         trailerYtIds: trailers.map((entry) => entry.ytId).filter(Boolean),
         collectionId: data?.belongs_to_collection?.id ? String(data.belongs_to_collection.id) : null,
-        collectionName: data?.belongs_to_collection?.name || null
+        collectionName: data?.belongs_to_collection?.name || null,
+        // Set when the title page's globe has something to switch, also while it's switched back.
+        ...(originalLanguageApplies(pickedLanguages, originalLanguage, locale) ? { originalLanguageKey: titleKey } : {})
       };
     },
     async fetchTrailerCandidates({ tmdbId, contentType, language = null } = {}) {

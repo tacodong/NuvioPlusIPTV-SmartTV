@@ -14,3 +14,4 @@ services/**/runtime
 
 # Copied byte for byte from nuvio-fork-features by its tools/vendor.mjs.
 shared/nuvio-fork-features
+js/i18n/forkFeatureStrings.js

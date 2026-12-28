@@ -3,6 +3,7 @@
 // cards. The add-on metadata is cached per profile so a cold start shows them
 // before the schedules are checked again.
 import { LocalStore } from "../../../core/storage/localStore.js";
+import { originalTextTag } from "../../../core/tmdb/originalLanguagePreference.js";
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import {
   watchedItemsShareIdentity,
@@ -33,9 +34,12 @@ export function readLibraryPremiereCache(profileIdValue = null) {
   const all = LocalStore.get(LIBRARY_PREMIERE_CACHE_KEY, {});
   const key = profileId(profileIdValue);
   const bucket = all && typeof all === "object" ? all[key] : null;
-  return bucket?.version === PREMIERE_CACHE_VERSION && Array.isArray(bucket.entries)
-    ? bucket.entries
-    : [];
+  if (bucket?.version !== PREMIERE_CACHE_VERSION || !Array.isArray(bucket.entries)) {
+    return [];
+  }
+  // Live TV (fork): without text saved before the original-language settings changed.
+  const textTag = originalTextTag();
+  return bucket.entries.filter((item) => (item?.originalTextTag || "") === textTag);
 }
 
 export function writeLibraryPremiereCache(entries = [], profileIdValue = null) {
@@ -140,6 +144,7 @@ export function buildLibraryPremiereCacheEntry(entry = {}, meta = null, now = Da
     id,
     type: String(entry.type || "series").trim() || "series",
     fetchedAt: now,
+    ...(meta?.originalTextTag ? { originalTextTag: meta.originalTextTag } : {}),
     series: {
       name: String(meta?.name || entry.name || id),
       poster: entry.poster || meta?.poster || null,
@@ -197,6 +202,7 @@ export function premiereCardFromCache(entry = {}, { now = Date.now(), showUnaire
     seedEpisode: 0,
     isNextUp: true,
     isPremiere: true,
+    ...(entry.originalTextTag ? { originalTextTag: entry.originalTextTag } : {}),
     hasAired,
     released,
     title: series.name || entry.id,
@@ -230,7 +236,11 @@ function normalizedName(value) {
     .trim();
 }
 
-export function hasLibraryPremiereCache({ now = Date.now(), showUnaired = true, profileId: profileIdValue = null } = {}) {
+export function hasLibraryPremiereCache({
+  now = Date.now(),
+  showUnaired = true,
+  profileId: profileIdValue = null
+} = {}) {
   return readLibraryPremiereCache(profileIdValue).some((entry) =>
     Boolean(premiereCardFromCache(entry, { now, showUnaired }))
   );

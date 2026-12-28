@@ -1,5 +1,11 @@
 import { DEBRID_SORT_PROFILES } from "../../../data/local/debridSettingsStore.js";
 
+import {
+  TMDB_METADATA_LANGUAGE_CHOICES,
+  TMDB_ORIGINAL_LANGUAGE_CHOICES,
+  tmdbLanguageChoiceFor
+} from "../../../core/language/tmdbLanguage.js";
+
 import { DebridProviders } from "../../../core/debrid/debridProviders.js";
 
 import { QrCodeGenerator } from "../../../core/qr/qrCodeGenerator.js";
@@ -15,7 +21,6 @@ import { translateOptionLabel, t, escapeHtml } from "./settingsScreenHelpers-04-
 import {
   TRAKT_WATCH_PROGRESS_OPTIONS,
   TRAKT_LIBRARY_SOURCE_OPTIONS,
-  TMDB_LANGUAGE_OPTIONS,
   DEBRID_SORT_PROFILE_OPTIONS
 } from "./settingsScreenHelpers-03-clamp-subtitle-text-opacity.js";
 import { normalizeTmdbLanguageCode } from "./settingsScreenHelpers-07-normalize-tmdb-language-code.js";
@@ -105,11 +110,29 @@ export function createTraktQrDataUrl(userCode) {
   }
 }
 
+// Live TV (fork): the TMDB pickers use the language list and names shared by the forks.
+function tmdbLanguageOption({ code, labelKey }) {
+  return { id: code, label: labelKey ? t(labelKey, {}, code) : code };
+}
+
+const byLabel = (left, right) => left.label.localeCompare(right.label);
+
 export function labelForTmdbLanguage(language) {
-  const normalized = normalizeTmdbLanguageCode(language);
-  return translateOptionLabel(
-    TMDB_LANGUAGE_OPTIONS.find((item) => String(item.id) === normalized),
-    String(language || normalized || "en")
+  const code = normalizeTmdbLanguageCode(language);
+  return tmdbLanguageOption(tmdbLanguageChoiceFor(TMDB_METADATA_LANGUAGE_CHOICES, code)).label;
+}
+
+/** The metadata "Language" picker by name. A stored code the list lacks stays selectable. */
+export function tmdbLanguageOptions(language) {
+  const stored = tmdbLanguageChoiceFor(TMDB_METADATA_LANGUAGE_CHOICES, normalizeTmdbLanguageCode(language));
+  const choices = stored.labelKey ? TMDB_METADATA_LANGUAGE_CHOICES : TMDB_METADATA_LANGUAGE_CHOICES.concat([stored]);
+  return { selectedId: stored.code, options: choices.map(tmdbLanguageOption).sort(byLabel) };
+}
+
+/** The "Original languages" picker: "All languages" (id "") and then the languages by name. */
+export function tmdbOriginalLanguageOptions() {
+  return [{ id: "", label: t("settings_tmdb_language_picker_all", {}, "All languages") }].concat(
+    TMDB_ORIGINAL_LANGUAGE_CHOICES.map(tmdbLanguageOption).sort(byLabel)
   );
 }
 

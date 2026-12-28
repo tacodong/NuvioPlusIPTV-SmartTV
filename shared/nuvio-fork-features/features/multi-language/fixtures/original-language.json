@@ -1,0 +1,825 @@
+{
+  "feature": "multi-language",
+  "subject": "Original-language titles, descriptions, episodes and logos",
+  "spec": "../spec.md#original-language-titles",
+  "source": [
+    "NuvioPlusIPTV feat/tmdb-original-language @ 4a9e513eb OriginalLanguageMetadata.kt, TmdbSettings.kt (expected values come from running this code)",
+    "NuvioPlusIPTV-Desktop desktop @ 03c384f70 OriginalLanguageMetadata.kt (the same logic)"
+  ],
+  "note": "languages: the normalized Original languages setting; [] = all, null = the option doesn't apply. A null expected text or locale means the display-language text stays.",
+  "applies": [
+    {
+      "languages": null,
+      "originalLanguage": "ko",
+      "locale": "en",
+      "expected": false
+    },
+    {
+      "languages": [],
+      "originalLanguage": null,
+      "locale": "en",
+      "expected": false
+    },
+    {
+      "languages": [],
+      "originalLanguage": " ",
+      "locale": "en",
+      "expected": false
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "locale": "en-US",
+      "expected": true
+    },
+    {
+      "languages": [],
+      "originalLanguage": "KO",
+      "locale": "en",
+      "expected": true
+    },
+    {
+      "languages": [],
+      "originalLanguage": "en",
+      "locale": "en-US",
+      "expected": false
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "locale": "ko-KR",
+      "expected": false
+    },
+    {
+      "languages": [],
+      "originalLanguage": "zh",
+      "locale": "zh-CN",
+      "expected": true
+    },
+    {
+      "languages": [],
+      "originalLanguage": "cn",
+      "locale": "zh-TW",
+      "expected": true
+    },
+    {
+      "languages": [
+        "ja"
+      ],
+      "originalLanguage": "ko",
+      "locale": "en",
+      "expected": false
+    },
+    {
+      "languages": [
+        "ko"
+      ],
+      "originalLanguage": "ko",
+      "locale": "en",
+      "expected": true
+    },
+    {
+      "languages": [
+        "zh"
+      ],
+      "originalLanguage": "cn",
+      "locale": "en",
+      "expected": true
+    },
+    {
+      "languages": [
+        "zh"
+      ],
+      "originalLanguage": "ja",
+      "locale": "en",
+      "expected": false
+    }
+  ],
+  "episodeLocale": [
+    {
+      "languages": [],
+      "originalLanguage": "cn",
+      "originCountry": "CN",
+      "locale": "en-US",
+      "expected": "zh-HK"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "cn",
+      "originCountry": null,
+      "locale": "zh-TW",
+      "expected": "zh-TW"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "cn",
+      "originCountry": null,
+      "locale": "zh-SG",
+      "expected": "zh-CN"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "zh",
+      "originCountry": null,
+      "locale": "zh-HK",
+      "expected": "zh-HK"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "zh",
+      "originCountry": "CN",
+      "locale": "en",
+      "expected": "zh-CN"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "originCountry": "KR",
+      "locale": "en",
+      "expected": "ko-KR"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "originCountry": "kr",
+      "locale": "en",
+      "expected": "ko-KR"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "originCountry": null,
+      "locale": "en",
+      "expected": "ko"
+    },
+    {
+      "languages": [],
+      "originalLanguage": "ko",
+      "originCountry": "KR",
+      "locale": "ko-KR",
+      "expected": null
+    },
+    {
+      "languages": [
+        "ja"
+      ],
+      "originalLanguage": "ko",
+      "originCountry": "KR",
+      "locale": "en",
+      "expected": null
+    },
+    {
+      "languages": null,
+      "originalLanguage": "ko",
+      "originCountry": "KR",
+      "locale": "en",
+      "expected": null
+    },
+    {
+      "languages": [],
+      "originalLanguage": null,
+      "originCountry": "KR",
+      "locale": "en",
+      "expected": null
+    }
+  ],
+  "text": [
+    {
+      "note": "Chinese title, other display language: Simplified",
+      "languages": [],
+      "originalLanguage": "zh",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "霸王别姬",
+        "overview": "两位京剧演员的故事。"
+      }
+    },
+    {
+      "note": "Display language picks the script",
+      "languages": [],
+      "originalLanguage": "zh",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "zh-TW",
+      "expected": {
+        "title": "霸王別姬",
+        "overview": "兩位京劇演員的故事。"
+      }
+    },
+    {
+      "note": "Display language picks the script",
+      "languages": [],
+      "originalLanguage": "zh",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "zh-CN",
+      "expected": {
+        "title": "霸王别姬",
+        "overview": "两位京剧演员的故事。"
+      }
+    },
+    {
+      "note": "Cantonese: Hong Kong first",
+      "languages": [],
+      "originalLanguage": "cn",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "cn",
+          "region": "HK",
+          "title": "港版片名",
+          "overview": "港版簡介"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "港版片名",
+        "overview": "港版簡介"
+      }
+    },
+    {
+      "note": "Cantonese, Taiwan display",
+      "languages": [],
+      "originalLanguage": "cn",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "cn",
+          "region": "HK",
+          "title": "港版片名",
+          "overview": "港版簡介"
+        }
+      ],
+      "locale": "zh-TW",
+      "expected": {
+        "title": "霸王別姬",
+        "overview": "兩位京劇演員的故事。"
+      }
+    },
+    {
+      "note": "Cantonese, Singapore display",
+      "languages": [],
+      "originalLanguage": "cn",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "cn",
+          "region": "HK",
+          "title": "港版片名",
+          "overview": "港版簡介"
+        }
+      ],
+      "locale": "zh-SG",
+      "expected": {
+        "title": "霸王别姬",
+        "overview": "两位京剧演员的故事。"
+      }
+    },
+    {
+      "note": "No Taiwan translation: Hong Kong next",
+      "languages": [],
+      "originalLanguage": "cn",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        },
+        {
+          "language": "cn",
+          "region": "HK",
+          "title": "港版片名",
+          "overview": "港版簡介"
+        }
+      ],
+      "locale": "zh-TW",
+      "expected": {
+        "title": "港版片名",
+        "overview": "港版簡介"
+      }
+    },
+    {
+      "note": "Blank translation: original title, description unchanged",
+      "languages": [],
+      "originalLanguage": "zh",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "",
+          "overview": "  "
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "霸王别姬",
+        "overview": null
+      }
+    },
+    {
+      "note": "Description only",
+      "languages": [],
+      "originalLanguage": "zh",
+      "originalTitle": null,
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": null,
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": null,
+        "overview": "两位京剧演员的故事。"
+      }
+    },
+    {
+      "note": "Production country when there's no origin country",
+      "languages": [],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [
+        {
+          "language": "ko",
+          "region": "US",
+          "title": "Other title",
+          "overview": "Other synopsis"
+        },
+        {
+          "language": "ko",
+          "region": "KR",
+          "title": "테스트 시리즈",
+          "overview": "한국어 줄거리"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "테스트 시리즈",
+        "overview": "한국어 줄거리"
+      }
+    },
+    {
+      "note": "Origin country before production country",
+      "languages": [],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [
+        "US"
+      ],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [
+        {
+          "language": "ko",
+          "region": "US",
+          "title": "Other title",
+          "overview": "Other synopsis"
+        },
+        {
+          "language": "ko",
+          "region": "KR",
+          "title": "테스트 시리즈",
+          "overview": "한국어 줄거리"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "Other title",
+        "overview": "Other synopsis"
+      }
+    },
+    {
+      "note": "No translation for the country: any in the language",
+      "languages": [],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [
+        "CA"
+      ],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [
+        {
+          "language": "ko",
+          "region": "US",
+          "title": "Other title",
+          "overview": "Other synopsis"
+        }
+      ],
+      "locale": "en-US",
+      "expected": {
+        "title": "Other title",
+        "overview": "Other synopsis"
+      }
+    },
+    {
+      "note": "No translations",
+      "languages": [],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [],
+      "locale": "en-US",
+      "expected": {
+        "title": "테스트",
+        "overview": null
+      }
+    },
+    {
+      "note": "Option off",
+      "languages": null,
+      "originalLanguage": "zh",
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "en-US",
+      "expected": null
+    },
+    {
+      "note": "Language not picked",
+      "languages": [
+        "ja"
+      ],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [
+        {
+          "language": "ko",
+          "region": "US",
+          "title": "Other title",
+          "overview": "Other synopsis"
+        },
+        {
+          "language": "ko",
+          "region": "KR",
+          "title": "테스트 시리즈",
+          "overview": "한국어 줄거리"
+        }
+      ],
+      "locale": "en-US",
+      "expected": null
+    },
+    {
+      "note": "Same as the display language",
+      "languages": [],
+      "originalLanguage": "ko",
+      "originalTitle": "테스트",
+      "originCountries": [],
+      "productionCountries": [
+        "KR"
+      ],
+      "translations": [
+        {
+          "language": "ko",
+          "region": "US",
+          "title": "Other title",
+          "overview": "Other synopsis"
+        },
+        {
+          "language": "ko",
+          "region": "KR",
+          "title": "테스트 시리즈",
+          "overview": "한국어 줄거리"
+        }
+      ],
+      "locale": "ko-KR",
+      "expected": null
+    },
+    {
+      "note": "Unknown original language",
+      "languages": [],
+      "originalLanguage": null,
+      "originalTitle": "霸王别姬",
+      "originCountries": [],
+      "productionCountries": [],
+      "translations": [
+        {
+          "language": "zh",
+          "region": "TW",
+          "title": "霸王別姬",
+          "overview": "兩位京劇演員的故事。"
+        },
+        {
+          "language": "zh",
+          "region": "CN",
+          "title": "霸王别姬",
+          "overview": "两位京剧演员的故事。"
+        }
+      ],
+      "locale": "en-US",
+      "expected": null
+    }
+  ],
+  "logoLanguages": [
+    {
+      "originalLanguage": "zh",
+      "expected": [
+        "zh",
+        "cn"
+      ]
+    },
+    {
+      "originalLanguage": "cn",
+      "expected": [
+        "zh",
+        "cn"
+      ]
+    },
+    {
+      "originalLanguage": "KO",
+      "expected": [
+        "ko"
+      ]
+    }
+  ],
+  "pickLogo": [
+    {
+      "logos": [
+        {
+          "path": "/en.png",
+          "language": "en",
+          "region": "US",
+          "rating": 5
+        },
+        {
+          "path": "/low.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 1.75
+        },
+        {
+          "path": "/best.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tie.png",
+          "language": "cn",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tw.png",
+          "language": "cn",
+          "region": "TW",
+          "rating": 1
+        }
+      ],
+      "originalLanguage": "zh",
+      "locale": "en-US",
+      "expected": "/best.png"
+    },
+    {
+      "logos": [
+        {
+          "path": "/en.png",
+          "language": "en",
+          "region": "US",
+          "rating": 5
+        },
+        {
+          "path": "/low.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 1.75
+        },
+        {
+          "path": "/best.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tie.png",
+          "language": "cn",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tw.png",
+          "language": "cn",
+          "region": "TW",
+          "rating": 1
+        }
+      ],
+      "originalLanguage": "zh",
+      "locale": "zh-TW",
+      "expected": "/tw.png"
+    },
+    {
+      "logos": [
+        {
+          "path": "/en.png",
+          "language": "en",
+          "region": "US",
+          "rating": 5
+        },
+        {
+          "path": "/low.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 1.75
+        },
+        {
+          "path": "/best.png",
+          "language": "zh",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tie.png",
+          "language": "cn",
+          "region": "CN",
+          "rating": 3.334
+        },
+        {
+          "path": "/tw.png",
+          "language": "cn",
+          "region": "TW",
+          "rating": 1
+        }
+      ],
+      "originalLanguage": "cn",
+      "locale": "en-US",
+      "expected": "/tw.png"
+    },
+    {
+      "logos": [
+        {
+          "path": "/en.png",
+          "language": "en",
+          "region": "US",
+          "rating": 5
+        }
+      ],
+      "originalLanguage": "zh",
+      "locale": "en-US",
+      "expected": null
+    },
+    {
+      "logos": [
+        {
+          "path": "",
+          "language": "ko",
+          "region": "KR",
+          "rating": 9
+        },
+        {
+          "path": "/unrated.png",
+          "language": "ko",
+          "region": "KR",
+          "rating": null
+        },
+        {
+          "path": "/rated.png",
+          "language": "ko",
+          "region": "US",
+          "rating": 2
+        }
+      ],
+      "originalLanguage": "ko",
+      "locale": "en",
+      "expected": "/rated.png"
+    }
+  ],
+  "titleKey": [
+    {
+      "tmdbId": "118759",
+      "isSeries": true,
+      "expected": "tv:118759"
+    },
+    {
+      "tmdbId": "118759",
+      "isSeries": false,
+      "expected": "movie:118759"
+    }
+  ]
+}

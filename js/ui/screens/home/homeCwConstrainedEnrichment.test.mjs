@@ -20,6 +20,7 @@ const enrichSource = strip(
 function createEnrichContext() {
   const cacheCalls = [];
   const context = vm.createContext({
+    originalTextTag: () => "",
     isLiveContinueWatchingItem,
     internals: {
       Router: {},

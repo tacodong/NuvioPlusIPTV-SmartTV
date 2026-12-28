@@ -144,7 +144,11 @@ export function createMetaDetailsScreenMethods06() {
             settings.useCollections && enrichment.collectionId
               ? { id: enrichment.collectionId, name: enrichment.collectionName || "" }
               : meta.belongsToCollection || meta.belongs_to_collection || null,
-          videos
+          videos,
+          // Live TV (fork): what the globe switches, and the text to switch it from.
+          ...(enrichment.originalLanguageKey
+            ? { originalLanguageKey: enrichment.originalLanguageKey, untranslatedMeta: meta.untranslatedMeta || meta }
+            : {})
         };
       } catch (error) {
         console.warn("Meta TMDB enrichment failed", error);
