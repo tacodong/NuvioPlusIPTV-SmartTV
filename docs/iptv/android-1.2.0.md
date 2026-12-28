@@ -41,6 +41,7 @@
 
 - YouTube is asked through the app's helper service. Videos come as HLS and play through hls.js, whatever the player setting says: the LG's own HLS player stalls on YouTube after a few seconds.
 - HDR videos play in SDR.
+- Dubbed videos play their original sound, as on Android. YouTube lists the dubs first and marks no default.
 - Each video keeps one kind of picture: VP9, or H.264 for live. On an LG G2, changing quality from one to the other froze the video.
 - On that TV (2026-12-28) a 4K 60 fps video played for about 45 seconds, with a jump ahead, without dropping a frame. Pages took about 3 seconds to open and videos 2 to 5 seconds to start.
 - Signing in works like YouTube's own TV app: a code to enter on a phone. The app's id is read from YouTube's TV page each time, never kept in this code. Google hasn't approved this for other apps, so the sign-in window suggests a spare account.

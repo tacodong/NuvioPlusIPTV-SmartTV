@@ -177,6 +177,10 @@ https://x/v2`;
   assert.equal(soundOnlyPlaylist(master), "https://x/best");
   assert.equal(soundOnlyPlaylist(master, true), "https://x/small");
   assert.equal(soundOnlyPlaylist("#EXTM3U"), "");
+  const dubbed = `#EXTM3U
+#EXT-X-MEDIA:URI="https://x/ar",TYPE=AUDIO,GROUP-ID="234",LANGUAGE="ar",NAME="Arabic - dubbed",YT-EXT-AUDIO-CONTENT-ID="ar.3",DEFAULT=NO
+#EXT-X-MEDIA:URI="https://x/en",TYPE=AUDIO,GROUP-ID="234",LANGUAGE="en",NAME="English - original",YT-EXT-AUDIO-CONTENT-ID="en.4",DEFAULT=NO`;
+  assert.equal(soundOnlyPlaylist(dubbed), "https://x/en");
 });
 
 test("the queue goes on, repeats and shuffles without losing the song that's on", () => {

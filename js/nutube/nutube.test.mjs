@@ -9,7 +9,12 @@ import {
   pickCaptionTrack
 } from "./youtubeCaptions.js";
 import { continuationOf, parseItems, parsePlayback, parseShelves } from "./youtubeParse.js";
-import { levelForHeight, qualityChoices, tidyMasterPlaylist } from "./youtubePlaylist.js";
+import {
+  levelForHeight,
+  qualityChoices,
+  soundRank,
+  tidyMasterPlaylist
+} from "./youtubePlaylist.js";
 
 const runs = (text) => ({ runs: [{ text }] });
 const owner = (name, browseId) => ({
@@ -276,4 +281,44 @@ test("SponsorBlock takes this video's skippable parts and skips each once", () =
   assert.equal(skipper.at(12), null);
   assert.equal(skipper.at(55).end, 60);
   assert.deepEqual(segmentsFor(null, "mine", ["sponsor"]), []);
+});
+
+test("a dubbed video plays its own sound, not the first dub in the list", () => {
+  const track = (group, id, name, extra = "DEFAULT=NO") =>
+    `#EXT-X-MEDIA:URI="https://x/${group}/${id}",TYPE=AUDIO,GROUP-ID="${group}",LANGUAGE="${id.split(".")[0]}",NAME="${name}",YT-EXT-AUDIO-CONTENT-ID="${id}",${extra},AUTOSELECT=YES`;
+  const tidied = tidyMasterPlaylist(
+    [
+      "#EXTM3U",
+      track("233", "ar.10", "Arabic - dubbed-auto"),
+      track("233", "en-US.4", "English (US) - original"),
+      track("234", "ar.10", "Arabic - dubbed-auto"),
+      track("234", "en-US.4", "English (US) - original"),
+      '#EXT-X-STREAM-INF:BANDWIDTH=1,CODECS="vp09.00,mp4a.40.2",RESOLUTION=1920x1080,AUDIO="234"',
+      "https://x/v"
+    ].join("\n")
+  );
+  const sounds = tidied.split("\n").filter((line) => line.startsWith("#EXT-X-MEDIA"));
+  assert.equal(sounds.length, 4);
+  ["233", "234"].forEach((group) => {
+    const own = sounds.filter((line) => line.includes(`GROUP-ID="${group}"`));
+    assert.match(own[0], /en-US\.4/);
+    assert.deepEqual(
+      own.map((line) => /DEFAULT=YES/.test(line)),
+      [true, false]
+    );
+  });
+  assert.ok(tidied.includes("https://x/v"));
+  // A video from elsewhere keeps its own language, even with an English dub.
+  assert.ok(
+    soundRank(track("233", "ko.4", "Korean - original")) <
+      soundRank(track("233", "en.3", "English - dubbed"))
+  );
+  // Without a marked original: a person's English dub, then an AI one, then the rest.
+  const ranks = [
+    track("233", "en.3", "English - dubbed"),
+    track("233", "en.10", "English - dubbed-auto"),
+    track("233", "ar.3", "Arabic - dubbed"),
+    track("233", "en.2", "English - descriptive")
+  ].map(soundRank);
+  assert.deepEqual([...ranks].sort(), ranks);
 });
