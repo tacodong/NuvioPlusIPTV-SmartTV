@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  MUSIC_SIDEBAR_ITEM,
+  NUTUBE_SIDEBAR_ITEM,
   ROOT_SIDEBAR_ITEMS,
+  getItemForAction,
+  getSelectedItem,
   sidebarItems
 } from "./sidebarNavigationHelpers-01-root-sidebar-items.js";
 
@@ -41,4 +45,12 @@ test("discover keeps its sidebar slot when enabled", () => {
       "gotoSettings"
     ]
   );
+});
+
+// Live TV (fork)
+test("NuTube and Music can be opened from the menu and shown as the open page", () => {
+  [NUTUBE_SIDEBAR_ITEM, MUSIC_SIDEBAR_ITEM].forEach((item) => {
+    assert.equal(getItemForAction(item.action), item);
+    assert.equal(getSelectedItem(item.route), item);
+  });
 });

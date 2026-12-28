@@ -18,7 +18,7 @@
 - **Sports:** My Sports, game pages with scores and tables, games matched to your channels and sports add-ons, and Channel Order.
 - **Calendar** with pictures, and optional **Live TV and Sports rows on Home**.
 
-[What's ported from Nuvio + IPTV 1.2.0 and what isn't](docs/iptv/android-1.2.0.md). [NuTube credits](MEDIA_CREDITS.md).
+[What's ported from Nuvio + IPTV 1.2.0 and what isn't](docs/iptv/android-1.2.0.md). [NuTube and Music credits](MEDIA_CREDITS.md).
 
 It has been used on two TVs: a 2019 Samsung (Tizen 5.0) and an LG (webOS). Other models are untested.
 

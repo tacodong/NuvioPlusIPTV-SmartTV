@@ -1,6 +1,7 @@
 import { I18n } from "../../i18n/index.js";
 
 import { NuTubeSettings } from "../../nutube/nutubeSettings.js"; // Live TV (fork)
+import { MusicSettings } from "../../music/musicSettings.js"; // Live TV (fork)
 import { BoundedCache } from "../../core/util/boundedCache.js";
 
 export const ROOT_SIDEBAR_ITEMS = [
@@ -80,7 +81,19 @@ export const NUTUBE_SIDEBAR_ITEM = {
   label: "NuTube",
   iconType: "svg",
   viewBox: "0 0 24 24",
-  iconMarkup: '<path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V6h16v12zM10 8.5v7l6-3.5z"/>'
+  iconMarkup: '<path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z"/>'
+};
+
+// Live TV (fork): Music, after NuTube. The same TVs, and also off until turned on.
+export const MUSIC_SIDEBAR_ITEM = {
+  action: "gotoMusic",
+  route: "music",
+  labelKey: "nav_music",
+  label: "Music",
+  iconType: "svg",
+  viewBox: "0 0 24 24",
+  iconMarkup:
+    '<path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 5h-3v5.5c0 1.38-1.12 2.5-2.5 2.5S10 13.88 10 12.5s1.12-2.5 2.5-2.5c.57 0 1.08.19 1.5.51V5h4v2zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6z"/>'
 };
 
 export const DISCOVER_SIDEBAR_ITEM = {
@@ -95,6 +108,7 @@ export function sidebarItems(layout = {}) {
   let items = layout?.hideCalendar ? ROOT_SIDEBAR_ITEMS.filter((item) => item.action !== "gotoCalendar") : ROOT_SIDEBAR_ITEMS;
   // Live TV (fork)
   if (NuTubeSettings.inMenu()) items = [...items.slice(0, -1), NUTUBE_SIDEBAR_ITEM, items[items.length - 1]];
+  if (MusicSettings.inMenu()) items = [...items.slice(0, -1), MUSIC_SIDEBAR_ITEM, items[items.length - 1]];
   if (String(layout?.discoverLocation || "in_search") !== "in_sidebar") {
     return items;
   }
@@ -278,13 +292,18 @@ export function scheduleRootSidebarTextFit(container) {
 
 export function getSelectedItem(routeName = "") {
   return (
-    [...ROOT_SIDEBAR_ITEMS, NUTUBE_SIDEBAR_ITEM, DISCOVER_SIDEBAR_ITEM].find((item) => item.route === String(routeName || "")) ||
-    ROOT_SIDEBAR_ITEMS[0]
+    [...ROOT_SIDEBAR_ITEMS, NUTUBE_SIDEBAR_ITEM, MUSIC_SIDEBAR_ITEM, DISCOVER_SIDEBAR_ITEM].find(
+      (item) => item.route === String(routeName || "")
+    ) || ROOT_SIDEBAR_ITEMS[0]
   );
 }
 
 export function getItemForAction(action = "") {
-  return [...ROOT_SIDEBAR_ITEMS, NUTUBE_SIDEBAR_ITEM, DISCOVER_SIDEBAR_ITEM].find((item) => item.action === String(action || "")) || null;
+  return (
+    [...ROOT_SIDEBAR_ITEMS, NUTUBE_SIDEBAR_ITEM, MUSIC_SIDEBAR_ITEM, DISCOVER_SIDEBAR_ITEM].find(
+      (item) => item.action === String(action || "")
+    ) || null
+  );
 }
 
 export function getModernSidebarPresentation(selectedRoute = "") {

@@ -86,6 +86,8 @@ async function setup(platform = "browser") {
     "Collections",
     "CollectionEditor",
     "WatchParty",
+    "Nutube", // Live TV (fork)
+    "Music", // Live TV (fork)
     "DebugConsole",
     "Plugin",
     "Plugins",
