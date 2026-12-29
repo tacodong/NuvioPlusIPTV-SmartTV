@@ -1648,16 +1648,21 @@ export function bindUsenetIndexerWizard() {
         draft.searchUserAgent = String(value || "").trim();
       }
     },
-    {
-      key: "downloadUserAgent",
-      type: "text",
-      title: t("usenet_download_user_agent", {}, "Download User-Agent"),
-      value: draft.downloadUserAgent || "",
-      allowEmpty: true,
-      apply: (value) => {
-        draft.downloadUserAgent = String(value || "").trim();
-      }
-    }
+    // Only where the engine sends it, as with the shared one above.
+    ...(hasUsenetEngineSettings()
+      ? [
+          {
+            key: "downloadUserAgent",
+            type: "text",
+            title: t("usenet_download_user_agent", {}, "Download User-Agent"),
+            value: draft.downloadUserAgent || "",
+            allowEmpty: true,
+            apply: (value) => {
+              draft.downloadUserAgent = String(value || "").trim();
+            }
+          }
+        ]
+      : [])
   ];
   const finish = (draft) => {
     try {

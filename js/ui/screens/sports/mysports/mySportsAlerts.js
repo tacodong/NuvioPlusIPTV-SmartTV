@@ -353,13 +353,16 @@ async function tickScores() {
   }
 }
 
-// ---- pinned scoreboards (drawn by the player: overlay/sportsPlayerOverlay.js) ------------------------------------------------------------------
+// ---- pinned scoreboards (drawn by the player: overlay/sportsPlayerOverlay.js) ----
 
 // A finished game goes after two minutes; one that vanished from the lists after ten.
 function tidyPins() {
   const pins = SportsFollows.pinnedScores();
   if (!pins.length) return;
-  SportsFollows.unpinScores(pinsToDrop(pins, events(), Date.now(), pinMarks));
+  // The Sports page's copy first, as the player shows it: it honours Score Delay,
+  // so a pin isn't dropped before its final score has been seen.
+  const games = mergeEvents(SportsRepository.events(), SportsMyFeed.events());
+  SportsFollows.unpinScores(pinsToDrop(pins, games, Date.now(), pinMarks));
 }
 
 // Your teams' games, kept in the background (as Android's updates), only when you follow something.

@@ -198,7 +198,7 @@ export function renderModernHomeLayout({
         <div class="home-row-head">
           <h2 class="home-row-title">${escapeHtml(rowTitle)}</h2>
         </div>
-        <div class="home-track" data-track-row-key="${escapeHtml(rowKey)}">
+        <div class="home-track${isCollectionRow ? " home-track-collection" : ""}" data-track-row-key="${escapeHtml(rowKey)}">
           ${isLiveRow ? homeLiveSpacerMarkup(rowData) : ""}${cardsMarkup}
         </div>
       </section>

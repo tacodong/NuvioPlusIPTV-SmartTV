@@ -1,6 +1,7 @@
 // Ported from Android UsenetSourcesWebPage.kt + UsenetRankingWebPage.kt + assets/usenet/filters.js.
 
 import { h, jq as j } from "./phonePageHelpers.js";
+import { hasUsenetEngineSettings } from "../../../../core/usenet/usenetResolver.js";
 import {
   DEFAULT_API_PATH,
   DEFAULT_MOVIE_CATEGORIES,
@@ -345,10 +346,12 @@ ${RANKING_STYLE}
         <input id="iSearchUa" autocapitalize="none" spellcheck="false" maxlength="256"
           placeholder="${h(txt("usenet_user_agent_use_global"))}">
         <div class="hint">${h(txt("usenet_indexer_search_user_agent_description"))}</div>
+        <div${hasUsenetEngineSettings() ? "" : " hidden"}>
         <label for="iDownloadUa">${h(txt("usenet_download_user_agent"))}</label>
         <input id="iDownloadUa" autocapitalize="none" spellcheck="false" maxlength="256"
           placeholder="${h(txt("usenet_user_agent_use_global"))}">
         <div class="hint">${h(txt("usenet_indexer_download_user_agent_description"))}</div>
+        </div>
       </details>
       <div class="actions">
         <button class="btn" type="button" data-cancel>${h(L.cancel)}</button>
