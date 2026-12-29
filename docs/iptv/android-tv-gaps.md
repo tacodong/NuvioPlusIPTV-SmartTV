@@ -25,16 +25,18 @@ All nine were fixed in code in [pull request 20](https://github.com/tacodong/Nuv
 ### Try on a TV
 
 - A score pinned from a game page should also show during a film. It works in a channel opened from Sports.
-- The player's times on a TV set to 24 hours, with the guide's clock switch never changed.
+- The player's times with the guide set to 24-hour, and on a 24-hour TV with that switch never changed. With the guide set to 12-hour they match.
 - Category and episode numbers in the guide, clearing a guide link, the Tracking Ratings label and the hidden Usenet settings.
 - Turn Focus Glow off for a collection; its cards should stop glowing. On works.
 - MDBList ratings with an account connected and no key typed.
 
-**Testing tip:** twice on the LG the app went to the background (`document.hidden` is true) within six minutes, and simulated keys then did nothing. The cause isn't known: it may be the TV's screen saver or someone using the remote. Launching the app again wasn't enough; closing it first was.
+**Testing tips for the LG**
+
+- The app often went to the background (`document.hidden` is true) soon after opening, from 2 seconds to 6 minutes, with nobody using the TV. The cause isn't known. Check `document.hidden` before each step: simulated keys and screen changes stall while it's true. Closing the app and launching it again brings it back, though not always for long.
+- Send a simulated key's `keyup` to whatever is focused at that moment. If the `keydown` removed the element, a `keyup` sent to that element is lost and the next Back is ignored. That is the test's fault, not the app's.
 
 ### Seen on the LG, not fixed
 
-- Sports settings: Back pressed about 1.5 seconds after changing a switch did nothing, twice. A second press, or waiting 3 seconds, closed the panel. Only simulated keys were used, so try it with a remote first.
 - Player opened from Sports: the "Games · Multiview" hint covers part of the clock.
 
 ### Still different after the fixes
