@@ -528,6 +528,26 @@
   box-shadow: none !important;
 }
 
+/* Live TV (fork): a collection's Focus Glow (homeScreen collectionGlow.js), in the
+   Modern and Grid layouts as on Android. */
+.home-screen-shell.home-layout-modern
+  .home-poster-card.home-collection-card.has-focus-glow.focused
+  .home-poster-frame,
+.home-screen-shell.home-layout-grid
+  .home-poster-card.home-collection-card.has-focus-glow.focused
+  .home-poster-frame {
+  box-shadow: 0 0 32px 4px var(--collection-glow, rgba(255, 255, 255, 0.4)) !important;
+}
+
+/* The row scrolls sideways, so it cuts off what leaves it up or down: room for
+   the glow, taken back by the margins so nothing moves. */
+.home-screen-shell.home-layout-modern .home-track.home-track-collection {
+  margin-top: -36px;
+  margin-bottom: -36px;
+  padding-top: 36px;
+  padding-bottom: 36px;
+}
+
 .home-screen-shell.home-layout-modern .home-poster-card.focused .home-poster-frame::before,
 .home-screen-shell.home-layout-modern .home-collection-card.focused .home-poster-frame::before {
   content: "";

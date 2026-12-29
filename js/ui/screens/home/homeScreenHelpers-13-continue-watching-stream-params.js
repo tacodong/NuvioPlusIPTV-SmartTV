@@ -165,7 +165,7 @@ export function renderLegacyCatalogRowsMarkup(rows = [], options = {}) {
       )
       .join("");
     const trackMarkup = `
-      <div class="${layoutMode === "grid" ? "home-grid-track" : "home-track"}" data-track-row-key="${escapeAttribute(rowKey)}">
+      <div class="${layoutMode === "grid" ? "home-grid-track" : "home-track"}${isCollectionRow ? " home-track-collection" : ""}" data-track-row-key="${escapeAttribute(rowKey)}">
         ${isLiveRow ? homeLiveSpacerMarkup(rowData, layoutMode !== "grid") : ""}${cardsMarkup}
         ${hasSeeAll ? createSeeAllCardMarkup(seeAllId, rowData, visibleItems.length, rowIndex, loadMoreLabel) : ""}
       </div>

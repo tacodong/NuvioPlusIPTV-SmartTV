@@ -8,7 +8,7 @@ globalThis.localStorage = {
   removeItem: (key) => store.delete(key)
 };
 
-const { LiveTvGuideDisplay } = await import("./liveTvGuideDisplay.js");
+const { LiveTvGuideDisplay, use12HourClock } = await import("./liveTvGuideDisplay.js");
 
 test("guide display starts on the Android defaults", () => {
   const display = LiveTvGuideDisplay.get();
@@ -35,4 +35,14 @@ test("parts, sizes and darkness change and are saved", () => {
   assert.equal(LiveTvGuideDisplay.update({ size: "huge" }).size, "standard");
   LiveTvGuideDisplay.update({ showNames: false });
   assert.match([...store.values()].join(""), /"showNames":false/);
+});
+
+test("the clock follows the TV until its switch is changed", () => {
+  const tv = /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
+  LiveTvGuideDisplay.update({ use24HourClock: null });
+  assert.equal(use12HourClock(), tv);
+  LiveTvGuideDisplay.update({ use24HourClock: true });
+  assert.equal(use12HourClock(), false);
+  LiveTvGuideDisplay.update({ use24HourClock: false });
+  assert.equal(use12HourClock(), true);
 });

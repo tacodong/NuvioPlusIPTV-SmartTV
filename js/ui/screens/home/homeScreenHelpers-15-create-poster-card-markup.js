@@ -1,4 +1,5 @@
 import { homeLiveCardMarkup } from "../../../livetv/home/homeLiveRowsCards.js"; // Live TV (fork)
+import { collectionGlowColor } from "./collectionGlow.js"; // Live TV (fork)
 import { customPosterForItem } from "../../../core/poster/customPoster.js";
 import { Router } from "../../navigation/routerState.js";
 
@@ -76,13 +77,18 @@ export function createPosterCardMarkup(
       layoutMode === "grid" && !collectionItem.hideTitle
         ? `<div class="home-collection-title-overlay" dir="auto">${escapeHtml(collectionDisplayTitle)}</div>`
         : "";
+    // Live TV (fork): Focus Glow, a switch in the collection's settings.
+    const focusGlow =
+      (rowData?.collection?.focusGlowEnabled ?? rowData?.focusGlowEnabled ?? item?.focusGlowEnabled) !== false
+        ? collectionGlowColor(`${collectionDisplayTitle}:${collectionItem.collectionTitle || ""}`)
+        : "";
     const contentMarkup = visualSrc
       ? `<img class="content-poster" ${buildLazyImageAttributes(visualSrc, { defer: deferPosterImages })} alt="" />`
       : collectionItem.coverEmoji
         ? `<div class="home-collection-emoji" aria-hidden="true">${escapeHtml(collectionItem.coverEmoji)}</div>`
         : '<div class="content-poster placeholder"></div>';
     return `
-      <article class="home-content-card home-poster-card home-collection-card focusable${shapeClass}" role="button" aria-label="${escapeAttribute(collectionDisplayTitle)}"
+      <article class="home-content-card home-poster-card home-collection-card focusable${shapeClass}${focusGlow ? " has-focus-glow" : ""}"${focusGlow ? ` style="--collection-glow: ${focusGlow}"` : ""} role="button" aria-label="${escapeAttribute(collectionDisplayTitle)}"
                tabindex="0"
                data-nav-zone="main"
                data-nav-row="${rowIndex}"

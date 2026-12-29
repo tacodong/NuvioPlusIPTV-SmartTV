@@ -15,7 +15,7 @@ import {
 import { NUVIO_USER_AGENT, USENET_PERFORMANCE_PROFILES, UsenetSettingsStore } from "../../../data/local/usenetSettingsStore.js";
 import { UsenetProviderTester, usenetProviderTestMessageKey } from "../../../core/usenet/usenetProviderTester.js";
 import { UsenetProviderTuner } from "../../../core/usenet/usenetProviderTuner.js";
-import { UsenetResolver } from "../../../core/usenet/usenetResolver.js";
+import { UsenetResolver, hasUsenetEngineSettings } from "../../../core/usenet/usenetResolver.js";
 import { StatsContent, StatsPeriod, UsenetSourceStats } from "../../../core/usenet/usenetSourceStats.js";
 import { buildUsenetDiagnosticsBody, buildUsenetTuneView } from "./settingsUsenetDiagnostics.js";
 import { openUsenetPhoneConfig } from "./settingsUsenetPhone.js";
@@ -1003,22 +1003,10 @@ export function renderUsenetIntegrationDetail() {
     balanced: t("usenet_balanced", {}, "Balanced"),
     throughput: t("usenet_throughput", {}, "Throughput")
   };
-  const playbackBody = `
-    <div class="settings-stack">
-      ${renderToggle({
-        focusKey: "integration:usenet:selfHosted",
-        title: t("usenet_self_hosted", {}, "Self-hosted indexers"),
-        subtitle: t("usenet_self_hosted_description", {}, "Allow indexers on private network addresses."),
-        checked: Boolean(performance.allowPrivateNetwork)
-      })}
-      ${renderAction({
-        focusKey: "integration:usenet:searchUserAgent",
-        title: t("usenet_search_user_agent", {}, "Search User-Agent"),
-        subtitle: t("usenet_search_user_agent_description", {}, "User-Agent sent by built-in indexer searches."),
-        value: performance.searchUserAgent
-          ? performance.searchAgent
-          : t("usenet_user_agent_default", [performance.searchAgent], performance.searchAgent)
-      })}
+  // Live TV (fork): only Vega's engine reads these. The one inside the Samsung and
+  // LG apps ignores them, so they aren't offered there (usenetResolver.js).
+  const engineRows = hasUsenetEngineSettings()
+    ? `
       ${renderAction({
         focusKey: "integration:usenet:downloadUserAgent",
         title: t("usenet_download_user_agent", {}, "Download User-Agent"),
@@ -1109,6 +1097,25 @@ export function renderUsenetIntegrationDetail() {
         subtitle: t("usenet_connections_description", {}, "Maximum connections the local Usenet engine may open."),
         value: performance.maxConnections ? String(performance.maxConnections) : t("usenet_automatic", {}, "Automatic")
       })}
+    `
+    : "";
+  const playbackBody = `
+    <div class="settings-stack">
+      ${renderToggle({
+        focusKey: "integration:usenet:selfHosted",
+        title: t("usenet_self_hosted", {}, "Self-hosted indexers"),
+        subtitle: t("usenet_self_hosted_description", {}, "Allow indexers on private network addresses."),
+        checked: Boolean(performance.allowPrivateNetwork)
+      })}
+      ${renderAction({
+        focusKey: "integration:usenet:searchUserAgent",
+        title: t("usenet_search_user_agent", {}, "Search User-Agent"),
+        subtitle: t("usenet_search_user_agent_description", {}, "User-Agent sent by built-in indexer searches."),
+        value: performance.searchUserAgent
+          ? performance.searchAgent
+          : t("usenet_user_agent_default", [performance.searchAgent], performance.searchAgent)
+      })}
+      ${engineRows}
     </div>
   `;
   if (expanded.has("diagnostics")) {
@@ -1641,16 +1648,21 @@ export function bindUsenetIndexerWizard() {
         draft.searchUserAgent = String(value || "").trim();
       }
     },
-    {
-      key: "downloadUserAgent",
-      type: "text",
-      title: t("usenet_download_user_agent", {}, "Download User-Agent"),
-      value: draft.downloadUserAgent || "",
-      allowEmpty: true,
-      apply: (value) => {
-        draft.downloadUserAgent = String(value || "").trim();
-      }
-    }
+    // Only where the engine sends it, as with the shared one above.
+    ...(hasUsenetEngineSettings()
+      ? [
+          {
+            key: "downloadUserAgent",
+            type: "text",
+            title: t("usenet_download_user_agent", {}, "Download User-Agent"),
+            value: draft.downloadUserAgent || "",
+            allowEmpty: true,
+            apply: (value) => {
+              draft.downloadUserAgent = String(value || "").trim();
+            }
+          }
+        ]
+      : [])
   ];
   const finish = (draft) => {
     try {

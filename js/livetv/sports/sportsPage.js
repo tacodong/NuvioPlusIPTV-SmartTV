@@ -4,6 +4,7 @@
 // COMING UP, THIS WEEK and FINISHED, each in Android's order.
 
 import { orderedLeagues, shownLeagues, sportOf, sportsOrder } from "./sportsCatalog.js";
+import { isMine } from "./sportsFollowsModel.js";
 
 function onDay(ev, dayStart, dayEnd, now) {
   // A finished game shows on the day it finished only.
@@ -22,18 +23,32 @@ function onDay(ev, dayStart, dayEnd, now) {
  * query:   { dayStart, dayEnd, day (offset from today), sport, league }
  * events:  every game known
  * matches: event id -> channels found (Map)
+ * follows: what you follow; "Only Games on My Channels" never hides those games
  */
 export function buildSportsPage({
   query,
   events,
   matches = new Map(),
   settings = {},
+  follows = null,
   now = Date.now(),
   dayStartOf
 }) {
   const active = new Set(shownLeagues(settings).map((league) => league.id));
+  // "Only Games on My Channels": once channels have been found, games on now or
+  // coming up that none of them show are left out. Results and yours stay.
+  const onlyMine =
+    settings.onlyOnMyChannels === true &&
+    Array.from(matches.values()).some((list) => list && list.length > 0);
+  const yours = (ev) =>
+    Boolean(ev.word) ||
+    Boolean(
+      follows && ((follows.leagues || []).indexOf(ev.leagueId) !== -1 || isMine(ev, follows))
+    );
   const inDay = (ev, from, to) =>
-    (active.has(ev.leagueId) || ev.leagueId === "guide/other") && onDay(ev, from, to, now);
+    (active.has(ev.leagueId) || ev.leagueId === "guide/other") &&
+    onDay(ev, from, to, now) &&
+    (!onlyMine || ev.state === "POST" || (matches.get(ev.id) || []).length > 0 || yours(ev));
   const dayEvents = events.filter((ev) => inDay(ev, query.dayStart, query.dayEnd));
   const order = sportsOrder(settings);
   const allSports = [];

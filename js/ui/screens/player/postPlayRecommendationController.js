@@ -598,7 +598,7 @@ function buildInlineYoutubePlayerUrl(ytId) {
 
 function isMdbListActive() {
   const settings = MdbListSettingsStore.get();
-  return Boolean(settings.enabled && String(settings.apiKey || "").trim());
+  return Boolean(settings.enabled && mdbListRepository.credentialId(settings));
 }
 
 function resolveRating(meta = {}, candidate = {}) {

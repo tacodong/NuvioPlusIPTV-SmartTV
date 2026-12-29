@@ -16,6 +16,7 @@ let settleRescale = null;
 const context = vm.createContext({
   buildModernRowKey: () => "collection:test",
   buildPosterSubtitle: () => "",
+  collectionGlowColor: () => "rgba(1, 2, 3, 0.92)",
   escapeHtml: String,
   escapeAttribute: String,
   buildLazyImageAttributes: (src, { defer = false } = {}) =>

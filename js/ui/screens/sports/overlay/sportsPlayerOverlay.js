@@ -23,6 +23,7 @@ import { PlayerController } from "../../../../core/player/playerController.js";
 import { Platform } from "../../../../platform/index.js";
 import { escapeHtml } from "../../home/homeUtils.js";
 import { SportsRepository } from "../../../../livetv/sports/sportsRepository.js";
+import { SportsMyFeed } from "../../../../livetv/sports/sportsTeams.js";
 import {
   SportsLive,
   goalHeading,
@@ -134,9 +135,9 @@ class PlayerSportsOverlay {
     this.keyUp = (event) => this.onKeyUp(event);
     document.addEventListener("keyup", this.keyUp, true);
     this.tickTimer = setInterval(() => this.tick(), TICK_MS);
+    // The Sports page's own refresh stops when it closes: keep the scores moving.
+    this.liveTimer = setInterval(() => void SportsRepository.refreshLive(), LIVE_REFRESH_MS);
     if (channelId) {
-      // The Sports page's own refresh stops when it closes: keep the scores moving.
-      this.liveTimer = setInterval(() => void SportsRepository.refreshLive(), LIVE_REFRESH_MS);
       if (fromSports && !SportsRepository.events().length) void SportsRepository.load();
     }
     // Back from Multiview, or a channel picked in the strip: the strip stays open.
@@ -159,6 +160,14 @@ class PlayerSportsOverlay {
       SportsRepository.matches(),
       SportsLive.picked
     );
+  }
+
+  // Every game by id. A game pinned from My Sports can be in the follow feed
+  // only; the Sports page's copy wins, as it honours Score Delay.
+  pinnableGames() {
+    const byId = new Map(SportsMyFeed.events().map((ev) => [ev.id, ev]));
+    SportsRepository.events().forEach((ev) => byId.set(ev.id, ev));
+    return byId;
   }
 
   sportsOn() {
@@ -200,7 +209,7 @@ class PlayerSportsOverlay {
       }
     } else this.lastScores = null;
     if (SportsLive.pins.length) {
-      const byId = new Map(SportsRepository.events().map((ev) => [ev.id, ev]));
+      const byId = this.pinnableGames();
       SportsLive.dropPins(pinsToDrop(SportsLive.pins, byId, now, this.pinSeen));
     }
     this.render();
@@ -231,7 +240,7 @@ class PlayerSportsOverlay {
       settings.pinnedScores !== false &&
       !settings.hideScores
     ) {
-      const byId = new Map(SportsRepository.events().map((ev) => [ev.id, ev]));
+      const byId = this.pinnableGames();
       const pins = SportsLive.pins
         .map((id) => (byId.get(id) ? pinStrip(byId.get(id)) : ""))
         .join("");

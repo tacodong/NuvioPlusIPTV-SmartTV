@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { parseM3u, looksLikeM3u, readM3uGuideUrl } from "./m3uParser.js";
-import { createXmltvReader, parseXmltvDate, normalizeGuideKey } from "./xmltvParser.js";
+import {
+  cleanEpisode,
+  createXmltvReader,
+  parseXmltvDate,
+  normalizeGuideKey
+} from "./xmltvParser.js";
 import { LiveTvGuide, guideKeyFor } from "./liveTvGuide.js";
 import { normalizeServer, xtreamFromPlaylistUrl, xtreamLiveUrl } from "./xtreamClient.js";
 import { ALL_CHANNELS_GROUP, LiveTvRepository } from "./liveTvRepository.js";
@@ -247,6 +252,30 @@ test("the XMLTV reader keeps wanted channels inside the window, across chunk bre
   assert.equal(programmes.get("cnn.us")[0].subtitle, "Part 2");
   assert.equal(programmes.get("cnn.us")[0].description, "News \u2014 live");
   assert.equal(programmes.get("n:bbcone")[0].title, "By name");
+});
+
+test("the XMLTV reader keeps the category and an episode number worth showing", () => {
+  const read = (inside) => {
+    const reader = createXmltvReader({ wantedIds: new Set(["a"]) });
+    reader.push(
+      `<tv><programme start="20261221010000 +0000" stop="20261221020000 +0000" channel="a"><title>T</title>${inside}</programme></tv>`
+    );
+    const { category, episode } = reader.finish().programmes.get("a")[0];
+    return [category, episode];
+  };
+  const number = (system, text) => `<episode-num system="${system}">${text}</episode-num>`;
+  assert.deepEqual(
+    read('<category lang="en">News &amp; Talk</category><category>Other</category>'),
+    ["News & Talk", ""]
+  );
+  assert.equal(read(number("xmltv_ns", "1 . 4/10 . 0/1"))[1], "S2 E5");
+  assert.equal(read(number("xmltv_ns", ".11."))[1], "E12");
+  assert.equal(read(number("xmltv_ns", "2025.608."))[1], "");
+  assert.equal(read(number("onscreen", "S01E02") + number("xmltv_ns", "4.4."))[1], "S01E02");
+  assert.equal(read(number("dd_progid", "EP01234567.0001"))[1], "");
+  assert.equal(cleanEpisode("609178259"), "");
+  assert.equal(cleanEpisode("S2026E609"), "");
+  assert.equal(cleanEpisode("Part One"), "Part One");
 });
 
 test("a playlist's own guide link is read from its first line", () => {
