@@ -29,7 +29,7 @@ import {
   playerPreferences,
   wrapIndex
 } from "../../../../livetv/player/livePlayerPresentation.js";
-import { LiveTvGuideDisplay } from "../../../../livetv/data/liveTvGuideDisplay.js";
+import { LiveTvGuideDisplay, use12HourClock } from "../../../../livetv/data/liveTvGuideDisplay.js";
 import * as sportsWatch from "../../../../livetv/sports/sportsWatch.js";
 import { LiveTvRecents } from "../../../../livetv/data/liveTvRecents.js";
 import { LiveTvChannelPrefs } from "../../../../livetv/data/liveTvChannelPrefs.js";
@@ -55,7 +55,7 @@ const time = (ms) =>
   new Date(ms).toLocaleTimeString([], {
     hour: "numeric",
     minute: "2-digit",
-    hour12: LiveTvGuideDisplay.get().use24HourClock !== true
+    hour12: use12HourClock()
   });
 const pick = (list, i, delta) => clamp(i + delta, 0, Math.max(0, list.length - 1));
 const badge = (s, kind = "") => (s ? `<span class="live-player-tag ${kind}">${esc(s)}</span>` : "");

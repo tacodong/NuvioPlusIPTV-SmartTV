@@ -20,10 +20,10 @@ import {
   switchesFor,
   toggleGameAlerts,
   togglePin,
-  togglePinnedScore,
   toggleReminder,
   toggleTeam
 } from "./sportsFollowsModel.js";
+import { togglePin as toggleScorePin } from "./sportsLive.js";
 import { buildMySports, timeline } from "./sportsRows.js";
 import {
   alertGamesOn,
@@ -296,9 +296,9 @@ test("scoring alerts: your team scores, a picked game, full time", () => {
 
 test("pinned scores: three at most, finished ones go after two minutes", () => {
   let pins = [];
-  ["a", "b", "c", "d"].forEach((id) => (pins = togglePinnedScore(pins, id)));
+  ["a", "b", "c", "d"].forEach((id) => (pins = toggleScorePin(pins, id).pins));
   assert.deepEqual(pins, ["b", "c", "d"]);
-  assert.deepEqual(togglePinnedScore(pins, "c"), ["b", "d"]);
+  assert.deepEqual(toggleScorePin(pins, "c").pins, ["b", "d"]);
   const marks = { over: new Map(), unseen: new Map() };
   const live = game("b", "football/nfl", BEARS, PACKERS, { state: "LIVE", a: 1, h: 0 });
   const done = game("c", "football/nfl", BEARS, PACKERS, { state: "POST", a: 1, h: 0 });

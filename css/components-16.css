@@ -528,6 +528,13 @@
   box-shadow: none !important;
 }
 
+/* Live TV (fork): a collection's Focus Glow (homeScreen collectionGlow.js). */
+.home-screen-shell
+  .home-poster-card.home-collection-card.has-focus-glow.focused
+  .home-poster-frame {
+  box-shadow: 0 0 48px var(--collection-glow) !important;
+}
+
 .home-screen-shell.home-layout-modern .home-poster-card.focused .home-poster-frame::before,
 .home-screen-shell.home-layout-modern .home-collection-card.focused .home-poster-frame::before {
   content: "";

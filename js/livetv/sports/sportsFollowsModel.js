@@ -397,13 +397,3 @@ export function followsInSport(f, sport) {
     words: []
   };
 }
-
-// ---- pinned scores (Android SportsLive.pins: up to three, in memory only) ------
-
-export const MAX_PINS = 3;
-
-/** Pins or unpins the game; a fourth pin replaces the oldest. */
-export function togglePinnedScore(pins, id) {
-  if (pins.indexOf(id) !== -1) return pins.filter((p) => p !== id);
-  return pins.concat(id).slice(-MAX_PINS);
-}

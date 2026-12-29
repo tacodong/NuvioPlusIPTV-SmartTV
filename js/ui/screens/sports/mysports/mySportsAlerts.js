@@ -11,7 +11,6 @@ import {
   SWITCH_WARNING,
   alertGamesOn,
   dueReminder,
-  hasScore,
   pinsToDrop,
   scoringAlerts,
   switchTime
@@ -352,64 +351,9 @@ async function tickScores() {
     });
     nextAlert();
   }
-  drawPins();
 }
 
-// ---- pinned scoreboards ------------------------------------------------------------------
-
-function pinStrip(ev) {
-  const sides = orderedSides(ev);
-  if (sides.length !== 2) return "";
-  const status = ev.state === "POST" ? "Final" : ev.status || "";
-  return `
-    <div class="mysports-pin">
-      <div class="mysports-pin-sides">${sides
-        .map((s) => {
-          const c = s.team.color || "#3a4150";
-          return `<span class="mysports-pin-side" style="background:${escapeHtml(c)}"><span class="mysports-pin-abbr">${escapeHtml(s.team.abbr || s.team.name)}</span><span class="mysports-pin-score">${escapeHtml(s.score || "")}</span></span>`;
-        })
-        .join("")}</div>
-      ${status ? `<div class="mysports-pin-status">${escapeHtml(status)}</div>` : ""}
-    </div>`;
-}
-
-// While the player is up (Live TV or a film), as Android shows them.
-function drawPins() {
-  if (typeof document === "undefined") return;
-  const settings = SportsRepository.settings();
-  const pins = SportsFollows.pinnedScores();
-  let playing = false;
-  try {
-    playing = Router.getCurrent && Router.getCurrent() === "player";
-  } catch (_) {
-    playing = false;
-  }
-  const show =
-    on() &&
-    pins.length > 0 &&
-    playing &&
-    sportsSetting(settings, "pinnedScores") &&
-    !settings.hideScores;
-  let node = document.getElementById("sports-pinned-scores");
-  if (!show) {
-    if (node) node.classList.remove("is-visible");
-    return;
-  }
-  const byId = new Map(events().map((ev) => [ev.id, ev]));
-  const html = pins
-    .map((id) => byId.get(id))
-    .filter((ev) => ev && hasScore(ev))
-    .map(pinStrip)
-    .join("");
-  if (!node) {
-    node = document.createElement("div");
-    node.id = "sports-pinned-scores";
-    node.className = "mysports-pins";
-    document.body.appendChild(node);
-  }
-  node.innerHTML = html;
-  node.classList.toggle("is-visible", Boolean(html));
-}
+// ---- pinned scoreboards (drawn by the player: overlay/sportsPlayerOverlay.js) ------------------------------------------------------------------
 
 // A finished game goes after two minutes; one that vanished from the lists after ten.
 function tidyPins() {
@@ -445,11 +389,7 @@ if (
     tickReminders();
   }, 5000);
   setInterval(tickReminders, REMINDER_TICK_MS);
-  setInterval(() => {
-    tidyPins();
-    drawPins();
-  }, REMINDER_TICK_MS);
+  setInterval(tidyPins, REMINDER_TICK_MS);
   setInterval(() => void tickScores(), SCORE_TICK_MS);
   setInterval(tickFeeds, FEED_TICK_MS);
-  SportsFollows.subscribe(drawPins);
 }

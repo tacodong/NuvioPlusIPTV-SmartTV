@@ -13,11 +13,10 @@
 
 import { LocalStore } from "../../core/storage/localStore.js";
 import * as Model from "./sportsFollowsModel.js";
+import { SportsLive } from "./sportsLive.js";
 
 const FOLLOWS_KEY = "nuvioIptv.sportsFollows.v1";
 const listeners = new Set();
-// Pinned scores are kept in memory only (Android): a new start clears them.
-let pinnedScores = [];
 
 function notify() {
   listeners.forEach((listener) => {
@@ -83,26 +82,26 @@ export const SportsFollows = {
     return this.update((f) => Model.toggleGameAlerts(f, ev, now));
   },
 
-  // ---- pinned scores (memory only) ----
+  // ---- pinned scores: one list with the player, in memory only (SportsLive.pins) ----
 
   pinnedScores() {
-    return pinnedScores.slice();
+    return SportsLive.pins.slice();
   },
 
   isPinned(eventId) {
-    return pinnedScores.indexOf(eventId) !== -1;
+    return SportsLive.pins.indexOf(eventId) !== -1;
   },
 
   /** Pins or unpins; true = it's pinned now. */
   togglePinnedScore(eventId) {
-    pinnedScores = Model.togglePinnedScore(pinnedScores, eventId);
+    const pinned = SportsLive.togglePin(eventId);
     notify();
-    return this.isPinned(eventId);
+    return pinned;
   },
 
   unpinScores(ids) {
     if (!ids.length) return;
-    pinnedScores = pinnedScores.filter((id) => ids.indexOf(id) === -1);
+    SportsLive.dropPins(ids);
     notify();
   }
 };

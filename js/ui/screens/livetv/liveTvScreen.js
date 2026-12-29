@@ -63,7 +63,7 @@ import { LiveTvGuide } from "../../../livetv/data/liveTvGuide.js";
 import { LiveTvSetupSync } from "../../../livetv/sync/liveTvSetupSyncService.js";
 import { SportsVideoWindow as video } from "../../../livetv/sports/sportsVideoWindow.js";
 import { normalizeServer, xtreamFromPlaylistUrl } from "../../../livetv/data/xtreamClient.js";
-import { LiveTvGuideDisplay } from "../../../livetv/data/liveTvGuideDisplay.js";
+import { LiveTvGuideDisplay, use12HourClock } from "../../../livetv/data/liveTvGuideDisplay.js";
 
 const ROUTE = "liveTv";
 const GUIDE_ROWS = 7;
@@ -180,20 +180,6 @@ const memory = {
   // The channel in the preview window, to bring back after full screen.
   preview: null
 };
-
-const USE_12_HOUR = (() => {
-  try {
-    return /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
-  } catch (_) {
-    return false;
-  }
-})();
-
-// The guide's 24-hour clock switch, or the TV's own setting.
-function use12HourClock() {
-  const choice = LiveTvGuideDisplay.get().use24HourClock;
-  return choice === null ? USE_12_HOUR : !choice;
-}
 
 function pad2(value) {
   return value < 10 ? `0${value}` : String(value);
@@ -1024,8 +1010,8 @@ export const LiveTvScreen = {
       const parts = [
         show("time") ? `${dayClock(programme.start)} – ${formatTime(programme.end)}` : "",
         live && show("left") ? timeLeftLabel(programme.end - now) : "",
-        show("category") && programme.category,
         display.showEpisodes && programme.episode,
+        show("category") && programme.category,
         display.smallHeader && show("channel") && channelLine,
         display.smallHeader && display.showPlaylist && sourceLabel(this.source)
       ].filter(Boolean);
@@ -3418,7 +3404,8 @@ export const LiveTvScreen = {
       source = xtream
         ? { type: "xtream", name: values.name || "", ...xtream }
         : { type: "m3u", name: values.name || "", url: values.url };
-      if (!xtream && values.epgUrl) source.epgUrl = values.epgUrl;
+      // An emptied link is saved as empty: an edit keeps whatever isn't given.
+      if (!xtream && (values.epgUrl || this.formOriginal)) source.epgUrl = values.epgUrl || "";
     }
     source.sportsOnly = this.formSportsOnly === true;
     this.saving = true;

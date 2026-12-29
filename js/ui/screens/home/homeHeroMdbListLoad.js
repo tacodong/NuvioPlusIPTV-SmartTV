@@ -33,7 +33,7 @@ export function ensureHeroMdbListRatings() {
     hero.heroSource === "liveTv" || // Live TV (fork)
     !settings.enabled ||
     !settings.showOnHero ||
-    !settings.apiKey ||
+    !mdbListRepository.credentialId(settings) ||
     !providers(settings)
   )
     return;
@@ -44,7 +44,7 @@ export function ensureHeroMdbListRatings() {
     previous &&
     previous.key === key &&
     previous.profile === profile &&
-    previous.apiKey === settings.apiKey &&
+    previous.credential === mdbListRepository.credentialId(settings) &&
     previous.providers === providers(settings) &&
     previous.loadToken === this.homeLoadToken
   ) {
@@ -57,7 +57,7 @@ export function ensureHeroMdbListRatings() {
   const request = {
     key,
     profile,
-    apiKey: settings.apiKey,
+    credential: mdbListRepository.credentialId(settings),
     providers: providers(settings),
     loadToken: this.homeLoadToken
   };
@@ -76,7 +76,7 @@ export function ensureHeroMdbListRatings() {
         identity(this.heroItem) !== key ||
         !currentSettings.enabled ||
         !currentSettings.showOnHero ||
-        currentSettings.apiKey !== request.apiKey ||
+        mdbListRepository.credentialId(currentSettings) !== request.credential ||
         providers(currentSettings) !== request.providers
       )
         return;

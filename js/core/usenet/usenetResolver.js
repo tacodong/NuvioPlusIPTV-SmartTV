@@ -125,6 +125,11 @@ function resolveSelection(stream = {}, context = {}) {
   return { season, episode, fileIdx, fileMustInclude };
 }
 
+/** Live TV (fork): whether this TV's engine takes the performance settings below. */
+export function hasUsenetEngineSettings() {
+  return Platform.getName() === "vega";
+}
+
 // The performance settings and NZB headers, which only that engine understands.
 function vegaEngineOptions(stream) {
   const hints = stream.behaviorHints || stream.raw?.behaviorHints;
@@ -234,7 +239,7 @@ export const UsenetResolver = {
     if (selection.fileIdx != null && selection.fileIdx >= 0)
       requestBody.fileIdx = selection.fileIdx;
     if (selection.fileMustInclude) requestBody.fileMustInclude = selection.fileMustInclude;
-    if (Platform.getName() === "vega") Object.assign(requestBody, vegaEngineOptions(stream));
+    if (hasUsenetEngineSettings()) Object.assign(requestBody, vegaEngineOptions(stream));
     try {
       const baseUrl = await localRuntimeBaseUrl();
       UsenetStartupDiagnostics.mark(trace, "engine_ready");

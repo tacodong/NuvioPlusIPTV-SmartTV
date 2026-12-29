@@ -1,6 +1,7 @@
 import { withRequestTimeout } from "../../core/network/requestTimeout.js";
 import { MDBLIST_API_BASE_URL } from "../../config.js";
 import { MdbListSettingsStore } from "../local/mdbListSettingsStore.js";
+import { MdbListAccount } from "./mdbListAccount.js";
 import { TmdbService } from "../../core/tmdb/tmdbService.js";
 import { parseMdbListMediaRatings } from "../../core/util/mdbListRatingStatus.js";
 
@@ -99,15 +100,37 @@ function cacheSet(cacheKey, result) {
   });
 }
 
-async function fetchRatings({ provider, mediaId, mediaType, apiKey }) {
+// Live TV (fork): a typed key, else the connected account (Android
+// MdbListRatingsClient.credential). `id` tells one from the other, no secret in it.
+function ratingsCredential(settings) {
+  const apiKey = String(settings.apiKey || "").trim();
+  if (apiKey) return { id: `key:${javaStringHash(apiKey)}`, apiKey };
+  if (!MdbListAccount.connected()) return null;
+  const scope = MdbListAccount.scope();
+  return { id: `account:${scope.profileId}:${scope.generation}`, scope };
+}
+
+async function fetchAccountRatings({ provider, mediaId, mediaType, scope }) {
+  const { payload } = await MdbListAccount.api(
+    scope,
+    `/${provider}/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}/`,
+    { query: { append_to_response: "keyword" } }
+  );
+  return payload;
+}
+
+async function fetchRatings({ provider, mediaId, mediaType, credential }) {
+  const { apiKey, scope } = credential;
   try {
-    const payload = await withRequestTimeout(async (signal) => {
-      const response = await fetch(
-        `${API_BASE_URL}/${provider}/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}?apikey=${encodeURIComponent(apiKey)}&append_to_response=keyword`,
-        { signal }
-      );
-      return response.ok ? response.json() : null;
-    }, 6000);
+    const payload = scope
+      ? await fetchAccountRatings({ provider, mediaId, mediaType, scope })
+      : await withRequestTimeout(async (signal) => {
+          const response = await fetch(
+            `${API_BASE_URL}/${provider}/${encodeURIComponent(mediaType)}/${encodeURIComponent(mediaId)}?apikey=${encodeURIComponent(apiKey)}&append_to_response=keyword`,
+            { signal }
+          );
+          return response.ok ? response.json() : null;
+        }, 6000);
     if (!payload) return null;
     const ratings = parseMdbListMediaRatings(payload);
     const hasRatings = Object.keys(PROVIDERS).some((key) => ratings[PROVIDERS[key].key] != null);
@@ -198,6 +221,11 @@ async function getCachedOrFetch(cacheKey, factory) {
 }
 
 export const mdbListRepository = {
+  /** What ratings are fetched with (changes with the key or account); "" when there's nothing. */
+  credentialId(settings = MdbListSettingsStore.get()) {
+    return ratingsCredential(settings)?.id || "";
+  },
+
   async validateApiKey(apiKey) {
     const trimmed = String(apiKey || "").trim();
     if (!trimmed) {
@@ -218,17 +246,17 @@ export const mdbListRepository = {
     if (!settings.enabled) {
       return null;
     }
-    const apiKey = String(settings.apiKey || "").trim();
-    if (!apiKey) {
+    const credential = ratingsCredential(settings);
+    if (!credential) {
       return null;
     }
 
     const mediaType = normalizeMediaType(itemType);
     const ref = await resolveMediaRef({ id: itemId }, itemId, itemType, mediaType);
     if (!ref) return null;
-    const cacheKey = `${ref.provider}:${mediaType}:${ref.mediaId}:${javaStringHash(apiKey)}`;
+    const cacheKey = `${ref.provider}:${mediaType}:${ref.mediaId}:${credential.id}`;
     const result = await getCachedOrFetch(cacheKey, () =>
-      fetchRatings({ ...ref, mediaType, apiKey })
+      fetchRatings({ ...ref, mediaType, credential })
     );
     return result?.ratings?.imdb ?? null;
   },
@@ -238,8 +266,8 @@ export const mdbListRepository = {
     if (!settings.enabled) {
       return null;
     }
-    const apiKey = String(settings.apiKey || "").trim();
-    if (!apiKey) {
+    const credential = ratingsCredential(settings);
+    if (!credential) {
       return null;
     }
     const providers = enabledProviders(settings);
@@ -250,9 +278,9 @@ export const mdbListRepository = {
     const mediaType = normalizeMediaType(meta?.apiType || fallbackItemType);
     const ref = await resolveMediaRef(meta, fallbackItemId, fallbackItemType, mediaType);
     if (!ref) return null;
-    const cacheKey = `${ref.provider}:${mediaType}:${ref.mediaId}:${javaStringHash(apiKey)}`;
+    const cacheKey = `${ref.provider}:${mediaType}:${ref.mediaId}:${credential.id}`;
     const result = await getCachedOrFetch(cacheKey, () =>
-      fetchRatings({ ...ref, mediaType, apiKey })
+      fetchRatings({ ...ref, mediaType, credential })
     );
     if (!result) return null;
     const selected = new Set(providers.map((provider) => provider.key));

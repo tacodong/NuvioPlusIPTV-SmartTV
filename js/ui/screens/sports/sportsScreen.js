@@ -660,6 +660,7 @@ export const SportsScreen = {
       events: this.allEvents,
       matches: this.matches,
       settings: overrides,
+      follows: SportsFollows.get(),
       now
     });
     const filtered = (events) =>

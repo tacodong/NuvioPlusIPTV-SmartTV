@@ -314,6 +314,34 @@ test("the page puts live games first, then coming up, then results", () => {
   assert.equal(page.liveCount, 1);
 });
 
+test("Only Games on My Channels leaves out games no channel shows, but not yours or results", () => {
+  const onChannel = nbaGame({ id: "1", state: "in", start: NOW - HOUR });
+  const nowhere = nflGame({ id: "2", start: NOW + 2 * HOUR });
+  const mine = nflGame({ id: "3", start: NOW + 3 * HOUR });
+  const done = { ...nflGame({ id: "4", start: NOW - 5 * HOUR }), state: "POST", status: "Final" };
+  const dayStart = Date.UTC(2026, 11, 21, 5, 0, 0);
+  const ids = (onlyOnMyChannels, matches) =>
+    buildSportsPage({
+      query: { day: 0, dayStart, dayEnd: dayStart + 24 * HOUR, sport: null, league: null },
+      events: [onChannel, nowhere, mine, done],
+      matches,
+      settings: { region: "US", onlyOnMyChannels },
+      follows: { teams: [], pins: [], leagues: [], reminders: [{ eventId: mine.id }] },
+      now: NOW
+    })
+      .dayEvents.map((ev) => ev.id)
+      .sort();
+  const found = new Map([
+    [onChannel.id, [{ channel: { id: "c" }, score: 90 }]],
+    [nowhere.id, []]
+  ]);
+  const all = [onChannel.id, nowhere.id, mine.id, done.id].sort();
+  assert.deepEqual(ids(false, found), all);
+  assert.deepEqual(ids(true, found), [onChannel.id, mine.id, done.id].sort());
+  // Nothing looked for yet: nothing is left out.
+  assert.deepEqual(ids(true, new Map()), all);
+});
+
 // SportsMatcherPlaybackTest.kt / Android 1.2.0 parity.
 test("regional NBC aliases stay in their market even with identical generic sports listings", () => {
   const game = nflGame();

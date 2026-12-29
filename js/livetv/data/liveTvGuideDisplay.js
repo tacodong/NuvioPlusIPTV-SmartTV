@@ -120,3 +120,17 @@ export const LiveTvGuideDisplay = {
     return this.update({ [key]: values[(at + 1) % values.length] });
   }
 };
+
+const TV_USES_12_HOUR = (() => {
+  try {
+    return /am|pm/i.test(new Date(2020, 0, 1, 13, 0).toLocaleTimeString());
+  } catch (_) {
+    return false;
+  }
+})();
+
+// The guide's 24-hour clock switch, or the TV's own setting until it's changed.
+export function use12HourClock() {
+  const choice = LiveTvGuideDisplay.get().use24HourClock;
+  return choice === null ? TV_USES_12_HOUR : !choice;
+}
