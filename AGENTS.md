@@ -2,6 +2,10 @@
 
 For Claude Code, Codex and any other coding agent working in this fork. `CLAUDE.md` imports this file. This file belongs to the fork only: leave it out of pull requests to the upstream projects.
 
+## Matching the Android TV app
+
+Android TV is the reference for every screen. Read [docs/iptv/android-tv-gaps.md](docs/iptv/android-tv-gaps.md) before you change one: it links to the full comparison and says which bugs are fixed and which are open. Update it when that changes.
+
 ## Features shared with the other forks
 
 [tacodong/nuvio-fork-features](https://github.com/tacodong/nuvio-fork-features) holds the features this fork shares with the Android TV fork (`tacodong/NuvioPlusIPTV`) and the Desktop fork (`tacodong/NuvioPlusIPTV-Desktop`): a spec, fixtures and tokens for each feature, pure Kotlin logic for the Kotlin forks, and master strings. Read its `AGENTS.md` for how to work with it.
