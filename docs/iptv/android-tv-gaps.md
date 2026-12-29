@@ -8,7 +8,7 @@ For whoever picks this up next. On December 29, 2026 the Samsung and LG app (1.1
 
 ## Bugs
 
-All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. Only Focus Glow has been seen working on a TV (LG G2, December 29, 2026); the rest are untested there. "Before" is how 1.12.0 behaves.
+All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. Three have been checked on a TV (LG G2, December 29, 2026): the Sports filter (1), a pinned score in a channel (6) and Focus Glow on (7). The rest are untested there. "Before" is how 1.12.0 behaves.
 
 | #   | Before                                                           | Now                                                                               | Where                                              |
 | --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -24,9 +24,18 @@ All nine were fixed in code in [pull request 20](https://github.com/tacodong/Nuv
 
 ### Try on a TV
 
-- Sports with "Only Games on My Channels" on; pin a score from a game page, then open a channel and a film.
+- A score pinned from a game page should also show during a film. It works in a channel opened from Sports.
+- The player's times on a TV set to 24 hours, with the guide's clock switch never changed.
+- Category and episode numbers in the guide, clearing a guide link, the Tracking Ratings label and the hidden Usenet settings.
 - Turn Focus Glow off for a collection; its cards should stop glowing. On works.
 - MDBList ratings with an account connected and no key typed.
+
+**Testing tip:** twice on the LG the app went to the background (`document.hidden` is true) within six minutes, and simulated keys then did nothing. The cause isn't known: it may be the TV's screen saver or someone using the remote. Launching the app again wasn't enough; closing it first was.
+
+### Seen on the LG, not fixed
+
+- Sports settings: Back pressed about 1.5 seconds after changing a switch did nothing, twice. A second press, or waiting 3 seconds, closed the panel. Only simulated keys were used, so try it with a remote first.
+- Player opened from Sports: the "Games · Multiview" hint covers part of the clock.
 
 ### Still different after the fixes
 
