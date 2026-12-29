@@ -20,16 +20,26 @@ test("Focus Glow gives a collection's cards a steady color, and off gives none",
   assert.equal(collectionGlowColor("Movies:Mine"), collectionGlowColor("Movies:Mine"));
   assert.notEqual(collectionGlowColor("Movies:Mine"), collectionGlowColor("Shows:Mine"));
 
-  const card = (focusGlowEnabled) => {
+  const card = (focusGlowEnabled, folder = {}) => {
     const collection = { id: "c", title: "Mine", focusGlowEnabled };
-    return createPosterCardMarkup({ id: "f", folderId: "f", title: "Movies" }, 0, 0, "movie", {
-      rowKind: "collection",
-      collectionId: "c",
-      collectionTitle: "Mine",
-      collection
-    });
+    return createPosterCardMarkup(
+      { id: "f", folderId: "f", title: "Movies", ...folder },
+      0,
+      0,
+      "movie",
+      {
+        rowKind: "collection",
+        collectionId: "c",
+        collectionTitle: "Mine",
+        collection
+      }
+    );
   };
   assert.match(card(true), /has-focus-glow" style="--collection-glow: rgba\(/);
   assert.match(card(undefined), /has-focus-glow/);
   assert.doesNotMatch(card(false), /has-focus-glow|--collection-glow/);
+  // Hidden titles still tell the cards apart.
+  const color = (title) =>
+    /--collection-glow: ([^"]+)/.exec(card(true, { title, hideTitle: true }))[1];
+  assert.notEqual(color("Movies"), color("Shows"));
 });

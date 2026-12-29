@@ -8,7 +8,7 @@ For whoever picks this up next. On December 29, 2026 the Samsung and LG app (1.1
 
 ## Bugs
 
-All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. **None has been tried on a TV yet.** "Before" is how 1.12.0 behaves.
+All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. Only Focus Glow has been seen working on a TV (LG G2, December 29, 2026); the rest are untested there. "Before" is how 1.12.0 behaves.
 
 | #   | Before                                                           | Now                                                                               | Where                                              |
 | --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -25,7 +25,7 @@ All nine were fixed in code in [pull request 20](https://github.com/tacodong/Nuv
 ### Try on a TV
 
 - Sports with "Only Games on My Channels" on; pin a score from a game page, then open a channel and a film.
-- Highlight a collection card on Home with Focus Glow on and off.
+- Turn Focus Glow off for a collection; its cards should stop glowing. On works.
 - MDBList ratings with an account connected and no key typed.
 
 ### Still different after the fixes
