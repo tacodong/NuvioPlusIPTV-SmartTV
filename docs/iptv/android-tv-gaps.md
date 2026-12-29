@@ -8,17 +8,47 @@ For whoever picks this up next. On December 29, 2026 the Samsung and LG app (1.1
 
 ## Bugs
 
-| #   | Problem                                                                                                         | Status |
-| --- | --------------------------------------------------------------------------------------------------------------- | ------ |
-| 1   | Sports: "Only Games on My Channels" is saved, but nothing reads it.                                             | Open   |
-| 2   | Guide: the Category and Episode numbers switches do nothing, because the guide readers never keep those values. | Open   |
-| 3   | Playlists: clearing an M3U playlist's guide link keeps the old link.                                            | Open   |
-| 4   | Live TV player: 12-hour times on a 24-hour TV until the clock switch is changed.                                | Open   |
-| 5   | Tracking: the Ratings row says "Off" when Trakt is chosen.                                                      | Open   |
-| 6   | Sports: scores pinned on the game page and in the player are two separate lists.                                | Open   |
-| 7   | Collections: the Focus Glow switch does nothing.                                                                | Open   |
-| 8   | Usenet: engine settings are shown on Samsung and LG but never sent to the engine.                               | Open   |
-| 9   | MDBList: a connected account gives no ratings; only a typed key does.                                           | Open   |
+All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. **None has been tried on a TV yet.** "Before" is how 1.12.0 behaves.
+
+| #   | Before                                                           | Now                                                                               | Where                                              |
+| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- |
+| 1   | Sports: "Only Games on My Channels" did nothing.                 | Games none of your channels show are left out. Results and games you follow stay. | `sportsPage.js`                                    |
+| 2   | Guide: the Category and Episode numbers switches did nothing.    | Both are read from XMLTV guides.                                                  | `xmltvParser.js`                                   |
+| 3   | Clearing an M3U playlist's guide link kept the old link.         | The link is cleared on that TV.                                                   | `liveTvScreen.js` (`saveForm`)                     |
+| 4   | The Live TV player showed 12-hour times on a 24-hour TV.         | It follows the TV until the switch is changed, like the guide.                    | `liveTvGuideDisplay.js` (`use12HourClock`)         |
+| 5   | Tracking: Ratings said "Off" with Trakt chosen.                  | It says Trakt.                                                                    | `trackingSettingsMethods.js`                       |
+| 6   | Scores pinned on the game page and in the player were two lists. | One list of up to three, drawn by the player only.                                | `sportsLive.js` (`pins`), `sportsPlayerOverlay.js` |
+| 7   | The collection Focus Glow switch did nothing.                    | The highlighted card glows in Modern and Grid.                                    | `collectionGlow.js`, `components-16.css`           |
+| 8   | Usenet engine settings were shown but had no effect.             | Hidden on Samsung and LG. Saved values are kept.                                  | `usenetResolver.js` (`hasUsenetEngineSettings`)    |
+| 9   | MDBList: a connected account gave no ratings.                    | A typed key is used first, then the account.                                      | `mdbListRepository.js` (`ratingsCredential`)       |
+
+### Try on a TV
+
+- Sports with "Only Games on My Channels" on; pin a score from a game page, then open a channel and a film.
+- Highlight a collection card on Home with Focus Glow on and off.
+- MDBList ratings with an account connected and no key typed.
+
+### Still different after the fixes
+
+- Focus Glow takes its color from the collection's name. Android uses the artwork, whose pixels a TV web page can't read from other sites.
+- The hidden Usenet settings need support in the TV's own engine before they can come back.
+- The UFC page lists every event, even with "Only Games on My Channels" on.
+- A guide link isn't part of Live TV sync, so clearing or changing it on one TV doesn't change another.
+- Category and episode numbers come from XMLTV guides only, not from Xtream's own short listings.
+- If MDBList says "too many requests", Home's top title can stay without ratings until Home loads again.
+
+### Reported while reading, not confirmed
+
+Check each one before changing anything.
+
+- Usenet "Hide duplicates" seems to be read by nothing.
+- A title page that fails to load has no Retry and shows Italian text (`metaDetailsScreenMethods-03-load-detail.js`).
+- Live TV search mentions On Demand, which this app doesn't have.
+- Subtitle Defaults also resets the subtitle delay.
+- Turning off Sports in the menu can silence score alerts; those alerts can also ignore Score Delay.
+- Delete confirmations highlight Delete first.
+- Simkl's sort is labelled "Trakt Order".
+- "Watch replay" can appear for a show that's still on.
 
 ## Missing features
 
