@@ -402,6 +402,10 @@ async function stageTizenPluginService() {
       path.join(stagingDir, "services/phone-config.cjs")
     ),
     cp(
+      path.join(rootDir, "services/youtube-video.cjs"),
+      path.join(stagingDir, "services/youtube-video.cjs")
+    ),
+    cp(
       path.join(rootDir, tizenPluginServiceSourceRelativePath),
       path.join(stagingDir, tizenPluginServiceSourceRelativePath)
     ),

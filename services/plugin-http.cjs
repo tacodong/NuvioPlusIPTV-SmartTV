@@ -1342,6 +1342,8 @@ function createPluginHttpServer(options) {
       response.end();
       return;
     }
+    // Live TV (fork): YouTube's video for NuTube and Music.
+    if (require("./youtube-video.cjs").handle(request, response)) return;
     if (request.url === "/poster-config" && request.method === "POST") {
       readBody(request, function (bodyError, payload) {
         if (bodyError) return send(response, 400, { returnValue: false });
@@ -1556,6 +1558,7 @@ function createPluginHttpServer(options) {
       require("./custom-poster-config.cjs").stopAll();
       require("./subtitle-font-upload.cjs").stopAll();
       require("./phone-config.cjs").stopAll();
+      require("./youtube-video.cjs").close();
     } catch (_) {}
     destroyRouteAgents(networkState);
   });

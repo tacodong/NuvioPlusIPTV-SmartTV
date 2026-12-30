@@ -40,6 +40,11 @@ How two of the checks were done: Focus Glow off was set in memory only, and the 
 ### Seen on the LG, not fixed
 
 - Player opened from Sports: the "Games · Multiview" hint covers part of the clock.
+- NuTube cards say "Resume", but the video starts from the beginning.
+
+### NuTube and Music: "This video stopped loading"
+
+Found and fixed on December 30, 2026. YouTube's video links only work from the internet address that asked for them. The helper asks over IPv4, but a TV that also has IPv6 fetches the video over IPv6, and YouTube answers 403. Asking over IPv6 isn't the answer: YouTube wants a sign-in for some videos there. So after a 403, NuTube and Music get the video through the helper, which always uses IPv4 (`youtubeVideo.js`, `services/youtube-video.cjs`). On the LG this carried 4K at about 150 Mbps.
 
 ### Still different after the fixes
 
