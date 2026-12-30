@@ -6,6 +6,7 @@ import { hlsJsEngine } from "../core/player/engines/hlsJsEngine.js";
 import { ProfileManager } from "../core/profile/profileManager.js";
 import { LocalStore } from "../core/storage/localStore.js";
 import { YouTube, readThroughHelper } from "../nutube/youtubeClient.js";
+import { openVideoRequest, switchToHelper } from "../nutube/youtubeVideo.js";
 import { PlaylistLoader } from "../nutube/youtubePlaylistLoader.js";
 import { loadStreamingLibs } from "../runtime/loadStreamingLibs.js";
 import { isAmbientTrailerPlaying } from "../ui/ambient/ambientPlaybackPolicy.js";
@@ -163,12 +164,21 @@ function attach(url) {
   makeAudio();
   hls = hlsJsEngine.create({
     pLoader: PlaylistLoader,
+    xhrSetup: openVideoRequest,
     startPosition: startAt > 0 ? startAt : -1,
     maxBufferLength: 60,
     backBufferLength: 30
   });
   let recovered = false;
+  const own = hls;
   hls.on(Hls.Events.ERROR, (_event, data) => {
+    if (hls !== own) return;
+    // Without waiting for hls.js to give up on the link.
+    if (switchToHelper(data)) {
+      release();
+      void begin();
+      return;
+    }
     if (!data?.fatal) return;
     if (data.type === Hls.ErrorTypes.MEDIA_ERROR && !recovered) {
       recovered = true;

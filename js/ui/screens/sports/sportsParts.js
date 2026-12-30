@@ -214,7 +214,8 @@ export function channelLogo(channel) {
   const words = String(channel?.name || "")
     .replace(/^[A-Z]{2,3}\s*[:|-]\s*/, "")
     .split(/\s+/)
-    .filter(Boolean);
+    // A word that starts with an emoji or a sign has no first letter to show.
+    .filter((w) => /^[0-9A-Za-z\u00c0-\u02af\u0370-\u1fff\u3040-\u9fff\uac00-\ud7af]/.test(w));
   return `<span class="sports-logo-initials">${escapeHtml(
     words
       .slice(0, 2)

@@ -8,7 +8,7 @@ For whoever picks this up next. On December 29, 2026 the Samsung and LG app (1.1
 
 ## Bugs
 
-All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. **None has been tried on a TV yet.** "Before" is how 1.12.0 behaves.
+All nine were fixed in code in [pull request 20](https://github.com/tacodong/NuvioPlusIPTV-SmartTV/pull/20), after 1.12.0. Five have been checked on a TV (LG G2, December 29 and 30, 2026): the Sports filter (1), the player clock in 12 and 24 hours (4), pinned scores in a channel and over a show (6), Focus Glow on and off (7) and the hidden Usenet settings (8). The other four need something that TV doesn't have; see below. "Before" is how 1.12.0 behaves.
 
 | #   | Before                                                           | Now                                                                               | Where                                              |
 | --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -24,9 +24,27 @@ All nine were fixed in code in [pull request 20](https://github.com/tacodong/Nuv
 
 ### Try on a TV
 
-- Sports with "Only Games on My Channels" on; pin a score from a game page, then open a channel and a film.
-- Highlight a collection card on Home with Focus Glow on and off.
-- MDBList ratings with an account connected and no key typed.
+- Category and episode numbers in the guide (2): needs a playlist with an XMLTV guide. The playlist on the LG tested uses Xtream's short listings, which have neither.
+- Clearing a guide link (3): needs an M3U playlist with a guide link.
+- The Tracking Ratings label (5): needs Trakt connected. The Ratings row is hidden with no rating service connected, as it was there.
+- MDBList ratings (9): needs an account connected and no key typed.
+- The player's times on a 24-hour TV with the guide's 24-hour switch never changed.
+
+How two of the checks were done: Focus Glow off was set in memory only, and the pinned score came from an upcoming game made to look live, since none was live.
+
+**Testing tips for the LG**
+
+- Only one task can use the TV at a time. On December 29 the app kept going to the background (`document.hidden` is true) because a Roku on the same TV was being tested and took the screen. Check `document.hidden` before each step: simulated keys and screen changes stall while it's true.
+- Send a simulated key's `keyup` to whatever is focused at that moment. If the `keydown` removed the element, a `keyup` sent to that element is lost and the next Back is ignored. That is the test's fault, not the app's.
+
+### Seen on the LG, not fixed
+
+- Player opened from Sports: the "Games · Multiview" hint covers part of the clock.
+- NuTube cards say "Resume", but the video starts from the beginning.
+
+### NuTube and Music: "This video stopped loading"
+
+Found and fixed on December 30, 2026. YouTube's video links only work from the internet address that asked for them. The helper asks over IPv4, but a TV that also has IPv6 fetches the video over IPv6, and YouTube answers 403. Asking over IPv6 isn't the answer: YouTube wants a sign-in for some videos there. So after a 403, NuTube and Music get the video through the helper, which always uses IPv4 (`youtubeVideo.js`, `services/youtube-video.cjs`). On the LG this carried 4K at about 150 Mbps.
 
 ### Still different after the fixes
 

@@ -80,7 +80,7 @@ export function createPosterCardMarkup(
     // Live TV (fork): Focus Glow, a switch in the collection's settings.
     const focusGlow =
       (rowData?.collection?.focusGlowEnabled ?? rowData?.focusGlowEnabled ?? item?.focusGlowEnabled) !== false
-        ? collectionGlowColor(`${collectionDisplayTitle}:${collectionItem.collectionTitle || ""}`)
+        ? collectionGlowColor(`${collectionItem.rawTitle}:${collectionItem.collectionTitle || ""}`)
         : "";
     const contentMarkup = visualSrc
       ? `<img class="content-poster" ${buildLazyImageAttributes(visualSrc, { defer: deferPosterImages })} alt="" />`

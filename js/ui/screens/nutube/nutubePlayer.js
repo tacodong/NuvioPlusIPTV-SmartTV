@@ -13,6 +13,7 @@ import {
   pickCaptionTrack
 } from "../../../nutube/youtubeCaptions.js";
 import { YouTube } from "../../../nutube/youtubeClient.js";
+import { openVideoRequest, switchToHelper } from "../../../nutube/youtubeVideo.js";
 import { levelForHeight, qualityChoices, qualityHeight } from "../../../nutube/youtubePlaylist.js";
 import { PlaylistLoader } from "../../../nutube/youtubePlaylistLoader.js";
 import { loadStreamingLibs } from "../../../runtime/loadStreamingLibs.js";
@@ -114,6 +115,7 @@ export class NuTubePlayer {
     const Hls = hlsJsEngine.getConstructor();
     const hls = hlsJsEngine.create({
       pLoader: PlaylistLoader,
+      xhrSetup: openVideoRequest,
       autoStartLoad: false,
       startPosition: position > 0 ? position : -1,
       testBandwidth: false,
@@ -130,6 +132,18 @@ export class NuTubePlayer {
     });
     hls.on(Hls.Events.LEVEL_SWITCHED, () => this.renderBar());
     hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (this.hls !== hls) return;
+      // Without waiting for hls.js to give up on the link.
+      if (switchToHelper(data)) {
+        // The place in the video is gone once hls.js lets go.
+        const at = this.info.live ? 0 : this.video.currentTime || position;
+        hls.destroy();
+        this.hls = null;
+        this.loading = true;
+        this.renderStatus();
+        void this.start(at);
+        return;
+      }
       if (data?.fatal) this.recover(data, Hls);
     });
     hls.loadSource(this.info.url);
