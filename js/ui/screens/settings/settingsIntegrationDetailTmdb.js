@@ -1,5 +1,6 @@
 import { TMDB_API_KEY } from "../../../config.js";
 import { checkTmdbKey, readPersonalTmdbKey, savePersonalTmdbKey } from "../../../core/tmdb/personalTmdbKey.js";
+import { openTmdbKeyPhoneConfig, tmdbKeyProblem } from "./settingsTmdbKeyPhone.js";
 import * as internals from "./settingsScreenContext.js";
 
 export function renderTmdbIntegrationDetail(model) {
@@ -80,17 +81,13 @@ export function renderTmdbIntegrationDetail(model) {
         await this.render({ refreshModel: false });
         const result = await checkTmdbKey(key);
         if (result === "ok") return keep(key);
-        say(
-          result === "format"
-            ? t("tmdb_key_format", {}, "Use the API Key: 32 letters (a-f) and numbers. The longer Read Access Token won't work here.")
-            : result === "invalid"
-              ? t("tmdb_key_invalid", {}, "TMDB doesn't accept this key. Check it for typos.")
-              : t("tmdb_key_network", {}, "Couldn't reach TMDB to check the key. Try again."),
-          "error"
-        );
+        say(tmdbKeyProblem(result), "error");
         return false;
       }
     });
+  });
+  this.actionMap.set("integration:tmdb:keyPhone", () => {
+    void openTmdbKeyPhoneConfig(this, "integration:tmdb:keyPhone");
   });
   this.actionMap.set("integration:tmdb:language", () => {
     this.openOptionDialog({
@@ -145,6 +142,11 @@ export function renderTmdbIntegrationDetail(model) {
                 : TMDB_API_KEY
                   ? t("tmdb_key_built_in", {}, "Built in")
                   : t("mdblist_not_set", {}, "Not set")
+            })}
+            ${this.renderActionRow({
+              focusKey: "integration:tmdb:keyPhone",
+              title: t("tmdb_key_phone", {}, "Enter key from your phone"),
+              subtitle: t("tmdb_key_phone_subtitle", {}, "Scan a code, then paste your TMDB key.")
             })}
             ${this.renderToggleRow({
               focusKey: "integration:tmdb:modernHome",
