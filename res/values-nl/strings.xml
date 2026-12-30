@@ -529,6 +529,7 @@
     <string name="stream_finding_source">Streambron zoeken</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s weergaven</string>
     <string name="stream_type_external">Extern</string>
     <string name="stream_player_picker_title">Welke speler moet worden gebruikt?</string>
     <string name="stream_player_internal">Intern</string>

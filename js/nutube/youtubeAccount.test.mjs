@@ -18,7 +18,9 @@ const { isEligibleBackupKey } = await import("../core/storage/localStoreBackup.j
 const { ProfileManager } = await import("../core/profile/profileManager.js");
 const { YouTubeAccount, askAccount, findTvAppIds, findTvAppScript } =
   await import("./youtubeAccount.js");
-const { parseFollowed, parseTvPage, tvContinuationOf } = await import("./youtubeTvPages.js");
+const { parseFollowed, parseTiles, parseTvPage, tvContinuationOf } =
+  await import("./youtubeTvPages.js");
+const { MediaScreenBase } = await import("../ui/screens/nutube/mediaScreenBase.js");
 
 let asked = [];
 let answer = () => ({ status: 500, body: "" });
@@ -216,6 +218,75 @@ test("the account's pages become rows, a list, channels and what comes next", ()
   assert.deepEqual(
     parseFollowed(reply).channels.map((channel) => channel.id),
     ["UC1"]
+  );
+});
+
+test("a tile's details are cut at blank texts, and a count after the play picture gets its word", () => {
+  const item = (simpleText, label) => ({
+    lineItemRenderer: {
+      text: { simpleText, ...(label && { accessibility: { accessibilityData: { label } } }) }
+    }
+  });
+  const gap = item(" \u00a0 ");
+  const play = { lineItemRenderer: { icon: { iconType: "PLAY_ARROW_OUTLINED" } } };
+  const read = (items, extra) => {
+    const video = tile("v1", "VIDEO", "One", [], extra);
+    video.tileRenderer.metadata.tileMetadataRenderer.lines = [{ lineRenderer: { items } }];
+    const { channel, meta } = parseTiles(video)[0];
+    return [channel, meta];
+  };
+  const counted = (...count) => [
+    item("NBA on ESPN"),
+    gap,
+    play,
+    item(...count),
+    gap,
+    item("1h ago", "1 hour ago")
+  ];
+  assert.deepEqual(read(counted("4.6K", "4.6 thousand views")), [
+    "NBA on ESPN",
+    "4.6K views · 1h ago"
+  ]);
+  assert.deepEqual(read(counted("1", "1 view")), ["NBA on ESPN", "1 view · 1h ago"]);
+  assert.deepEqual(read(counted("12")), ["NBA on ESPN", "12 views · 1h ago"]);
+  const live = { style: "LIVE" };
+  assert.deepEqual(read([item("NASA"), gap, play, item("2.1K", "2.1 thousand watching")], live), [
+    "NASA",
+    "2.1 thousand watching"
+  ]);
+  assert.deepEqual(read([item("NASA"), gap, play, item("2.1K")], live), ["NASA", "2.1K"]);
+  // The picture alone doesn't cut.
+  assert.deepEqual(read([item("NASA"), play, item("5K")]), ["NASA 5K views", ""]);
+});
+
+test("later parts of History fill the last row, and another tab starts at its top", async () => {
+  const cards = (from, count) =>
+    Array.from({ length: count }, (_, i) => ({ kind: "video", id: `v${from + i}` }));
+  const view = {
+    type: "topic",
+    tab: "history",
+    items: cards(0, 7),
+    next: "more",
+    row: 1,
+    cols: {}
+  };
+  const screen = {
+    ...MediaScreenBase,
+    destroyed: true,
+    views: [view],
+    // The first one repeats the last card of the part before.
+    readMore: async () => ({ shelves: [], items: cards(6, 6), next: "" }),
+    readView: async () => {}
+  };
+  await screen.loadMore(view);
+  assert.deepEqual(
+    screen.rows(view).map((row) => row.items.length),
+    [5, 5, 2]
+  );
+  screen.openTab("playlists");
+  assert.deepEqual(
+    [screen.view().tab, screen.view().row, screen.view().cols],
+    ["playlists", 0, {}]
   );
 });
 

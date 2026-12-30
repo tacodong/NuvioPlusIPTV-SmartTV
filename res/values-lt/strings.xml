@@ -639,6 +639,7 @@
     <string name="stream_finding_source">Ieškoma srauto šaltinio</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s peržiūrų</string>
     <string name="stream_type_external">Išorinis</string>
     <string name="stream_player_picker_title">Kuris grotuvas turėtų būti naudojamas?</string>
     <string name="stream_player_internal">Vidinis</string>

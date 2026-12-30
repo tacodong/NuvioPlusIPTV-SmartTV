@@ -514,6 +514,7 @@
     <string name="player_stream_fallback_exhausted">Nu mai există stream-uri funcționale. Alege altă sursă sau reîncearcă.</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s vizionări</string>
     <string name="stream_type_external">Extern</string>
     <string name="stream_player_picker_title">Ce player vrei să folosești?</string>
     <string name="stream_player_internal">Intern</string>
