@@ -26,13 +26,13 @@ All nine were fixed in code in [pull request 20](https://github.com/tacodong/Nuv
 
 - A score pinned from a game page should also show during a film. It works in a channel opened from Sports.
 - The player's times with the guide set to 24-hour, and on a 24-hour TV with that switch never changed. With the guide set to 12-hour they match.
-- Category and episode numbers in the guide, clearing a guide link, the Tracking Ratings label and the hidden Usenet settings.
+- Category and episode numbers in the guide, clearing a guide link, the Tracking Ratings label and the hidden Usenet settings. The Ratings row only appears with Trakt, Simkl or MDBList connected; it was missing on the profile tested.
 - Turn Focus Glow off for a collection; its cards should stop glowing. On works.
 - MDBList ratings with an account connected and no key typed.
 
 **Testing tips for the LG**
 
-- The app often went to the background (`document.hidden` is true) soon after opening, from 2 seconds to 6 minutes, with nobody using the TV. The cause isn't known. Check `document.hidden` before each step: simulated keys and screen changes stall while it's true. Closing the app and launching it again brings it back, though not always for long.
+- The app often went to the background (`document.hidden` is true) soon after opening, from 2 seconds to 6 minutes, with nobody using the TV. The cause isn't known. Check `document.hidden` before each step: simulated keys and screen changes stall while it's true. Closing the app and launching it again brings it back, though not always for long. Later that day it opened in the background six times in a row, each time before any key was sent, so the simulated keys aren't the cause. Nothing found in the app's code sends it there. LG's tools (`ares-device`) can't capture this TV's whole screen, so look at the TV to see what's in front.
 - Send a simulated key's `keyup` to whatever is focused at that moment. If the `keydown` removed the element, a `keyup` sent to that element is lost and the next Back is ignored. That is the test's fault, not the app's.
 
 ### Seen on the LG, not fixed
