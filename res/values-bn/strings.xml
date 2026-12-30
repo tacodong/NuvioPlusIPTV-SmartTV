@@ -1414,6 +1414,7 @@
     <string name="enginefs_resolution_failed">এই টরেন্ট স্ট্রিম শুরু করা যায়নি।</string>
     <string name="stream_type_torrent">টরেন্ট</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s ভিউ</string>
     <string name="p2p_consent_title">P2P স্ট্রিমিং</string>
     <string name="p2p_consent_body">এই স্ট্রিম পিয়ার-টু-পিয়ার (P2P) প্রযুক্তি ব্যবহার করে। P2P চালু করার মাধ্যমে আপনি স্বীকার করছেন ও সম্মত হচ্ছেন যে:
 

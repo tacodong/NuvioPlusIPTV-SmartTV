@@ -1500,6 +1500,7 @@
     <string name="debrid_resolution_failed">Nuk mund të zgjidhej ky transmetim Debrid.</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s shikime</string>
     <string name="p2p_consent_title">Transmetim P2P</string>
     <string name="p2p_consent_body">Ky transmetim përdor teknologjinë peer-to-peer (P2P). Duke aktivizuar P2P, pranon dhe konfirmon se:\n\n\u2022 Adresa jote IP do të jetë e dukshme për pjesëmarrësit e tjerë në rrjet\n\u2022 Je vetëm ti përgjegjës për përmbajtjen që qasesh\n\u2022 Konfirmon se ke të drejtën ligjore për ta transmetuar këtë përmbajtje në juridiksionin tënd\n\u2022 Nuvio nuk hoston, shpërndan apo kontrollon asnjë përmbajtje P2P\n\u2022 Nuvio nuk mban përgjegjësi për pasoja ligjore që mund të lindin nga përdorimi yt i transmetimit P2P\n\nKëtë veçori e përdor tërësisht me rrezikun tënd. P2P mund të çaktivizohet në çdo kohë te Cilësimet.</string>
     <string name="p2p_consent_enable">Aktivizo P2P</string>

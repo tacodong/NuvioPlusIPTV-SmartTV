@@ -629,6 +629,7 @@
     <string name="stream_finding_source">स्ट्रीम सोर्स खोजा जा रहा है</string>
     <string name="stream_type_torrent">टोरेंट</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s व्यू</string>
     <string name="stream_type_external">एक्सटर्नल</string>
     <string name="stream_player_picker_title">कौन सा प्लेयर उपयोग किया जाए?</string>
     <string name="stream_player_internal">इंटरनल</string>

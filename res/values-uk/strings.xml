@@ -1486,6 +1486,7 @@
     <string name="debrid_resolution_failed">Не вдалося отримати цей потік Debrid.</string>
     <string name="stream_type_torrent">Торент</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s переглядів</string>
     <string name="p2p_consent_title">P2P Стримінг</string>
     <string name="p2p_consent_body">Цей потік використовує технологію P2P. Вмикаючи P2P, ви визнаєте та погоджуєтесь з тим, що:\n\n\u2022 Ваша IP-адреса буде видима іншим учасникам мережі\n\u2022 Ви несете повну відповідальність за контент, до якого звертаєтесь\n\u2022 Ви підтверджуєте законність стримінгу у вашій юрисдикції\n\u2022 Nuvio не розміщує, не розповсюджує та не контролює P2P-контент\n\u2022 Nuvio не несе відповідальності за юридичні наслідки\n\nВи використовуєте цю функцію на власний ризик. P2P можна вимкнути в Налаштуваннях.</string>
     <string name="p2p_consent_enable">Увімкнути P2P</string>
