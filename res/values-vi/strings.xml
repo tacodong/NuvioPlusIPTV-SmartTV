@@ -538,6 +538,7 @@
     <string name="stream_finding_source">Đang tìm nguồn phát</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s lượt xem</string>
     <string name="stream_type_external">Bên ngoài</string>
     <string name="stream_player_picker_title">Dùng trình phát nào?</string>
     <string name="stream_player_internal">Bên trong</string>

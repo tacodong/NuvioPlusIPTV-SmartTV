@@ -640,6 +640,7 @@
     <string name="stream_finding_source">Wyszukiwanie źródła strumienia</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s wyświetleń</string>
     <string name="stream_type_external">Zewnętrzny</string>
     <string name="stream_player_picker_title">Którego odtwarzacza użyć?</string>
     <string name="stream_player_internal">Wbudowany</string>

@@ -1,5 +1,6 @@
 // NuTube (fork): the signed-in account's own pages. YouTube's TV app gets them as
 // "tiles", unlike the web pages in youtubeParse.js.
+import { I18n } from "../i18n/index.js";
 import { askAccount } from "./youtubeAccount.js";
 import { findAll, textOf, thumbnailUrl } from "./youtubeParse.js";
 
@@ -19,17 +20,37 @@ function imageOf(node) {
   return url.startsWith("//") ? `https:${url}` : url;
 }
 
-/** The words under a tile, cut where YouTube puts its dots: ["NASA", "2M views", "1 day ago"]. */
-function wordsOf(details) {
+/** "4.6K" as "4.6K views". Small numbers and live streams use YouTube's own words. */
+function viewsOf(count, text, live) {
+  const said = String(text?.accessibility?.accessibilityData?.label || "").trim();
+  if (said && (live || /^\d+$/.test(count))) return said;
+  return live ? count : I18n.t("nutube_views", [count], { fallback: "%1$s views" });
+}
+
+/**
+ * The words under a tile, cut where YouTube puts a dot or a blank text:
+ * ["NASA", "2M views", "1 day ago"]. After a "play" picture comes a bare count of views.
+ */
+function wordsOf(details, live) {
   const parts = [];
   (details?.lines || []).forEach((line) => {
     let part = "";
+    let isCount = false;
     (line?.lineRenderer?.items || []).forEach((item) => {
-      const text = textOf(item?.lineItemRenderer?.text).trim();
-      if (/^[•·]$/.test(text)) {
+      const { text, icon } = item?.lineItemRenderer || {};
+      if (!text) {
+        if (/^PLAY_ARROW/.test(icon?.iconType)) isCount = true;
+        return;
+      }
+      const said = textOf(text).trim();
+      if (/^[•·]?$/.test(said)) {
         parts.push(part);
         part = "";
-      } else if (text) part = part ? `${part} ${text}` : text;
+        return;
+      }
+      const word = isCount ? viewsOf(said, text, live) : said;
+      isCount = false;
+      part = part ? `${part} ${word}` : word;
     });
     parts.push(part);
   });
@@ -42,13 +63,13 @@ export function parseTile(tile) {
   const title = textOf(details?.title);
   const header = tile?.header?.tileHeaderRenderer;
   if (!title || !tile.contentId) return null;
-  const words = wordsOf(details);
   const status = findAll(header?.thumbnailOverlays, "thumbnailOverlayTimeStatusRenderer")[0];
   const style = String(status?.style || "");
+  const live = /LIVE/.test(style);
+  const words = wordsOf(details, live);
   const watch = tile.onSelectCommand?.watchEndpoint?.videoId;
   if (tile.contentType === "TILE_CONTENT_TYPE_VIDEO") {
     if (!watch || /SHORTS|UPCOMING/.test(style)) return null;
-    const live = /LIVE/.test(style);
     const length = textOf(status?.text);
     return {
       kind: "video",

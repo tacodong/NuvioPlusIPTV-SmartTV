@@ -3595,6 +3595,7 @@
     <string name="nav_nutube">NuTube</string>
     <string name="layout_show_nutube">NuTube</string>
     <string name="layout_show_nutube_sub">Show YouTube in the menu. An account is optional.</string>
+    <string name="nutube_views">%1$s views</string>
     <string name="nav_music">Music</string>
     <string name="layout_show_music">Music</string>
     <string name="layout_show_music_sub">Show YouTube Music in the menu. An account is optional.</string>

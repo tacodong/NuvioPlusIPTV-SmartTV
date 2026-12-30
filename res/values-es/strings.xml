@@ -563,6 +563,7 @@
     <string name="player_stream_fallback_exhausted">No hay más transmisiones que funcionen. Elige otra fuente o vuelve a intentarlo.</string>
     <string name="stream_type_torrent">Torrent</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s visualizaciones</string>
     <string name="stream_type_external">Externo</string>
     <string name="stream_player_picker_title">¿Qué reproductor debería usarse?</string>
     <string name="stream_player_internal">Interno</string>

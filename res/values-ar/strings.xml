@@ -824,6 +824,7 @@
     <string name="stream_finding_source">جارٍ البحث عن مصدر</string>
     <string name="stream_type_torrent">تورنت</string>
     <string name="stream_type_youtube">YouTube</string>
+    <string name="nutube_views">%1$s مشاهدة</string>
     <string name="p2p_consent_title">البث عبر P2P</string>
     <string name="p2p_consent_body">يستخدم هذا البث تقنية الند للند (P2P). وبتفعيل P2P، فأنت تقرّ وتوافق على ما يلي:\n\n• سيكون عنوان IP الخاص بك مرئيًا للأقران الآخرين في الشبكة\n• أنت وحدك المسؤول عن المحتوى الذي تصل إليه\n• أنت تؤكد أن لديك الحق القانوني في بث هذا المحتوى في بلدك\n• لا تستضيف Nuvio أي محتوى P2P ولا توزّعه ولا تتحكم فيه\n• لا تتحمل Nuvio أي مسؤولية عن أي عواقب قانونية تنشأ عن استخدامك للبث عبر P2P\n\nأنت تستخدم هذه الميزة على مسؤوليتك الخاصة بالكامل. ويمكن تعطيل P2P في أي وقت من الإعدادات.</string>
     <string name="p2p_consent_enable">تفعيل P2P</string>
