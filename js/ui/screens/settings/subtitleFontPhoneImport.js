@@ -1,5 +1,6 @@
 import { Platform } from "../../../platform/index.js";
 import { PluginServiceClient } from "../../../platform/pluginServiceClient.js";
+import { keepHelperAwake } from "../../../platform/webos/keepHelperAwake.js";
 import { QrCodeGenerator } from "../../../core/qr/qrCodeGenerator.js";
 import { SubtitleFontStore } from "../../../core/player/subtitleFonts.js";
 import { I18n } from "../../../i18n/index.js";
@@ -63,10 +64,13 @@ export async function openSubtitleFontPhoneImport(screen, { returnFocusKey, onIm
     error: I18n.t("web_subtitle_font_error"),
     connectionError: I18n.t("web_subtitle_font_connection_error")
   };
+  // Live TV (fork): see keepHelperAwake.js.
+  const letSleep = await keepHelperAwake();
   let session;
   try {
     session = await control("start", { labels });
   } catch (_) {
+    letSleep();
     if (current()) showError("error_server_ports_unavailable");
     return;
   }
@@ -76,6 +80,7 @@ export async function openSubtitleFontPhoneImport(screen, { returnFocusKey, onIm
     if (closed) return;
     closed = true;
     clearTimeout(timer);
+    letSleep();
     void control("stop").catch(() => {});
   };
   let address = session.address;

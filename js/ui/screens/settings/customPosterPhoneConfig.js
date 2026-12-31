@@ -1,5 +1,6 @@
 import { Platform } from "../../../platform/index.js";
 import { PluginServiceClient } from "../../../platform/pluginServiceClient.js";
+import { keepHelperAwake } from "../../../platform/webos/keepHelperAwake.js";
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import { QrCodeGenerator } from "../../../core/qr/qrCodeGenerator.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
@@ -50,16 +51,25 @@ export async function openCustomPosterPhoneConfig(screen) {
   const labels = Object.fromEntries(
     Object.entries(keys).map(([key, suffix]) => [key, I18n.t(`web_custom_poster_${suffix}`)])
   );
-  const session = await control("start", {
-    pattern: LayoutPreferences.get().customPosterUrlPattern,
-    labels
-  });
+  // Live TV (fork): see keepHelperAwake.js.
+  const letSleep = await keepHelperAwake();
+  let session;
+  try {
+    session = await control("start", {
+      pattern: LayoutPreferences.get().customPosterUrlPattern,
+      labels
+    });
+  } catch (error) {
+    letSleep();
+    throw error;
+  }
   let timer = null;
   let closed = false;
   const stop = () => {
     if (closed) return;
     closed = true;
     clearTimeout(timer);
+    letSleep();
     void control("stop").catch(() => {});
   };
   if (!current()) {

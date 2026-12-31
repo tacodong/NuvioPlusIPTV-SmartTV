@@ -1,5 +1,6 @@
 import { Platform } from "../../../platform/index.js";
 import { PluginServiceClient } from "../../../platform/pluginServiceClient.js";
+import { keepHelperAwake } from "../../../platform/webos/keepHelperAwake.js";
 import { QrCodeGenerator } from "../../../core/qr/qrCodeGenerator.js";
 import { I18n } from "../../../i18n/index.js";
 import { withRequestTimeout } from "../../../core/network/requestTimeout.js";
@@ -64,10 +65,13 @@ export async function openPhoneConfig(
     dirAttrs: pageDirAttrs(I18n.getLocale?.()),
     extra
   });
+  // Live TV (fork): see keepHelperAwake.js.
+  const letSleep = await keepHelperAwake();
   let session;
   try {
     session = await control("start", { html });
   } catch (_) {
+    letSleep();
     fail("error_server_ports_unavailable");
     return;
   }
@@ -77,6 +81,7 @@ export async function openPhoneConfig(
     if (closed) return;
     closed = true;
     clearTimeout(timer);
+    letSleep();
     void control("stop").catch(() => {});
     onClose?.();
   };
